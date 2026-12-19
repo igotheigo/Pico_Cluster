@@ -81,3 +81,57 @@ def build(base: Path):
     exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
     (pbin / "pico8.dat").write_text("x")
     return carts, pbin
+
+
+def fake_bbs(root: Path):
+    """Servidor local que imita a Lexaloffle: lister.php (Melhores/Novos/busca, 2 paginas), miniaturas e cartuchos."""
+    import threading
+    import urllib.parse
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    root.mkdir(parents=True, exist_ok=True)
+    rows = {"featured": [("lua_nova-1", "Lua Nova", "ana"), ("driftmania-5", "Driftmania", "mot"), ("driftmania-6", "Driftmania DX", "mot")],
+            "ts": [("cometa-2", "Cometa", "bia"), ("fresco-0", "Fresquinho", "rui")]}
+    rows["featured"] += [("filler_%02d-1" % i, "Jogo %02d" % i, "x") for i in range(27)]    # 30 por pagina, como no site: tem "Ver mais"
+    page2 = [("ultimo-1", "Ultimo da lista", "zed")]
+    for i, lid in enumerate(["lua_nova-1", "driftmania-6", "cometa-2", "fresco-0", "ultimo-1", "parte_dois"]):
+        make_cart(root / (lid + ".p8.png"), 20 + i)
+
+    def lister(items):
+        out = []
+        for i, (lid, title, author) in enumerate(items):
+            out.append("['%d', %d, `%s`,\"/bbs/thumbs/pico8_%s.png\",256,170.6,\"2026-12-01 10:00:00\",1,\"%s\",\"2026-12-02 10:00:00\",0,\"\",1,1,0,7,2,'0',[],2,1,7,``,``]"
+                       % (100 + i, 500 + i, title, lid, author))
+        return "<html><script>pdat=[\n" + ",\n".join(out) + ",\n];</script></html>"
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def send(self, code, body, ctype):
+            self.send_response(code); self.send_header("Content-Type", ctype); self.send_header("Content-Length", str(len(body)))
+            self.end_headers(); self.wfile.write(body)
+
+        def do_GET(self):
+            u = urllib.parse.urlparse(self.path); q = dict(urllib.parse.parse_qsl(u.query))
+            if u.path == "/bbs/lister.php":
+                items = rows.get(q.get("orderby"), [])
+                if q.get("page") == "2":
+                    items = page2 if q.get("orderby") == "featured" else []
+                if q.get("search"):
+                    items = [x for x in rows["featured"] + rows["ts"] + page2 if q["search"].lower() in x[1].lower()]
+                body = lister(items)
+                return self.send(200, body.encode(), "text/html")
+            if u.path.startswith("/bbs/thumbs/pico8_"):
+                from io import BytesIO
+                lid = u.path.rsplit("pico8_", 1)[1][:-4]
+                b = BytesIO(); Image.open(root / (lid + ".p8.png") if (root / (lid + ".p8.png")).is_file() else next(root.glob("*.png"))).crop((16, 16, 144, 144)).save(b, "PNG")
+                return self.send(200, b.getvalue(), "image/png")
+            if u.path.startswith("/carts/") or u.path == "/bbs/get_cart.php":
+                lid = q.get("lid") or u.path[len("/carts/"):-len(".p8.png")]
+                f = root / (lid + ".p8.png")
+                return self.send(200, f.read_bytes(), "image/png") if f.is_file() else self.send(404, b"no", "text/plain")
+            self.send(404, b"no", "text/plain")
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv.server_address[1]

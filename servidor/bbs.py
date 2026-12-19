@@ -8,14 +8,15 @@ Formato observado em 19/12/2026 (ver DIARIO-DE-TRABALHO.md):
 - o player do PICO-8 pede cartuchos extras em  .../bbs/get_cart.php?cat=7&play_src=N&lid=<lid ou nome sem versao>
 """
 import html
+import os
 import re
 import threading
 import time
 import urllib.parse
 import urllib.request
 
-BBS = "https://www.lexaloffle.com"
-CARTS = "https://carts.lexaloffle.com"
+BBS = os.environ.get("PICO_BBS_SITE", "https://www.lexaloffle.com")      # trocados so nos testes de ponta a ponta
+CARTS = os.environ.get("PICO_BBS_CARTS", "https://carts.lexaloffle.com")
 UA = "Mozilla/5.0 (PicoCluster; +self-hosted)"
 ORDERS = {"melhores": "featured", "novos": "ts"}
 LID_RE = re.compile(r"^[a-z0-9_-]{1,80}$")
@@ -85,6 +86,16 @@ def list_carts(kind="melhores", page=1, search="", fetch=None, ttl=600):
         if len(_cache) > 200:
             _cache.pop(next(iter(_cache)))
     return items
+
+
+def known_item(lid):
+    """Item (titulo, autor...) de uma lista ja vista recentemente, se houver."""
+    with _lock:
+        for _t, items in _cache.values():
+            for it in items:
+                if it["lid"] == lid:
+                    return it
+    return None
 
 
 def download_cart(lid, fetch=None):

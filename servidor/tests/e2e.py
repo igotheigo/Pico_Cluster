@@ -19,7 +19,8 @@ SHOTS.mkdir(parents=True, exist_ok=True)
 base = Path(tempfile.mkdtemp())
 carts, pbin = e2e_fixture.build(base)
 PORT = 8791
-env = dict(os.environ, PICO_DATA=str(base / "data"), PICO_CARTS=str(carts), PICO_BIN=str(pbin), PORT=str(PORT), PYTHONPATH=str(ROOT),
+BBS_PORT = e2e_fixture.fake_bbs(base / "bbs")      # "Lexaloffle" de mentira para a Loja (listas, miniaturas, cartuchos)
+env = dict(os.environ, PICO_BBS_SITE="http://127.0.0.1:%d" % BBS_PORT, PICO_BBS_CARTS="http://127.0.0.1:%d/carts" % BBS_PORT, PICO_DATA=str(base / "data"), PICO_CARTS=str(carts), PICO_BIN=str(pbin), PORT=str(PORT), PYTHONPATH=str(ROOT),
            PICO_WATCH="1", PICO_WATCH_INTERVAL="0.5")
 srv = subprocess.Popen([sys.executable, str(ROOT / "app.py")], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 URL = "http://127.0.0.1:%d" % PORT
@@ -543,6 +544,45 @@ try:
         bb = pi.locator(".btnab.A").bounding_box(); pi.mouse.move(bb["x"] + 20, bb["y"] + 20); pi.mouse.down(); pi.wait_for_timeout(100); pi.mouse.up()
         check(pi.evaluate("window.__sw") >= 1 and "vibra" not in pi.evaluate("document.getElementById('toast').textContent"), "iPhone: toque haptico pelo interruptor do iOS (%s)" % pi.evaluate("window.__sw"))
         ci.close()
+        # ---------- Loja (aba Busca): Melhores e Novos, Adicionar, busca, cartucho extra de jogo de varios cartuchos ----------
+        for tema, vw in (("preto", (1280, 800)), ("branco", (390, 844)), ("picocluster", (844, 390))):
+            cl = br.new_context(viewport={"width": vw[0], "height": vw[1]}, has_touch=vw[0] < 900, is_mobile=vw[0] < 900)
+            pl = cl.new_page(); pl.on("pageerror", lambda e: errors.append(str(e))); login(pl, "igor", "segredo1")
+            pl.evaluate("fetch('/api/me/prefs',{method:'PUT',headers:{'X-PC':'1','Content-Type':'application/json'},body:JSON.stringify({theme:'%s'})})" % tema)
+            pl.goto(URL + "/#/busca"); pl.reload(); pl.wait_for_selector("#loja .store-row .scard")
+            pl.wait_for_timeout(700)
+            pl.screenshot(path=str(SHOTS / ("30-loja-%s-%dx%d.png" % (tema, vw[0], vw[1]))))
+            if tema != "preto":
+                cl.close(); continue
+            check(pl.locator("[data-kind=melhores] .scard").count() == 30 and pl.locator("[data-kind=novos] .scard").count() == 2, "Loja mostra Melhores e Novos na busca vazia")
+            check(pl.evaluate("getComputedStyle(document.querySelector('.scard .thumb')).imageRendering") in ("pixelated", "crisp-edges"), "miniaturas da Loja nitidas (checklist)")
+            dm = pl.locator("[data-kind=melhores] .scard", has_text="Driftmania")
+            check(dm.locator("[data-play]").count() == 1, "jogo que ja esta na pasta aparece com Jogar")
+            check(pl.locator("[data-kind=melhores] .scard", has_text="Driftmania DX").locator("[data-install]").inner_text() == "Atualizar", "versao nova aparece com Atualizar")
+            n0 = pl.evaluate("fetch('/api/games',{headers:{'X-PC':'1'}}).then(r=>r.json()).then(j=>j.games.length)")
+            pl.locator("[data-kind=melhores] .scard", has_text="Lua Nova").locator("[data-install]").click()
+            pl.wait_for_selector("[data-kind=melhores] .scard[data-lid='lua_nova-1'] [data-play]", timeout=8000)
+            check(pl.evaluate("fetch('/api/games',{headers:{'X-PC':'1'}}).then(r=>r.json()).then(j=>j.games.length)") == n0 + 1, "Adicionar baixa e o jogo entra na biblioteca")
+            check("entrou na biblioteca" in pl.inner_text("#toast"), "aviso de jogo adicionado")
+            pl.wait_for_timeout(500); pl.screenshot(path=str(SHOTS / "31-loja-adicionado.png"))
+            pl.click("[data-more=melhores]"); pl.wait_for_function("document.querySelectorAll('[data-kind=melhores] .scard').length === 31")
+            check(pl.locator("[data-more=melhores]").count() == 0, "Ver mais traz a pagina 2 e some quando acaba")
+            pl.fill("#q", "lua"); pl.wait_for_selector("#loja .store-grid .scard", timeout=6000)
+            check(pl.locator("#gal .card", has_text="Lua Nova").count() == 1 and "Na Loja" in pl.inner_text("#loja"), "digitando: biblioteca em cima e Na Loja embaixo")
+            pl.wait_for_timeout(400); pl.screenshot(path=str(SHOTS / "32-loja-busca.png"))
+            pl.fill("#q", ""); pl.wait_for_selector("#loja [data-kind=novos]")
+            check(pl.locator("#gal .empty").count() == 0, "busca vazia com Loja nao mostra o aviso antigo")
+            gid_l = pl.evaluate("fetch('/api/games',{headers:{'X-PC':'1'}}).then(r=>r.json()).then(j=>j.games[0].id)")
+            pl.goto(URL + "/#/jogar/" + gid_l); pl.wait_for_selector("#player.on"); pl.wait_for_timeout(1500)
+            fr = [f for f in pl.frames if "/frame/" in f.url][0]
+            got = fr.evaluate("""() => { var x = new XMLHttpRequest(); x.open('GET', 'https://www.lexaloffle.com/bbs/get_cart.php?cat=7&play_src=2&lid=parte_dois', false);
+                                 x.overrideMimeType('text/plain; charset=x-user-defined'); x.send(); return [x.status, x.responseText.length, (window.__pcBbs || []).join()]; }""")
+            check(got[0] == 200 and got[1] > 1000 and got[2] == "parte_dois", "jogo de varios cartuchos: pedido ao get_cart.php vai ao PicoCluster e volta o cartucho (%s)" % got)
+            cl.close()
+        cs = br.new_context(viewport={"width": 1280, "height": 800}); ps = cs.new_page(); login(ps, "ana", "senha123")
+        ps.goto(URL + "/#/busca"); ps.wait_for_selector("#gal .empty")
+        check(ps.locator("#loja").count() == 0, "sem a permissao da Loja a aba Busca fica como antes")
+        cs.close()
         check(not [e for e in errors if "favicon" not in e], "sem erros de JS no console (%s)" % [e for e in errors][:3])
         br.close()
 finally:

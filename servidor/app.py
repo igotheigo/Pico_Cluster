@@ -421,7 +421,24 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
                 tags = list(tags) + ["musica"]   # tag interna: o leitor de musicas do lobby sorteia entre estes
         except Exception:
             pass
+        if not t:   # sem titulo dentro: se veio da Loja, usa o nome e o autor que estao na Lexaloffle
+            n = store_names().get(re.sub(r"\.p8(\.png)?$", "", p.name, flags=re.I).lower())
+            if n:
+                t, a = n[0], a or n[1]
         return (t or pretty_title(p.name)), a, ",".join(tags)
+
+    def store_names():
+        try:
+            return json.loads((data / "loja-nomes.json").read_text("utf-8"))
+        except Exception:
+            return {}
+
+    def remember_store_name(stem, title, author):
+        names = store_names()
+        names[stem.lower()] = [title[:80], author[:60]]
+        tmpn = data / ".loja-nomes.tmp"
+        tmpn.write_text(json.dumps(names, ensure_ascii=False), "utf-8")
+        os.replace(tmpn, data / "loja-nomes.json")
 
     scan_lock = threading.Lock()
 
@@ -723,6 +740,10 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
             by_base.setdefault(bbs.base_lid(stem), []).append((int(m.group(1)) if m else -1, stem, r["id"]))
         return by_stem, by_base
 
+    def lid_version(lid):
+        m = re.search(r"-(\d+)$", lid)
+        return int(m.group(1)) if m else -1
+
     def bbs_fetch():
         return app.config["BBS_FETCH"]
 
@@ -749,7 +770,9 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
             if it["lid"] in by_stem:
                 it["status"], it["game_id"] = "na_biblioteca", by_stem[it["lid"]]
             elif bbs.base_lid(it["lid"]) in by_base:
-                it["status"], it["game_id"] = "atualizar", sorted(by_base[bbs.base_lid(it["lid"])])[-1][2]
+                top = sorted(by_base[bbs.base_lid(it["lid"])])[-1]
+                it["status"] = "atualizar" if lid_version(it["lid"]) > top[0] else "na_biblioteca"
+                it["game_id"] = top[2]
             else:
                 it["status"], it["game_id"] = "novo", None
             out.append(it)
@@ -770,9 +793,26 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
             app.logger.warning("loja: download %s: %s", lid, e)
             return jsonify({"error": "Nao consegui baixar o cartucho da Lexaloffle.", "code": 502}), 502
         known = {r["sha"] or r["id"] for r in db().execute("SELECT id, sha FROM games WHERE present=1")}
+        _, by_base = lib_index()
+        older = [x for x in by_base.get(bbs.base_lid(lid), []) if x[0] < lid_version(lid)]
         st, final = store_cart(lid + ".p8.png", data_, known)
         if st == "invalido":
             return jsonify({"error": "A Lexaloffle devolveu algo que nao e um cartucho.", "code": 502}), 502
+        info = bbs.known_item(lid)
+        if st == "adicionado" and info and info["title"]:
+            remember_store_name(re.sub(r"\.p8(\.png)?$", "", final, flags=re.I), info["title"], info["author"])
+        if st == "adicionado" and older:
+            # Atualizar: a versao antiga sai da pasta (guardada em data/substituidos) e o jogo continua o MESMO
+            # (mesmo id: tempo de jogo, favoritos, colecoes e saves), porque o registro passa a apontar para o arquivo novo.
+            keep = data / "substituidos"
+            keep.mkdir(exist_ok=True)
+            for _v, _stem, oid in older:
+                r = game_row(oid)
+                src = root / r["relpath"]
+                if src.is_file() and src.resolve().is_relative_to(root.resolve()):
+                    shutil.move(str(src), str(keep / ("%d-%s" % (int(time.time()), src.name))))
+            db().execute("UPDATE games SET relpath=? WHERE id=?", (final, max(older)[2]))
+            db().commit()
         scan_library()
         sha = hashlib.sha1(data_).hexdigest()[:12]
         row = db().execute("SELECT id, title FROM games WHERE present=1 AND (sha=? OR id=?)", (sha, sha)).fetchone()

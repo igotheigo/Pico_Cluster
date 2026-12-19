@@ -868,8 +868,10 @@ def test_store_list_status_and_permission(env):
 def test_store_install_and_lexaloffle_down(env):
     app, c, tmp, calls = _store_env(env)
     setup_admin(c)
+    c.get("/api/store?kind=melhores")
     r = c.post("/api/store/install", json={"lid": "jogo_novo-1"}, headers=H).get_json()
     assert r["ok"] and r["status"] == "adicionado" and (tmp / "carts" / "jogo_novo-1.p8.png").is_file()
+    assert r["title"] == "Jogo Novo"      # cartucho sem titulo dentro: usa o nome que esta na Lexaloffle (nao "Jogo Novo 1")
     assert r["game_id"] in [g["id"] for g in c.get("/api/games").get_json()["games"]]
     assert {x["lid"]: x["status"] for x in c.get("/api/store?kind=melhores").get_json()["items"]}["jogo_novo-1"] in ("na_biblioteca",)
     assert c.post("/api/store/install", json={"lid": "jogo_novo-1"}, headers=H).get_json()["status"] == "repetido"
@@ -907,3 +909,35 @@ def test_frame_has_bbs_interceptor(env):
     c.post("/api/games/%s/export" % g, headers=H)
     body = c.get("/frame/game.html?g=" + g).get_data(as_text=True)
     assert 'id="pc-bbs"' in body and body.index('id="pc-bbs"') < body.index("game.js")
+
+
+def test_store_update_keeps_same_game(env):
+    from test_bbs import lister_html, row
+    import bbs as _b
+    app, c, tmp, calls = _store_env(env)
+    (tmp / "carts" / "jogo_velho-2.p8.png").write_bytes(png_cart((1, 2, 3)))
+    setup_admin(c)
+    c.post("/api/admin/scan", headers=H)
+    old = [g for g in c.get("/api/games").get_json()["games"] if g["title"].lower().startswith("jogo velho")][0]["id"]
+    c.put("/api/games/%s/state" % old, json={"favorite": True}, headers=H)
+    fake = app.config["BBS_FETCH"]
+
+    def fake2(url):
+        if "lister.php" in url:
+            return lister_html([row("9", 9, "Jogo Velho", "/bbs/thumbs/pico8_jogo_velho-3.png", "x"),
+                                row("8", 8, "Drift antigo", "/bbs/thumbs/pico8_driftmania-4.png", "x")]).encode()
+        if url.endswith("/jogo_velho-3.p8.png"):
+            return png_cart((4, 5, 6))
+        return fake(url)
+    _b._cache.clear()
+    app.config["BBS_FETCH"] = fake2
+    st = {x["lid"]: (x["status"], x["game_id"]) for x in c.get("/api/store").get_json()["items"]}
+    assert st["jogo_velho-3"] == ("atualizar", old)
+    assert st["driftmania-4"][0] == "na_biblioteca"          # a pasta ja tem uma versao mais nova
+    r = c.post("/api/store/install", json={"lid": "jogo_velho-3"}, headers=H).get_json()
+    assert r["status"] == "adicionado" and r["game_id"] == old, r
+    assert (tmp / "carts" / "jogo_velho-3.p8.png").is_file() and not (tmp / "carts" / "jogo_velho-2.p8.png").exists()
+    assert any(p.name.endswith("jogo_velho-2.p8.png") for p in (tmp / "data" / "substituidos").iterdir())
+    g = [x for x in c.get("/api/games").get_json()["games"] if x["id"] == old][0]
+    assert g["favorite"] and len([x for x in c.get("/api/games").get_json()["games"] if "velho" in x["title"].lower()]) == 1
+    assert c.get("/api/store").get_json()["items"][0]["status"] == "na_biblioteca"

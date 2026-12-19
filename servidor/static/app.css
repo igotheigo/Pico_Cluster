@@ -129,7 +129,11 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .grid[data-size=P] .card .t { font-size: .8rem; }
 .badge { position: absolute; top: 14px; right: 14px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: .8rem; background: rgba(0,0,0,.55); backdrop-filter: blur(8px); color: #ffd60a; }
 .empty { padding: 2.4rem 1.4rem; text-align: center; border-radius: var(--r-lg); color: var(--text2); }
-.row-scroll { display: grid; grid-auto-flow: column; grid-auto-columns: 148px; gap: 14px; overflow-x: auto; padding: 4px 4px 14px; scroll-snap-type: x proximity; margin: 0 -4px; }
+/* fileiras que rolam de lado: a rolagem corta a sombra, entao a sombra aqui e curta e cabe no respiro (sem faixa cinza atras) */
+.row-scroll { display: grid; grid-auto-flow: column; grid-auto-columns: 148px; gap: 14px; overflow-x: auto; padding: 8px 18px 26px; scroll-snap-type: x proximity;
+  scroll-padding-inline: 18px; margin: -8px -18px -12px; }
+.row-scroll > .glass { box-shadow: 0 4px 14px rgba(20,30,60,.12); }
+html[data-theme="preto"] .row-scroll > .glass, html[data-theme="picocluster"] .row-scroll > .glass { box-shadow: 0 4px 16px rgba(0,0,0,.45); }
 .row-scroll .card { scroll-snap-align: start; }
 
 /* ---------- lobby ---------- */
@@ -375,3 +379,32 @@ html.padnav .switch input:focus { outline-offset: 4px; }
 html.rm .mp-eq i { animation: none; height: 60%; }
 html.playing .mplayer { display: none; }
 @media (max-width: 760px) { .mplayer { bottom: calc(var(--safe-b) + 84px); right: 12px; } }
+
+/* ---------- Loja (dentro da aba Busca): Melhores e Novos da Lexaloffle ---------- */
+#loja { margin-top: 26px; display: flex; flex-direction: column; gap: 26px; }
+#loja:empty { display: none; }
+.loja-head p { margin: .3rem 0 0; }
+.sec-head { display: flex; align-items: baseline; gap: .7rem; margin-bottom: .8rem; }
+.scard { position: relative; border-radius: var(--r-md); padding: 8px 8px 10px; display: flex; flex-direction: column; gap: 6px; min-width: 0; scroll-snap-align: start;
+  transition: transform .35s var(--spring); }
+.scard:active { transform: scale(.98); transition-duration: 110ms; }
+.scard .thumb { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 10px; background: #000; display: block;
+  image-rendering: crisp-edges; image-rendering: pixelated; }   /* checklist: capa nitida, sem borrao */
+.scard .t { font-weight: 600; font-size: .9rem; line-height: 1.25; letter-spacing: -.005em; padding: 0 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.scard .a { font-size: .76rem; line-height: 1.2; color: var(--text2); padding: 0 2px; margin-top: -2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scard .sact { display: flex; gap: 6px; margin-top: auto; padding-top: 4px; }
+.scard .sact .btn:first-child { flex: 1; min-width: 0; padding: 0 .5rem; }
+.scard .ext { width: 34px; padding: 0; justify-content: center; flex: none; color: var(--text2); }
+.scard .btn.busy { opacity: .65; }
+.sbadge { position: absolute; top: 14px; right: 14px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: .75rem; font-weight: 700;
+  background: rgba(0,0,0,.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #34c759; }
+.sbadge.up { color: #64b5ff; }
+html.rt .sbadge { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(0,0,0,.8); }
+.store-row { grid-auto-columns: 152px; }
+.store-grid[data-size=P] .scard .a, .store-grid[data-size=P] .scard .ext { display: none; }
+.store-grid[data-size=P] .scard .t { font-size: .8rem; }
+.more { border: 0; border-radius: var(--r-md); color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; min-height: 120px; transition: transform .35s var(--spring); }
+.more:active { transform: scale(.97); transition-duration: 110ms; }
+.more:disabled { color: var(--text2); cursor: default; }
+.lib-none { margin: 0; }
+html.padnav .scard .btn:focus, html.padnav .more:focus { transform: scale(1.05); }

@@ -31,7 +31,7 @@ echo "-- 1/5 baixando o codigo (versao ${REV:0:7}) do GitHub"
 if curl -fsSL --max-time 180 -o "$TMP/src.tgz" "https://codeload.github.com/$REPO/tar.gz/$REV"; then :; else
   echo "ERRO: nao consegui baixar do GitHub. Nada foi alterado."; exit 1; fi
 mkdir -p "$TMP/src"
-tar -xzf "$TMP/src.tgz" -C "$TMP/src" --strip-components=2 --wildcards '*/servidor/app.py' '*/servidor/cartinfo.py' '*/servidor/requirements.txt' \
+tar -xzf "$TMP/src.tgz" -C "$TMP/src" --strip-components=2 --wildcards '*/servidor/app.py' '*/servidor/cartinfo.py' '*/servidor/bbs.py' '*/servidor/requirements.txt' \
   '*/servidor/Dockerfile' '*/servidor/static/*' 2>/dev/null
 cat > "$TMP/manifest" <<'MANIFESTO'
 19d84ded81b3a336474f3f14517b796d7a799a968c0d956248b5a5ed1b1aa6d7  Dockerfile
