@@ -315,3 +315,9 @@ o que fez, como, problemas, próximo passo) e faça commit.
   silenciar (lembrado no aparelho) e proxima; pausa ao abrir jogo e volta ao sair; pref da conta `music`. e2e: 440 Hz medido,
   duracao certa, toca em loop, mostra nome, silencia, pausa/volta, desliga em Ajustes.
 - Aproximacoes (podem soar diferente do PICO-8 real): timbres das ondas, instrumentos personalizados, velocidade dos arpejos.
+- 17:36 Igor: ouviu sons que pareciam efeitos. Causas provaveis: tocava o 1o padrao (jingles curtos), trechos curtos trocavam de jogo,
+  alguns cartuchos guardam efeitos em padroes de musica. 17:37 aprovou as 3 correcoes, FEITAS:
+  cartinfo.best_song: candidatos = padrao 0, padroes com inicio de loop, apos silencio ou apos parada; duracao de uma passada seguindo
+  loop/parada; escolhe a mais longa; minimo 10 s sem loop e 6 s com loop (MIN_SONG/MIN_LOOP). has_music usa isso (META_V=4 rele tudo),
+  entao cartucho so com jingles nao entra no sorteio. /api/games/<id>/audio devolve "song"; o player toca dali; ate 6 tentativas.
+  Testes: 3 novos no leitor, API com jingle x musica; e2e ok (teste de pausa ajustado: volume 0 ou contexto suspenso).

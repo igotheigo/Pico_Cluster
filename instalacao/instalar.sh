@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=93025c6c0330007a70ad70b022bd8fd6081d56f7
+REV=fd3429526d7122ac191648fff5660b9f01601c9d
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
@@ -35,8 +35,8 @@ tar -xzf "$TMP/src.tgz" -C "$TMP/src" --strip-components=2 --wildcards '*/servid
   '*/servidor/Dockerfile' '*/servidor/static/*' 2>/dev/null
 cat > "$TMP/manifest" <<'MANIFESTO'
 19d84ded81b3a336474f3f14517b796d7a799a968c0d956248b5a5ed1b1aa6d7  Dockerfile
-c152c80a2767de5f322999a097cc28b74edbc4c974b232c046489c193131a8f0  app.py
-3a32e031af123ab2268b125007cc58c622546f93dec0b4d4424898d7c4be1e71  cartinfo.py
+cd63220248f785e22688541089aa08e0b79b7099fa4b9dcec76e7da953c36af0  app.py
+4720edf617cf57e9f32c338840c93408566e40188e60dd242187067e31c711d2  cartinfo.py
 b9b4d56308f91387a86f28d4cac4369c1425423aa7383bcc1f6bfa7308dd9871  requirements.txt
 bbd1e882e2b0279d8bd41e089326dfb536a12fd5ab80eae5b6a5f4d888f73c93  static/app.css
 9860d13edb01946dc91f576011da06c60c8accb69cc3e9f25b2cdd20a2f23cfd  static/app.js
@@ -44,7 +44,7 @@ b3564bc6ba9493d483ac7290c2d0114fb68b7c9c0dc73e8ee100427d64f77b9c  static/awake.m
 5f02a2686bf765a25a2f1107c9171b288cb92a3d5a11c2b8eadee610f48015e0  static/awake.webm
 ac3a359463ca06095f9b5a50a07b956d99ebda17be0f2e5380082302c98208fe  static/filters.js
 aeb6040547b31807c92d5eb4a7a8416add4fff7eeb45f13c47574fcc0d20bc87  static/index.html
-8529daa409d8f6ed6dfe110ec6cbec528d1716be09fb3c67b4c60661d27a43e7  static/music.js
+2e2329734b51e96d1473d654bc2cb1a475c67f95380f95254fac1cacecedc56e  static/music.js
 7dbedb0610c0093cd0e4386e6c96dfd6bd8927c966c1f0bf39b09ad5b572004f  static/player.js
 MANIFESTO
 if (cd "$TMP/src" && sha256sum --quiet -c "$TMP/manifest" > "$TMP/chk" 2>&1); then :; else
