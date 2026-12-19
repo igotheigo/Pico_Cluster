@@ -193,7 +193,9 @@ def test_export_and_frame_path(env):
     assert c.get("/frame/game.html?g=" + g).status_code == 404
     assert c.post("/api/games/%s/export" % g, headers=H).status_code == 200
     r = c.get("/frame/game.html?g=" + g)
-    assert r.status_code == 200 and ("/frame/game.js?g=" + g) in r.get_data(as_text=True)
+    body = r.get_data(as_text=True)
+    assert r.status_code == 200 and ("/frame/game.js?g=" + g) in body
+    assert 'id="pc-frame"' in body and body.index('id="pc-frame"') < body.index("<script")
     assert c.get("/frame/game.js?g=" + g).status_code == 200
     anon = app.test_client()
     assert anon.get("/frame/game.html?g=" + g).status_code == 401
@@ -316,3 +318,32 @@ def test_duplicate_keeps_first_path(env):
     g = [x for x in c.get("/api/games").get_json()["games"] if x["title"] == "Driftmania 5"][0]["id"]
     r = c.get("/api/games/%s/download" % g)
     assert "driftmania-5.p8.png" in r.headers["Content-Disposition"]
+
+
+def test_export_passes_accept_future(env, tmp_path):
+    app, c, tmp = env
+    setup_admin(c)
+    exe = tmp / "bin" / "pico8"
+    exe.write_text('#!/bin/bash\necho "$@" > "%s/args"\nfor a in "$@"; do [ "$a" = "-export" ] && X=1; done\n'
+                   '[ -n "$X" ] && { echo x > "$PWD/game.html"; echo y > "$PWD/game.js"; }\nexit 0\n' % tmp)
+    assert c.post("/api/games/%s/export" % gid(c), headers=H).status_code == 200
+    assert "-accept_future 1" in (tmp / "args").read_text()
+
+
+def test_future_version_friendly_message(env):
+    app, c, tmp = env
+    setup_admin(c)
+    (tmp / "bin" / "pico8").write_text('#!/bin/bash\necho "RUNNING: /x/cart.p8.png future version: 42 could not load"\n')
+    r = c.post("/api/games/%s/export" % gid(c), headers=H)
+    assert r.status_code == 500 and "versao mais nova do PICO-8" in r.get_json()["error"]
+
+
+def test_frame_css_goes_inside_head(env):
+    app, c, tmp = env
+    setup_admin(c)
+    (tmp / "bin" / "pico8").write_text('#!/bin/bash\nfor a in "$@"; do [ "$a" = "-export" ] && X=1; done\n'
+                                       '[ -n "$X" ] && { echo \'<html><head><title>t</title></head><body><script src="game.js"></script></body></html>\' > "$PWD/game.html"; echo y > "$PWD/game.js"; }\nexit 0\n')
+    g = gid(c)
+    c.post("/api/games/%s/export" % g, headers=H)
+    body = c.get("/frame/game.html?g=" + g).get_data(as_text=True)
+    assert body.startswith("<html><head><style id=\"pc-frame\">")

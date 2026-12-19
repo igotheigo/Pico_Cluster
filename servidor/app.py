@@ -31,6 +31,11 @@ THEMES = ("branco", "preto", "picocluster")
 USER_RE = re.compile(r"^[a-z0-9_.-]{3,32}$")
 MAX_SAVE_BYTES = 4 * 1024 * 1024
 KEEP_BACKUPS = 5
+FRAME_CSS = ("<style id=\"pc-frame\">html,body{margin:0 !important;padding:0 !important;width:100%;height:100%;overflow:hidden !important;"
+             "background:#000 !important}body *{visibility:hidden !important}"
+             "#canvas{visibility:visible !important;position:fixed !important;inset:0 !important;margin:auto !important;"
+             "width:min(100vw,100vh) !important;height:min(100vw,100vh) !important;max-width:none !important;max-height:none !important;"
+             "border:0 !important;image-rendering:pixelated;image-rendering:crisp-edges;image-rendering:pixelated;z-index:1}</style>")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users(
@@ -544,9 +549,11 @@ def create_app(config=None):
                 home = work / "home"
                 home.mkdir()
                 env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
-                variants = [["-x", str(work / cart), "-export", "game.html"],
-                            [str(work / cart), "-export", "game.html"],
-                            ["-x", str(work / cart), "-export", str(work / "game.html")]]
+                # -accept_future 1: aceita cartuchos feitos em versoes mais novas do PICO-8 (existe desde a 0.1.12)
+                fut = ["-accept_future", "1"]
+                variants = [fut + ["-x", str(work / cart), "-export", "game.html"],
+                            fut + [str(work / cart), "-export", "game.html"],
+                            fut + ["-x", str(work / cart), "-export", str(work / "game.html")]]
                 log = ""
                 for v in variants:
                     for f in list(work.glob("*.html")) + list(work.glob("*.js")):
@@ -567,6 +574,9 @@ def create_app(config=None):
                         shutil.rmtree(out, ignore_errors=True)
                         tmpo.rename(out)
                         return None
+                if "future version" in log:
+                    return ("Este cartucho foi feito numa versao mais nova do PICO-8 do que a instalada no servidor. "
+                            "Atualize o PICO-8 (baixe o zip amd64 mais novo na sua conta da Lexaloffle) e rode o instalador de novo.")
                 return "A exportacao falhou. %s" % log
             finally:
                 shutil.rmtree(work, ignore_errors=True)
@@ -594,6 +604,9 @@ def create_app(config=None):
             abort(404, "Jogo ainda nao exportado.")
         html = (export_dir(gid) / "game.html").read_text("utf8", "replace")
         html = re.sub(r"""(["'])(?:\./)?game\.js\1""", lambda m: m.group(1) + "/frame/game.js?g=" + gid + m.group(1), html)
+        # Mostra so a tela do jogo: esconde a moldura cinza, a coluna de botoes e os controles de toque do proprio PICO-8
+        # (os controles sao os nossos, de vidro) e tira as barras de rolagem.
+        html = FRAME_CSS + html if "<head" not in html.lower() else re.sub(r"(<head[^>]*>)", lambda m: m.group(1) + FRAME_CSS, html, count=1, flags=re.I)
         return Response(html, mimetype="text/html", headers={"Cache-Control": "no-store"})
 
     @app.get("/frame/game.js")

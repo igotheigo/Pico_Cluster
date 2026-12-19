@@ -99,6 +99,13 @@ try:
         c1 = fr[0].evaluate("window.__counter")
         check(c1 == 1, "primeira abertura: contador do save = 1 (veio %s)" % c1)
         page.screenshot(path=str(SHOTS / "05-jogo-desktop.png"))
+        geo = fr[0].evaluate("""() => { const c = document.getElementById('canvas').getBoundingClientRect();
+            const d = document.documentElement; return {sw: d.scrollWidth, sh: d.scrollHeight, w: innerWidth, h: innerHeight,
+            cw: c.width, ch: c.height, menu: getComputedStyle(document.getElementById('p8_menu_buttons')).visibility,
+            bg: getComputedStyle(document.body).backgroundColor}; }""")
+        check(geo["sw"] <= geo["w"] and geo["sh"] <= geo["h"], "jogo sem barra de rolagem (%s)" % geo)
+        check(abs(geo["cw"] - min(geo["w"], geo["h"])) < 2, "tela do jogo ocupa todo o quadro (%s)" % geo)
+        check(geo["menu"] == "hidden" and geo["bg"] == "rgb(0, 0, 0)", "moldura e botoes do PICO-8 escondidos (%s)" % geo)
         check(page.evaluate("document.documentElement.classList.contains('nopad')"), "no desktop (sem toque) controles somem no modo Automatico")
         # sair -> salva no servidor
         page.click("[data-pl=home]"); page.wait_for_timeout(600)

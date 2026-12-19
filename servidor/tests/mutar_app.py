@@ -7,6 +7,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "app.py"
 MUTS = [
+    ('fut = ["-accept_future", "1"]', 'fut = []'),
+    ('if "future version" in log:', 'if False:'),
+    ('lambda m: m.group(1) + FRAME_CSS, html', 'lambda m: m.group(1), html'),
     ('if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.headers.get("X-PC") != "1":', 'if False:'),
     ('if user_count() > 0:\n            abort(403, "O PicoCluster', 'if False:\n            abort(403, "O PicoCluster'),
     ('and admins_left(excluding=uid) == 0', 'and False'),

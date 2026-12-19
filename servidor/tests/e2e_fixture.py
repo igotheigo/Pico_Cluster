@@ -54,7 +54,9 @@ FAKE_JS = r"""
 })();
 """
 FAKE_HTML = ('<!DOCTYPE html><html><head><meta charset="utf-8"><title>cart</title></head><body style="margin:0;background:#000">'
-             '<canvas id="canvas" width="128" height="128" style="width:100%;height:100%;image-rendering:pixelated"></canvas>'
+             '<div id="p8_container" style="background:#222;padding:40px;display:table;margin:auto"><div id="p8_playarea" style="position:relative">'
+             '<canvas id="canvas" width="128" height="128" style="width:576px;height:576px"></canvas>'
+             '<div id="p8_menu_buttons" style="position:absolute;left:600px;top:0;width:44px;height:300px;background:#555"></div></div></div>'
              '<script>var pico8_buttons=[0,0,0,0,0,0,0,0];var pico8_state=[];</script>'
              '<script async type="text/javascript" src="game.js"></script></body></html>')
 
