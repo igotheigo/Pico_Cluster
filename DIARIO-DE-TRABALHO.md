@@ -13,9 +13,12 @@ o que fez, como, problemas, próximo passo) e faça commit.
 
 ## Estado atual
 
-- Fase: exportação validada e armazenamento do save descoberto. Pronto para desenhar e construir o serviço.
-- Próximo passo: construir o servico (app, login/admin, biblioteca, player com sync de saves). Antes, confirmar no navegador o nome do banco IndexedDB (esperado `/user_data`, store `FILE_DATA`).
-- Pendências com Igor: caminho exato do zip do PICO-8 na VM (se não souber, o bloco procura).
+- Fase: esqueleto do servico PRONTO no GitHub (`servidor/`): backend, interface, player, sync de saves, Dockerfile, compose, README, testes.
+  Ainda NAO instalado na VM.
+- Proximo passo: instalar na VM (Igor pediu so GitHub por enquanto; instalar quando ele pedir, com bloco colavel) e testar com o PICO-8 real.
+- A verificar no PICO-8 real: ids do HTML exportado (`p8_start_button`, `p8b_sound`), se o HTML mostra botoes de toque proprios
+  (esconder via CSS injetado em `/frame/game.html`), nome real do banco IndexedDB, audio iniciando sem segundo toque.
+- Porta escolhida: 8097 no IP do Tailscale (confirmar que esta livre na VM).
 
 ## Registro
 
@@ -71,3 +74,10 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - EM ANDAMENTO: revisar capturas contra CHECKLIST/APPLE. Achado: em retrato os botoes Home/Pausa ficam em cima do HUD do jogo -> mover para a area dos controles.
 - FALTA: Dockerfile + docker-compose; README; atualizar Homer (depois, com bloco). Verificar no PICO-8 real: ids do html exportado
   (p8_start_button, p8b_sound, botoes de toque proprios do PICO-8) e nome real do banco IndexedDB.
+- Revisao visual contra CHECKLIST/APPLE (capturas 1280px e 390/844px, 3 temas): corrigido Home/Pausa tampando o HUD em retrato
+  (desceram para a area dos controles), link "Baixar" com cor de link visitado, alca de arrastar aparecendo no desktop,
+  barra inferior do celular cortando "Ajustes" (virou tab bar com icones, estilo iOS).
+- Criados `servidor/Dockerfile` (python:3.13-slim + gunicorn 1 processo/8 threads), `docker-compose.yml` (100.80.17.50:8097,
+  volumes data, pico8:ro, cartuchos:ro) e `servidor/README.md`. Docker nao roda nesta sessao (sem daemon); conferido o gunicorn
+  com `app:get_app()` respondendo /healthz e /api/state.
+- e2e passou inteiro de novo depois das correcoes.

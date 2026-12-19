@@ -1,0 +1,13 @@
+# PicoCluster na VM. Ajuste os caminhos da esquerda se forem outros.
+# Porta publicada SO no IP do Tailscale (como os demais servicos).
+services:
+  picocluster:
+    build: .
+    container_name: picocluster
+    restart: unless-stopped
+    ports:
+      - "100.80.17.50:8097:8090"
+    volumes:
+      - /root/picocluster/data:/data                 # banco, saves, cache de exportacao
+      - /root/picocluster/pico8:/pico8:ro            # pico8 + pico8.dat descompactados do zip comprado (fica so na VM)
+      - /root/media/roms/roms/pico:/carts:ro          # cartuchos .p8 / .p8.png (os mesmos do RomM)

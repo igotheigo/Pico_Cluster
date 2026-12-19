@@ -6,6 +6,14 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var S = { user: null, prefs: {}, games: [], qs: {}, setup: false, signup: false, mode: 'login', lobby: null, sheetId: null };
   var THEMES = [['branco', 'Branco'], ['preto', 'Preto'], ['picocluster', 'PicoCluster']];
+  var ICONS = {
+    lobby: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/>',
+    biblioteca: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+    busca: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>',
+    favoritos: '<path d="M12 3.8l2.5 5.2 5.6.7-4.1 3.9 1 5.6L12 16.5 7 19.2l1-5.6-4.1-3.9 5.6-.7z"/>',
+    admin: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.8 3.6-5.6 7-5.6s6.2 1.8 7 5.6"/>',
+    ajustes: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/>'
+  };
   var STATUS = [['jogando', 'Jogando'], ['concluido', 'Concluído'], ['quero_jogar', 'Quero jogar']];
 
   function api(path, o) {
@@ -109,7 +117,7 @@
     if (!$('.nav')) {
       $('#app').innerHTML = '<nav class="nav glass" aria-label="Principal"><div class="brand"><div class="logo-mark"><i></i><i></i><i></i><i></i></div>PicoCluster</div><div class="tabs" id="tabs"></div></nav><main class="page" id="page"></main><div id="layer"></div>';
     }
-    $('#tabs').innerHTML = tabs.map(function (t) { return '<button class="tab" data-go="' + t[0] + '"' + (t[0] === view ? ' aria-current="page"' : '') + '>' + t[1] + '</button>'; }).join('');
+    $('#tabs').innerHTML = tabs.map(function (t) { return '<button class="tab" data-go="' + t[0] + '"' + (t[0] === view ? ' aria-current="page"' : '') + '><svg class="ti" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[t[0]] + '</svg><span>' + t[1] + '</span></button>'; }).join('');
     var page = $('#page'); page.dataset.view = view;
     var fn = { lobby: viewLobby, biblioteca: function (p) { viewLibrary(p, 'all'); }, busca: function (p) { viewLibrary(p, 'search'); }, favoritos: function (p) { viewLibrary(p, 'fav'); }, admin: viewAdmin, ajustes: viewSettings }[view] || viewLobby;
     fn(page);
