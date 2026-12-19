@@ -52,3 +52,22 @@ o que fez, como, problemas, próximo passo) e faça commit.
   num navegador; como separar os arquivos de cada cartucho dentro de `/user_data` (cartdata id).
 - Como o HTML e a casca sao nossos, os botoes digitais e a deteccao de controle ficam sob nosso controle (checklist: Auto/Ligado/Desligado).
 - Igor pediu regra clara: tudo visual segue CHECKLIST e APPLE.md. Criado `CLAUDE.md` (carregado automaticamente) e aviso no topo dos documentos. Os dois arquivos foram lidos integralmente.
+
+### 2026-12-19 (tarde) - esqueleto do servico (so GitHub, sem blocos - pedido do Igor)
+- Backend `servidor/app.py` (Flask + SQLite): 1o acesso cria admin; login com bloqueio apos 5 erros; admin cria/inativa/promove
+  usuarios, redefine senha, liga cadastro aberto; nao deixa ficar sem admin ativo. Biblioteca varre a pasta de cartuchos (dedup por hash),
+  capa = o proprio .p8.png. Exportacao com o pico8 real (3 variantes, cache em DATA/exports). `/frame/game.html?g=ID` tem CAMINHO FIXO
+  para o IndexedDB do Emscripten ser o mesmo em todos os jogos. Saves por usuario+jogo (JSON dos arquivos do IDBFS), 5 backups, 409 em conflito,
+  ZIP dos saves. Favoritos, status, notas, tempo de jogo, lobby (jogando, escolha do dia, estatisticas). CSRF: cabecalho X-PC: 1.
+- Testes: `tests/test_app.py` (27) + `tests/mutar_app.py` (todas as mutacoes pegas).
+- Frontend `servidor/static/` (index.html, app.css, app.js, player.js): vidro, temas Branco/Preto/PicoCluster (estrelas azuis e vermelhas,
+  pausam no jogo e com reduzir movimento), galeria P/M/G com `image-rendering: pixelated`, busca, favoritos, sheet de detalhe arrastavel
+  (projecao de velocidade do APPLE.md), admin, ajustes, player com D-pad e A/B nos 2 estilos de vidro, Auto/Ligado/Desligado, inverter A/B,
+  vibracao, tamanho/opacidade por aparelho, menu Home (continuar, reiniciar, volume, tela cheia, sair), pausa = bit 0x40.
+- Sync de saves (player.js): antes de abrir, apaga os bancos FILE_DATA e restaura o save do servidor; envia a cada 15 s, ao esconder a aba e ao sair.
+- `tests/e2e.py` (Chromium): passou tudo, inclusive save continuando entre 2 "aparelhos" e isolado entre usuarios, toque no D-pad/A em retrato e paisagem.
+  Bugs achados e corrigidos: `data-theme` no <html> colidia com o clique dos temas (virou `data-pick`); busca compartilhada entre abas;
+  em paisagem `.pad` com pointer-events none bloqueava os botoes.
+- EM ANDAMENTO: revisar capturas contra CHECKLIST/APPLE. Achado: em retrato os botoes Home/Pausa ficam em cima do HUD do jogo -> mover para a area dos controles.
+- FALTA: Dockerfile + docker-compose; README; atualizar Homer (depois, com bloco). Verificar no PICO-8 real: ids do html exportado
+  (p8_start_button, p8b_sound, botoes de toque proprios do PICO-8) e nome real do banco IndexedDB.

@@ -1,0 +1,198 @@
+"""Ponta a ponta com Chromium: cadastro, login, biblioteca, jogo, controles, sync de saves entre 'aparelhos'.
+Uso: python tests/e2e.py [pasta_de_capturas]"""
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import e2e_fixture  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+SHOTS = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(tempfile.mkdtemp())
+SHOTS.mkdir(parents=True, exist_ok=True)
+base = Path(tempfile.mkdtemp())
+carts, pbin = e2e_fixture.build(base)
+PORT = 8791
+env = dict(os.environ, PICO_DATA=str(base / "data"), PICO_CARTS=str(carts), PICO_BIN=str(pbin), PORT=str(PORT), PYTHONPATH=str(ROOT))
+srv = subprocess.Popen([sys.executable, str(ROOT / "app.py")], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+URL = "http://127.0.0.1:%d" % PORT
+for _ in range(60):
+    try:
+        urllib.request.urlopen(URL + "/healthz", timeout=1)
+        break
+    except Exception:
+        time.sleep(.25)
+fails = []
+
+
+def check(cond, msg):
+    print(("OK   " if cond else "FALHA"), msg)
+    if not cond:
+        fails.append(msg)
+
+
+def login(page, u, p):
+    page.goto(URL)
+    page.fill("#u", u)
+    page.fill("#p", p)
+    page.click("button[type=submit]")
+    page.wait_for_selector(".nav")
+
+
+try:
+    with sync_playwright() as pw:
+        br = pw.chromium.launch()
+        errors = []
+        ctx = br.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=1)
+        page = ctx.new_page()
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+        page.goto(URL)
+        page.wait_for_selector("#auth")
+        page.screenshot(path=str(SHOTS / "01-primeiro-acesso.png"))
+        check("administradora" in page.inner_text("#auth"), "primeiro acesso mostra criacao do administrador")
+        page.fill("#u", "igor"); page.fill("#p", "segredo1"); page.fill("#p2", "segredo1")
+        page.click("button[type=submit]")
+        page.wait_for_selector(".nav")
+        check(True, "administrador criado e logado")
+        page.wait_for_selector(".hero")
+        page.wait_for_timeout(500)
+        page.screenshot(path=str(SHOTS / "02-lobby-preto.png"))
+        page.click("[data-go=biblioteca]")
+        page.wait_for_selector(".grid .card")
+        check(page.locator(".grid .card").count() == 8, "biblioteca lista os 8 cartuchos")
+        check(page.evaluate("getComputedStyle(document.querySelector('.cover')).imageRendering") in ("pixelated", "crisp-edges"), "capas com image-rendering nitido (checklist)")
+        page.wait_for_timeout(400)
+        page.screenshot(path=str(SHOTS / "03-biblioteca-M.png"))
+        for sz in "PG":
+            page.click("[data-size=%s]" % sz); page.wait_for_timeout(250)
+            page.screenshot(path=str(SHOTS / ("03-biblioteca-%s.png" % sz)))
+        page.click("[data-size=M]")
+        # busca
+        page.click("[data-go=busca]"); page.wait_for_selector("h1:has-text('Busca')"); page.fill("#q", "dank"); page.wait_for_timeout(300)
+        check(page.locator(".grid .card").count() == 1, "busca filtra por nome")
+        # detalhe
+        page.click("[data-go=biblioteca]"); page.wait_for_selector(".grid .card")
+        page.locator(".card", has_text="Celeste Classic").click()
+        page.wait_for_selector("#sheet.on"); page.wait_for_timeout(700)
+        page.screenshot(path=str(SHOTS / "04-detalhe.png"))
+        page.click("[data-fav]"); page.wait_for_timeout(300)
+        check("Favorito" in page.inner_text("#sheet"), "favoritar funciona")
+        page.click("[data-status=jogando]")
+        page.fill("#notes", "fase 3, senha 1234"); page.wait_for_timeout(900)
+        # jogar (primeira vez exporta)
+        page.click("#sheet [data-play]")
+        page.wait_for_function("window.__ready === undefined || true")
+        fr = None
+        for _ in range(60):
+            fr = [f for f in page.frames if "/frame/game.html" in f.url]
+            if fr and fr[0].evaluate("window.__ready === true"):
+                break
+            page.wait_for_timeout(250)
+        check(bool(fr) and fr[0].evaluate("window.__ready === true"), "jogo exportado e carregado no iframe")
+        c1 = fr[0].evaluate("window.__counter")
+        check(c1 == 1, "primeira abertura: contador do save = 1 (veio %s)" % c1)
+        page.screenshot(path=str(SHOTS / "05-jogo-desktop.png"))
+        check(page.evaluate("document.documentElement.classList.contains('nopad')"), "no desktop (sem toque) controles somem no modo Automatico")
+        # sair -> salva no servidor
+        page.click("[data-pl=home]"); page.wait_for_timeout(600)
+        page.screenshot(path=str(SHOTS / "06-menu-home.png"))
+        page.click("[data-pl=exit]"); page.wait_for_selector("#sheet.on", timeout=8000)
+        # outro "aparelho": contexto novo, mesmo usuario -> contador continua no 2
+        ctx2 = br.new_context(viewport={"width": 1280, "height": 800})
+        p2 = ctx2.new_page()
+        login(p2, "igor", "segredo1")
+        p2.goto(URL + "/#/biblioteca"); p2.wait_for_selector(".grid .card")
+        p2.locator(".card", has_text="Celeste Classic").click(); p2.wait_for_selector("#sheet.on")
+        p2.click("#sheet [data-play]")
+        fr2 = None
+        for _ in range(60):
+            fr2 = [f for f in p2.frames if "/frame/game.html" in f.url]
+            if fr2 and fr2[0].evaluate("window.__ready === true"):
+                break
+            p2.wait_for_timeout(250)
+        c2 = fr2[0].evaluate("window.__counter")
+        check(c2 == 2, "save sincronizado entre aparelhos: contador continuou em 2 (veio %s)" % c2)
+        p2.close(); ctx2.close()
+        # admin cria usuario; saves separados
+        page.goto(URL + "/#/admin"); page.wait_for_selector("#newu"); page.wait_for_timeout(300)
+        page.screenshot(path=str(SHOTS / "07-admin.png"))
+        page.fill("#nu", "ana"); page.fill("#np", "senha123"); page.click("#newu button[type=submit]")
+        page.wait_for_selector("text=ana", timeout=5000)
+        ctx3 = br.new_context(viewport={"width": 1280, "height": 800})
+        p3 = ctx3.new_page(); login(p3, "ana", "senha123")
+        p3.goto(URL + "/#/biblioteca"); p3.wait_for_selector(".grid .card")
+        p3.locator(".card", has_text="Celeste Classic").click(); p3.wait_for_selector("#sheet.on"); p3.click("#sheet [data-play]")
+        fr3 = None
+        for _ in range(60):
+            fr3 = [f for f in p3.frames if "/frame/game.html" in f.url]
+            if fr3 and fr3[0].evaluate("window.__ready === true"):
+                break
+            p3.wait_for_timeout(250)
+        c3 = fr3[0].evaluate("window.__counter")
+        check(c3 == 1, "outro usuario comeca do zero: contador = 1 (veio %s)" % c3)
+        p3.close(); ctx3.close()
+        # temas
+        page.goto(URL + "/#/ajustes"); page.wait_for_selector("#themes")
+        for t in ("branco", "picocluster", "preto"):
+            page.click("[data-pick=%s]" % t); page.wait_for_timeout(700)
+            check(page.evaluate("document.documentElement.dataset.theme") == t, "tema %s aplicado" % t)
+            page.screenshot(path=str(SHOTS / ("08-ajustes-%s.png" % t)))
+        for t in ("branco", "picocluster"):
+            page.click("[data-pick=%s]" % t); page.wait_for_timeout(600)
+            page.goto(URL + "/#/biblioteca"); page.wait_for_selector(".grid .card"); page.wait_for_timeout(500)
+            page.screenshot(path=str(SHOTS / ("09-biblioteca-%s.png" % t)))
+            page.goto(URL + "/#/ajustes"); page.wait_for_selector("#themes")
+        page.click("[data-pick=preto]")
+        # celular: retrato e paisagem com toque
+        for name, vp in (("retrato", {"width": 390, "height": 844}), ("paisagem", {"width": 844, "height": 390})):
+            cm = br.new_context(viewport=vp, device_scale_factor=2, has_touch=True, is_mobile=True)
+            pm = cm.new_page(); login(pm, "igor", "segredo1")
+            pm.goto(URL + "/#/biblioteca"); pm.wait_for_selector(".grid .card"); pm.wait_for_timeout(400)
+            if name == "retrato":
+                pm.screenshot(path=str(SHOTS / "10-mobile-biblioteca.png"))
+            pm.locator(".card", has_text="Celeste Classic").click(); pm.wait_for_selector("#sheet.on"); pm.wait_for_timeout(700)
+            if name == "retrato":
+                pm.screenshot(path=str(SHOTS / "11-mobile-detalhe.png"))
+            pm.click("#sheet [data-play]")
+            for _ in range(60):
+                f = [x for x in pm.frames if "/frame/game.html" in x.url]
+                if f and f[0].evaluate("window.__ready === true"):
+                    break
+                pm.wait_for_timeout(250)
+            pm.wait_for_timeout(500)
+            check(not pm.evaluate("document.documentElement.classList.contains('nopad')"), "celular (%s): controles aparecem no modo Automatico" % name)
+            # toque no direcional (direita) e no botao A
+            box = pm.locator(".dpad").bounding_box()
+            pm.mouse.move(box["x"] + box["width"] * .9, box["y"] + box["height"] / 2)
+            pm.mouse.down(); pm.wait_for_timeout(300)
+            b = f[0].evaluate("window.pico8_buttons[0]")
+            pm.screenshot(path=str(SHOTS / ("12-mobile-jogo-%s.png" % name)))
+            pm.mouse.up(); pm.wait_for_timeout(100)
+            check(b & 2, "celular (%s): direcional para a direita liga o bit R (valor %s)" % (name, b))
+            ab = pm.locator(".btnab.A").bounding_box()
+            pm.mouse.move(ab["x"] + ab["width"] / 2, ab["y"] + ab["height"] / 2); pm.mouse.down(); pm.wait_for_timeout(200)
+            b2 = f[0].evaluate("window.pico8_buttons[0]"); pm.mouse.up(); pm.wait_for_timeout(100)
+            check(b2 & 16, "celular (%s): botao A liga o bit O (valor %s)" % (name, b2))
+            check(f[0].evaluate("window.pico8_buttons[0]") == 0, "celular (%s): soltar zera os botoes" % name)
+            # estilo 2
+            pm.click("[data-pl=home]"); pm.wait_for_timeout(500)
+            pm.click("#m-style [data-v=translucido]"); pm.click("[data-pl=resume]"); pm.wait_for_timeout(500)
+            pm.screenshot(path=str(SHOTS / ("13-mobile-translucido-%s.png" % name)))
+            pm.click("[data-pl=home]"); pm.wait_for_timeout(500)
+            pm.screenshot(path=str(SHOTS / ("14-mobile-menu-%s.png" % name)))
+            pm.click("#m-style [data-v=transparente]")
+            pm.click("[data-pl=exit]"); pm.wait_for_timeout(600)
+            cm.close()
+        check(not [e for e in errors if "favicon" not in e], "sem erros de JS no console (%s)" % [e for e in errors][:3])
+        br.close()
+finally:
+    srv.terminate()
+print("\nCapturas em", SHOTS)
+sys.exit(1 if fails else 0)

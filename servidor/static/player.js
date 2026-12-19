@@ -1,0 +1,305 @@
+/* PicoCluster - player: jogo (iframe com o HTML exportado pelo PICO-8), saves no servidor e controles de vidro.
+   Visual segue PICOCLUSTER_CHECKLIST.md e APPLE.md. */
+(function () {
+  'use strict';
+  var BTN = { L: 1, R: 2, U: 4, D: 8, O: 16, X: 32, MENU: 64 };
+  var DEV_KEY = 'pc.dev';
+  var DEFAULT_DEV = { ctl: 'auto', style: 'transparente', scale: 1, opacity: 0.9, swap: false, haptic: true };
+
+  function loadDev() {
+    try { return Object.assign({}, DEFAULT_DEV, JSON.parse(localStorage.getItem(DEV_KEY) || '{}')); } catch (e) { return Object.assign({}, DEFAULT_DEV); }
+  }
+  function saveDev(d) { try { localStorage.setItem(DEV_KEY, JSON.stringify(d)); } catch (e) { /* sem armazenamento: so nesta sessao */ } }
+
+  /* ---------- IndexedDB (IDBFS do Emscripten, montado em /user_data) ---------- */
+  function b64enc(u8) {
+    var s = '', CH = 0x8000;
+    for (var i = 0; i < u8.length; i += CH) s += String.fromCharCode.apply(null, u8.subarray(i, i + CH));
+    return btoa(s);
+  }
+  function b64dec(b) {
+    var s = atob(b), u = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+    return u;
+  }
+  function reqP(r) { return new Promise(function (ok, no) { r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; }); }
+  function listDbs() {
+    if (!indexedDB.databases) return Promise.resolve(null);
+    return indexedDB.databases().then(function (l) { return l.map(function (d) { return d.name; }); });
+  }
+  function openDb(name, version) {
+    return new Promise(function (ok, no) {
+      var r = version ? indexedDB.open(name, version) : indexedDB.open(name);
+      r.onupgradeneeded = function () {
+        var db = r.result;
+        if (!db.objectStoreNames.contains('FILE_DATA')) {
+          var st = db.createObjectStore('FILE_DATA');
+          st.createIndex('timestamp', 'timestamp', { unique: false });
+        }
+      };
+      r.onsuccess = function () { ok(r.result); };
+      r.onerror = function () { no(r.error); };
+      r.onblocked = function () { no(new Error('bloqueado')); };
+    });
+  }
+  function snapshotDb(name) {
+    return openDb(name).then(function (db) {
+      if (!db.objectStoreNames.contains('FILE_DATA')) { db.close(); return null; }
+      return new Promise(function (ok, no) {
+        var out = [], tx = db.transaction('FILE_DATA', 'readonly'), st = tx.objectStore('FILE_DATA');
+        var c = st.openCursor();
+        c.onsuccess = function () {
+          var cur = c.result;
+          if (!cur) return;
+          var v = cur.value || {};
+          out.push({ path: String(cur.key), mode: v.mode, timestamp: v.timestamp instanceof Date ? v.timestamp.getTime() : (v.timestamp || 0),
+            b64: v.contents ? b64enc(new Uint8Array(v.contents.buffer ? v.contents.buffer.slice(v.contents.byteOffset, v.contents.byteOffset + v.contents.byteLength) : v.contents)) : null });
+          cur.continue();
+        };
+        tx.oncomplete = function () { db.close(); ok(out); };
+        tx.onerror = function () { db.close(); no(tx.error); };
+      });
+    });
+  }
+  /** Le todos os bancos com FILE_DATA. Devolve {db, files} ou null se nao houver nada. */
+  function snapshotAll() {
+    return listDbs().then(function (names) {
+      if (!names) return null;
+      var chain = Promise.resolve({ db: '', files: [] });
+      names.forEach(function (n) {
+        chain = chain.then(function (acc) {
+          return snapshotDb(n).then(function (files) {
+            if (files && files.length) { if (!acc.db) acc.db = n; files.forEach(function (f) { f.db = n; acc.files.push(f); }); }
+            return acc;
+          }).catch(function () { return acc; });
+        });
+      });
+      return chain.then(function (acc) { return acc.files.length ? acc : null; });
+    });
+  }
+  /** Apaga os bancos FILE_DATA (isola um jogo do outro) e restaura o save do servidor. */
+  function wipeAndRestore(save) {
+    return listDbs().then(function (names) {
+      names = names || [];
+      return Promise.all(names.map(function (n) {
+        return openDb(n).then(function (db) {
+          var has = db.objectStoreNames.contains('FILE_DATA');
+          db.close();
+          if (!has) return;
+          return new Promise(function (ok) {
+            var r = indexedDB.deleteDatabase(n);
+            r.onsuccess = r.onerror = r.onblocked = function () { ok(); };
+          });
+        }).catch(function () {});
+      }));
+    }).then(function () {
+      if (!save || !save.files || !save.files.length) return;
+      var byDb = {};
+      save.files.forEach(function (f) { var n = f.db || save.db || '/user_data'; (byDb[n] = byDb[n] || []).push(f); });
+      return Promise.all(Object.keys(byDb).map(function (n) {
+        return openDb(n, 21).then(function (db) {
+          return new Promise(function (ok, no) {
+            var tx = db.transaction('FILE_DATA', 'readwrite'), st = tx.objectStore('FILE_DATA');
+            byDb[n].forEach(function (f) {
+              var v = { timestamp: new Date(f.timestamp || Date.now()), mode: f.mode };
+              if (f.b64 !== null && f.b64 !== undefined) v.contents = b64dec(f.b64);
+              st.put(v, f.path);
+            });
+            tx.oncomplete = function () { db.close(); ok(); };
+            tx.onerror = function () { db.close(); no(tx.error); };
+          });
+        });
+      }));
+    });
+  }
+
+  /* ---------- o player ---------- */
+  var P = {
+    dev: loadDev(), game: null, api: null, frame: null, on: false, timers: [], lastHash: '', serverStamp: 0,
+    mask: 0, pad: { dir: 0, a: false, b: false }, padActive: false, menuOpen: false, lastSeen: 0, onExit: null
+  };
+
+  P.init = function (api, toast) { P.api = api; P.toast = toast; };
+
+  P.applyDev = function () {
+    var d = P.dev, el = document.getElementById('player');
+    if (!el) return;
+    el.style.setProperty('--scale', d.scale);
+    el.style.setProperty('--op', d.opacity);
+    el.classList.remove('st-transparente', 'st-translucido');
+    el.classList.add('st-' + d.style);
+    var show = d.ctl === 'on' || (d.ctl === 'auto' && !P.padActive && (('ontouchstart' in window) || navigator.maxTouchPoints > 0));
+    document.documentElement.classList.toggle('nopad', !show);
+    var A = el.querySelector('.btnab.A'), B = el.querySelector('.btnab.B');
+    if (A && B) { A.textContent = d.swap ? 'B' : 'A'; B.textContent = d.swap ? 'A' : 'B'; }
+    saveDev(d);
+  };
+
+  function win() { try { return P.frame && P.frame.contentWindow; } catch (e) { return null; } }
+
+  function writeButtons() {
+    var w = win(); if (!w || !w.pico8_buttons) return;
+    var d = P.dev, bits = 0;
+    bits |= P.pad.dir;
+    // A (vermelho) e B (azul) -> O e X do PICO-8; "inverter A<->B" resolve a falta de padrao entre jogos
+    if (P.pad.a) bits |= d.swap ? BTN.X : BTN.O;
+    if (P.pad.b) bits |= d.swap ? BTN.O : BTN.X;
+    var cur = w.pico8_buttons[0] | 0;
+    w.pico8_buttons[0] = (cur & ~P.mask) | bits;
+    P.mask = bits;
+  }
+  function buzz() { if (P.dev.haptic && navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { /* ok */ } } }
+  function tap(bit) {
+    var w = win(); if (!w || !w.pico8_buttons) return;
+    w.pico8_buttons[0] |= bit;
+    setTimeout(function () { var w2 = win(); if (w2 && w2.pico8_buttons) w2.pico8_buttons[0] &= ~bit; }, 120);
+  }
+
+  function dirFromPoint(el, x, y) {
+    var r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    var dx = x - cx, dy = y - cy, dist = Math.sqrt(dx * dx + dy * dy), dead = r.width * 0.12, bits = 0;
+    if (dist < dead) return 0;
+    var ang = Math.atan2(dy, dx) * 180 / Math.PI; // 0 = direita, 90 = baixo
+    if (ang > -67.5 && ang < 67.5) bits |= BTN.R;
+    if (ang > 112.5 || ang < -112.5) bits |= BTN.L;
+    if (ang > 22.5 && ang < 157.5) bits |= BTN.D;
+    if (ang < -22.5 && ang > -157.5) bits |= BTN.U;
+    return bits;
+  }
+
+  function wireControls(root) {
+    var dp = root.querySelector('.dpad'), ptrs = {};
+    function dpMove(e) {
+      if (!(e.pointerId in ptrs)) return;
+      var nd = dirFromPoint(dp, e.clientX, e.clientY);
+      if (nd !== P.pad.dir) { if (nd) buzz(); P.pad.dir = nd; writeButtons(); }
+    }
+    dp.addEventListener('pointerdown', function (e) { e.preventDefault(); dp.setPointerCapture(e.pointerId); ptrs[e.pointerId] = 1; dp.classList.add('on'); dpMove(e); });
+    dp.addEventListener('pointermove', dpMove);
+    function dpUp(e) { delete ptrs[e.pointerId]; dp.classList.remove('on'); P.pad.dir = 0; writeButtons(); }
+    dp.addEventListener('pointerup', dpUp); dp.addEventListener('pointercancel', dpUp);
+    ['A', 'B'].forEach(function (k) {
+      var b = root.querySelector('.btnab.' + k);
+      b.addEventListener('pointerdown', function (e) { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); buzz(); P.pad[k.toLowerCase()] = true; writeButtons(); });
+      function up() { b.classList.remove('on'); P.pad[k.toLowerCase()] = false; writeButtons(); }
+      b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+    });
+    // tocar na tela volta a mostrar os botoes (modo Automatico) mesmo depois de usar um controle fisico
+    root.addEventListener('touchstart', function () { if (P.padActive) { P.padActive = false; P.applyDev(); } }, { passive: true });
+  }
+
+  function pollPads() {
+    if (!P.on) return;
+    var gps = navigator.getGamepads ? navigator.getGamepads() : [], used = false;
+    for (var i = 0; i < gps.length; i++) {
+      var g = gps[i]; if (!g) continue;
+      for (var b = 0; b < g.buttons.length; b++) if (g.buttons[b].pressed) used = true;
+      for (var a = 0; a < g.axes.length; a++) if (Math.abs(g.axes[a]) > 0.6) used = true;
+    }
+    if (used && !P.padActive) { P.padActive = true; P.applyDev(); }
+    requestAnimationFrame(pollPads);
+  }
+
+  /* ---------- saves ---------- */
+  function flushSave(force) {
+    if (!P.game) return Promise.resolve();
+    return snapshotAll().then(function (snap) {
+      if (!snap) return;
+      var raw = JSON.stringify(snap.files);
+      if (raw === P.lastHash && !force) return;
+      return P.api('/api/games/' + P.game.id + '/save', { method: 'PUT', body: { db: snap.db, files: snap.files, base_updated_at: P.serverStamp, force: !!force } })
+        .then(function (r) { P.lastHash = raw; P.serverStamp = r.updated_at; })
+        .catch(function (e) {
+          if (e.status === 409) return P.conflict(snap, raw);
+          P.toast('Nao consegui salvar no servidor (' + e.message + ')');
+        });
+    }).catch(function () {});
+  }
+  P.conflict = function (snap, raw) {
+    return new Promise(function (done) {
+      var m = document.createElement('div'); m.className = 'modal';
+      m.innerHTML = '<div class="box glass glass-thick"><h2>Save em conflito</h2><p class="muted">Outro aparelho salvou este jogo depois de voce abrir. Qual save manter?</p>' +
+        '<div class="stack"><button class="btn primary" data-k="local">Manter o deste aparelho</button><button class="btn" data-k="server">Usar o do servidor</button></div></div>';
+      document.body.appendChild(m);
+      m.addEventListener('click', function (e) {
+        var k = e.target.getAttribute && e.target.getAttribute('data-k'); if (!k) return;
+        m.remove();
+        if (k === 'local') { P.serverStamp = 0; flushSave(true).then(done); }
+        else { P.stop(true).then(function () { P.toast('Reabra o jogo para carregar o save do servidor.'); done(); }); }
+      });
+    });
+  };
+
+  /* ---------- ciclo de vida ---------- */
+  function stage() { return document.getElementById('player'); }
+  function status(msg, spin) {
+    var l = stage().querySelector('.loading');
+    l.style.display = msg ? 'grid' : 'none';
+    l.innerHTML = msg ? '<div>' + (spin ? '<div class="spin"></div>' : '') + '<div>' + msg + '</div></div>' : '';
+  }
+
+  P.start = function (game, onExit) {
+    var el = stage();
+    P.game = game; P.onExit = onExit; P.on = true; P.padActive = false; P.menuOpen = false; P.mask = 0; P.pad = { dir: 0, a: false, b: false };
+    document.documentElement.classList.add('playing');
+    el.classList.add('on');
+    el.querySelector('.homemenu').classList.remove('on');
+    P.applyDev();
+    status('Preparando o jogo…', true);
+    var base = '/api/games/' + game.id;
+    P.api(base).then(function (g) { return g.exported ? null : (status('Exportando pela primeira vez. Isso pode levar alguns segundos…', true), P.api(base + '/export', { method: 'POST' })); })
+      .then(function () { status('Carregando seu save…', true); return P.api(base + '/save'); })
+      .then(function (save) {
+        P.serverStamp = save.exists ? save.updated_at : 0;
+        return wipeAndRestore(save.exists ? save : null).then(function () { P.lastHash = save.exists ? JSON.stringify(save.files) : ''; });
+      })
+      .then(function () {
+        var f = el.querySelector('iframe'); P.frame = f;
+        f.allow = 'autoplay; gamepad; fullscreen';
+        f.onload = function () { if (!P.on) return; status(''); setTimeout(kick, 400); };
+        f.src = '/frame/game.html?g=' + encodeURIComponent(game.id);
+        P.timers.push(setInterval(function () { if (document.visibilityState === 'visible') flushSave(false); }, 15000));
+        P.timers.push(setInterval(function () { if (document.visibilityState === 'visible') P.api(base + '/playtime', { method: 'POST', body: { seconds: 30 } }).catch(function () {}); P.lastSeen = Date.now(); }, 30000));
+        P.lastSeen = Date.now();
+        requestAnimationFrame(pollPads);
+      })
+      .catch(function (e) { status('Nao foi possivel abrir o jogo: ' + (e.message || e) + '<br><br><button class="btn" id="pl-back">Voltar</button>'); var b = document.getElementById('pl-back'); if (b) b.onclick = function () { P.stop(false); }; });
+  };
+  function kick() { // tenta liberar o audio e iniciar (o toque em "Jogar" vale como gesto do usuario)
+    var w = win(); if (!w) return;
+    try { var s = w.document.getElementById('p8_start_button'); if (s) s.click(); } catch (e) { /* ok */ }
+    try { if (w.p8_create_audio_context) w.p8_create_audio_context(); } catch (e) { /* ok */ }
+    try { w.focus(); } catch (e) { /* ok */ }
+  }
+  P.stop = function (skipSave) {
+    var secs = Math.round((Date.now() - P.lastSeen) / 1000);
+    var g = P.game, done = skipSave ? Promise.resolve() : flushSave(false);
+    P.timers.forEach(clearInterval); P.timers = [];
+    return done.then(function () {
+      if (g && secs > 3 && secs <= 600 && !skipSave) P.api('/api/games/' + g.id + '/playtime', { method: 'POST', body: { seconds: secs } }).catch(function () {});
+      P.on = false; P.game = null;
+      var el = stage(); el.classList.remove('on');
+      var f = el.querySelector('iframe'); f.onload = null; f.src = 'about:blank';
+      document.documentElement.classList.remove('playing', 'nopad');
+      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
+      if (P.onExit) P.onExit();
+    });
+  };
+  P.restart = function () { flushSave(false).then(function () { var f = P.frame; if (f) { f.onload = function () { status(''); setTimeout(kick, 400); }; f.src = f.src; } }); };
+  P.pause = function () { buzz(); tap(BTN.MENU); };
+  P.toggleSound = function () {
+    var w = win(); if (!w) return;
+    try { var b = w.document.getElementById('p8b_sound'); if (b) { b.click(); return; } } catch (e) { /* ok */ }
+    try { if (w.Module && w.Module.pico8ToggleSound) w.Module.pico8ToggleSound(); } catch (e) { /* ok */ }
+  };
+  P.fullscreen = function () {
+    var el = stage();
+    if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(function () {});
+  };
+  P.wire = function () { wireControls(stage()); };
+  P.snapshotAll = snapshotAll; P.wipeAndRestore = wipeAndRestore; P.BTN = BTN;
+  P.hidePageSave = function () { if (P.on) flushSave(false); };
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') P.hidePageSave(); });
+  window.addEventListener('pagehide', function () { P.hidePageSave(); });
+  window.PicoPlayer = P;
+})();

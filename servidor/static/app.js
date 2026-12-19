@@ -1,0 +1,363 @@
+/* PicoCluster - interface. Segue PICOCLUSTER_CHECKLIST.md e APPLE.md (vidro, molas, reduzir transparencia/movimento). */
+(function () {
+  'use strict';
+  var $ = function (s, e) { return (e || document).querySelector(s); };
+  var $$ = function (s, e) { return Array.prototype.slice.call((e || document).querySelectorAll(s)); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var S = { user: null, prefs: {}, games: [], qs: {}, setup: false, signup: false, mode: 'login', lobby: null, sheetId: null };
+  var THEMES = [['branco', 'Branco'], ['preto', 'Preto'], ['picocluster', 'PicoCluster']];
+  var STATUS = [['jogando', 'Jogando'], ['concluido', 'Concluído'], ['quero_jogar', 'Quero jogar']];
+
+  function api(path, o) {
+    o = o || {};
+    var init = { method: o.method || 'GET', headers: { 'X-PC': '1' }, credentials: 'same-origin' };
+    if (o.body !== undefined) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(o.body); }
+    return fetch(path, init).then(function (r) {
+      return r.json().catch(function () { return null; }).then(function (j) {
+        if (!r.ok) { var e = new Error((j && j.error) || ('Erro ' + r.status)); e.status = r.status; e.data = j; throw e; }
+        return j;
+      });
+    });
+  }
+  var toastT;
+  function toast(m) { var t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('on'); }, 3200); }
+  function fmtTime(s) { s = Math.round(s || 0); if (s < 60) return s + ' s'; var m = Math.floor(s / 60); if (m < 60) return m + ' min'; return Math.floor(m / 60) + ' h ' + ('0' + (m % 60)).slice(-2) + ' min'; }
+  function fmtDate(ts) { return new Date(ts * 1000).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }); }
+
+  /* ---------- tema, preferencias da conta ---------- */
+  function applyPrefs() {
+    var p = S.prefs || {}, h = document.documentElement;
+    h.dataset.theme = p.theme || 'preto';
+    h.classList.toggle('rt', !!p.reduce_transparency);
+    h.classList.toggle('rm', !!p.reduce_motion);
+    var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = { branco: '#eef1f7', preto: '#000000', picocluster: '#03040a' }[h.dataset.theme] || '#000';
+    try { localStorage.setItem('pc.prefs', JSON.stringify(p)); } catch (e) { /* ok */ }
+    stars.sync();
+  }
+  function savePref(k, v) {
+    var b = {}; b[k] = v; S.prefs[k] = v; applyPrefs();
+    return api('/api/me/prefs', { method: 'PUT', body: b }).catch(function (e) { toast(e.message); });
+  }
+  (function early() { try { S.prefs = JSON.parse(localStorage.getItem('pc.prefs') || '{}') || {}; } catch (e) { S.prefs = {}; } })();
+
+  /* ---------- estrelas do tema PicoCluster (pausam no jogo, com movimento reduzido e com a aba oculta) ---------- */
+  var stars = (function () {
+    var cv = $('#stars'), cx = cv.getContext('2d'), pts = [], raf = 0, w = 0, h = 0;
+    function size() { var d = Math.min(window.devicePixelRatio || 1, 2); w = innerWidth; h = innerHeight; cv.width = w * d; cv.height = h * d; cx.setTransform(d, 0, 0, d, 0, 0); }
+    function seed() { pts = []; var n = Math.round(Math.min(90, w * h / 14000)); for (var i = 0; i < n; i++) pts.push({ x: Math.random() * w, y: Math.random() * h, r: Math.random() * 1.4 + .4, v: Math.random() * .22 + .05, c: Math.random() < .5 ? '41,173,255' : '255,0,77', a: Math.random() * .5 + .3 }); }
+    function frame() {
+      cx.clearRect(0, 0, w, h);
+      pts.forEach(function (s) { s.y += s.v; s.x += s.v * .35; if (s.y > h) { s.y = -4; s.x = Math.random() * w; } if (s.x > w) s.x = 0; cx.fillStyle = 'rgba(' + s.c + ',' + s.a + ')'; cx.shadowColor = 'rgba(' + s.c + ',.9)'; cx.shadowBlur = 6; cx.beginPath(); cx.arc(s.x, s.y, s.r, 0, 6.3); cx.fill(); });
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      var h2 = document.documentElement, on = h2.dataset.theme === 'picocluster' && !h2.classList.contains('rm') && !h2.classList.contains('playing') && document.visibilityState === 'visible' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      cancelAnimationFrame(raf); raf = 0;
+      if (on) { size(); if (!pts.length) seed(); frame(); }
+    }
+    addEventListener('resize', function () { pts = []; sync(); });
+    document.addEventListener('visibilitychange', sync);
+    return { sync: sync };
+  })();
+
+  /* ---------- roteamento ---------- */
+  function route() { var h = (location.hash || '#/lobby').replace(/^#\/?/, '').split('/'); return { name: h[0] || 'lobby', arg: h[1] }; }
+  function go(h) { if (location.hash === h) onRoute(); else location.hash = h; }
+  window.addEventListener('hashchange', onRoute);
+
+  function onRoute() {
+    if (!S.user) return renderAuth();
+    var r = route();
+    if (r.name === 'jogar') { if (S.games.length) return startPlay(r.arg); return; }
+    if (window.PicoPlayer.on) window.PicoPlayer.stop(false);
+    if (r.name === 'jogo') { if (!$('.nav')) renderShell('biblioteca'); return openSheet(r.arg); }
+    closeSheet(true);
+    renderShell(r.name);
+  }
+
+  /* ---------- login / primeiro acesso ---------- */
+  function renderAuth() {
+    var setup = S.setup, signup = S.signup && S.mode === 'signup';
+    var title = setup ? 'Bem-vindo ao PicoCluster' : (signup ? 'Criar conta' : 'Entrar');
+    var sub = setup ? 'Este é o primeiro acesso. A conta que você criar agora será a administradora.' : (signup ? 'Escolha um usuário e uma senha.' : 'Seus jogos e saves, em qualquer aparelho.');
+    $('#app').innerHTML = '<div class="center-wrap"><form class="login-card glass glass-thick" id="auth" autocomplete="on">' +
+      '<div class="logo"><div class="logo-mark"><i></i><i></i><i></i><i></i></div><h1 style="font-size:1.7rem">PicoCluster</h1></div>' +
+      '<h2>' + title + '</h2><p class="muted" style="margin:.3rem 0 1.1rem">' + sub + '</p>' +
+      '<div class="field"><label for="u">Usuário</label><input id="u" type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>' +
+      '<div class="field"><label for="p">Senha</label><input id="p" type="password" name="password" autocomplete="' + (setup || signup ? 'new-password' : 'current-password') + '" required></div>' +
+      (setup || signup ? '<div class="field"><label for="p2">Repita a senha</label><input id="p2" type="password" autocomplete="new-password" required></div>' : '') +
+      '<div class="err" id="err" role="alert"></div>' +
+      '<button class="btn primary" style="width:100%" type="submit">' + (setup ? 'Criar administrador' : (signup ? 'Criar conta' : 'Entrar')) + '</button>' +
+      (!setup && S.signup ? '<p style="text-align:center;margin:1rem 0 0"><button type="button" class="btn ghost sm" id="swm">' + (signup ? 'Já tenho conta' : 'Criar uma conta') + '</button></p>' : '') +
+      '</form></div>';
+    var f = $('#auth'); $('#u').focus();
+    var sw = $('#swm'); if (sw) sw.onclick = function () { S.mode = signup ? 'login' : 'signup'; renderAuth(); };
+    f.onsubmit = function (e) {
+      e.preventDefault(); var err = $('#err'); err.textContent = '';
+      var u = $('#u').value, p = $('#p').value;
+      if ((setup || signup) && p !== $('#p2').value) { err.textContent = 'As senhas não são iguais.'; return; }
+      api(setup ? '/api/setup' : (signup ? '/api/signup' : '/api/login'), { method: 'POST', body: { username: u, password: p } })
+        .then(boot).catch(function (x) { err.textContent = x.message; });
+    };
+  }
+
+  /* ---------- casca (navegacao de vidro) ---------- */
+  function renderShell(view) {
+    var tabs = [['lobby', 'Lobby'], ['biblioteca', 'Jogos'], ['busca', 'Busca'], ['favoritos', 'Favoritos']];
+    if (S.user.is_admin) tabs.push(['admin', 'Admin']);
+    tabs.push(['ajustes', 'Ajustes']);
+    if (!$('.nav')) {
+      $('#app').innerHTML = '<nav class="nav glass" aria-label="Principal"><div class="brand"><div class="logo-mark"><i></i><i></i><i></i><i></i></div>PicoCluster</div><div class="tabs" id="tabs"></div></nav><main class="page" id="page"></main><div id="layer"></div>';
+    }
+    $('#tabs').innerHTML = tabs.map(function (t) { return '<button class="tab" data-go="' + t[0] + '"' + (t[0] === view ? ' aria-current="page"' : '') + '>' + t[1] + '</button>'; }).join('');
+    var page = $('#page'); page.dataset.view = view;
+    var fn = { lobby: viewLobby, biblioteca: function (p) { viewLibrary(p, 'all'); }, busca: function (p) { viewLibrary(p, 'search'); }, favoritos: function (p) { viewLibrary(p, 'fav'); }, admin: viewAdmin, ajustes: viewSettings }[view] || viewLobby;
+    fn(page);
+  }
+
+  function loadGames() { return api('/api/games').then(function (r) { S.games = r.games; }); }
+  function gameById(id) { for (var i = 0; i < S.games.length; i++) if (S.games[i].id === id) return S.games[i]; return null; }
+  function card(g) {
+    return '<button class="card glass" data-game="' + g.id + '" aria-label="' + esc(g.title) + '"><img class="cover" loading="lazy" decoding="async" alt="" src="/api/games/' + g.id + '/cover">' +
+      (g.favorite ? '<span class="badge" aria-hidden="true">★</span>' : '') + '<span class="t">' + esc(g.title) + '</span></button>';
+  }
+  function emptyMsg(t) { return '<div class="empty glass">' + t + '</div>'; }
+
+  /* ---------- lobby ---------- */
+  function viewLobby(page) {
+    page.innerHTML = '<div class="page-head"><h1>Olá, ' + esc(S.user.username) + '</h1></div><div class="muted">Carregando…</div>';
+    Promise.all([api('/api/lobby'), loadGames()]).then(function (r) {
+      if (route().name !== 'lobby') return;
+      var L = r[0], st = L.stats;
+      var html = '<div class="page-head"><div><div class="eyebrow">Lobby</div><h1>Olá, ' + esc(S.user.username) + '</h1></div></div>';
+      if (L.daily_pick) html += '<section><div class="hero glass"><img class="cover" alt="" src="/api/games/' + L.daily_pick.id + '/cover"><div class="meta"><div class="eyebrow">Escolha do dia</div><h2>' + esc(L.daily_pick.title) + '</h2><p class="muted" style="margin:0">Uma sugestão nova a cada dia.</p><div class="actions"><button class="btn primary" data-play="' + L.daily_pick.id + '">Jogar</button><button class="btn" data-game="' + L.daily_pick.id + '">Detalhes</button></div></div></div></section>';
+      html += '<section><h2 style="margin-bottom:.8rem">Jogando agora</h2>' + (L.playing.length ? '<div class="row-scroll">' + L.playing.map(card).join('') + '</div>' : emptyMsg('Nada em andamento. Abra um jogo e ele aparece aqui.')) + '</section>';
+      html += '<section><h2 style="margin-bottom:.8rem">Estatísticas</h2><div class="tiles"><div class="tile glass"><b>' + fmtTime(st.today) + '</b><span>Hoje</span></div><div class="tile glass"><b>' + fmtTime(st.week) + '</b><span>Últimos 7 dias</span></div><div class="tile glass"><b>' + fmtTime(st.total) + '</b><span>Total</span></div><div class="tile glass"><b>' + st.games_played + '</b><span>Jogos jogados</span></div></div>';
+      if (st.top.length) html += '<div class="list glass" style="margin-top:14px">' + st.top.map(function (g) { return '<div class="li"><button class="btn ghost sm" data-game="' + g.id + '" style="justify-content:flex-start;flex:1;text-align:left">' + esc(g.title) + '</button><span class="pill">' + fmtTime(g.seconds) + '</span></div>'; }).join('') + '</div>';
+      html += '</section>';
+      if (L.backlog.length) html += '<section><h2 style="margin-bottom:.8rem">Quero jogar</h2><div class="row-scroll">' + L.backlog.map(card).join('') + '</div></section>';
+      if (L.done.length) html += '<section><h2 style="margin-bottom:.8rem">Concluídos</h2><div class="row-scroll">' + L.done.map(card).join('') + '</div></section>';
+      page.innerHTML = html;
+    }).catch(function (e) { page.innerHTML = emptyMsg(esc(e.message)); });
+  }
+
+  /* ---------- biblioteca / busca / favoritos ---------- */
+  function viewLibrary(page, mode) {
+    var size = (S.prefs && S.prefs.library_size) || 'M';
+    var title = { all: 'Jogos', search: 'Busca', fav: 'Favoritos' }[mode];
+    page.innerHTML = '<div class="page-head"><h1>' + title + '</h1></div><div class="toolbar"><input class="grow" type="search" id="q" placeholder="Buscar por nome" value="' + esc(S.qs[mode] || '') + '" aria-label="Buscar"><div class="seg" role="group" aria-label="Tamanho da galeria">' +
+      ['P', 'M', 'G'].map(function (k) { return '<button data-size="' + k + '" aria-pressed="' + (k === size) + '" aria-label="Tamanho ' + k + '">' + k + '</button>'; }).join('') + '</div></div><div id="gal"></div>';
+    var q = $('#q'); if (mode === 'search') q.focus({ preventScroll: true });
+    function draw() {
+      var term = (S.qs[mode] || '').trim().toLowerCase(), list = S.games.filter(function (g) { return (mode !== 'fav' || g.favorite) && (!term || g.title.toLowerCase().indexOf(term) >= 0); });
+      if (mode === 'search' && !term) { $('#gal').innerHTML = emptyMsg('Digite o nome de um jogo.'); return; }
+      var cur = (S.prefs && S.prefs.library_size) || 'M';
+      $('#gal').innerHTML = list.length ? '<div class="grid" data-size="' + cur + '">' + list.map(card).join('') + '</div>' : emptyMsg(mode === 'fav' ? 'Nenhum favorito ainda. Abra um jogo e toque em ★.' : (S.games.length ? 'Nada encontrado.' : 'A biblioteca está vazia. O administrador pode atualizar a biblioteca em Admin.'));
+      $$('.seg [data-size]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.size === cur); });
+    }
+    q.oninput = function () { S.qs[mode] = q.value; draw(); };
+    page.querySelector('.seg').onclick = function (e) { var b = e.target.closest('[data-size]'); if (b) { S.prefs.library_size = b.dataset.size; savePref('library_size', b.dataset.size); draw(); } };
+    if (S.games.length) draw(); else { $('#gal').innerHTML = '<div class="muted">Carregando…</div>'; loadGames().then(draw).catch(function (e) { $('#gal').innerHTML = emptyMsg(esc(e.message)); }); }
+  }
+
+  /* ---------- detalhe do jogo (sheet, arrastavel) ---------- */
+  function sheetHtml(g) {
+    return '<div class="grab" aria-hidden="true"></div><div class="sheet-head"><img class="cover" alt="" src="/api/games/' + g.id + '/cover"><div class="stack"><div><div class="eyebrow">Cartucho PICO-8</div><h2 id="sh-t">' + esc(g.title) + '</h2></div>' +
+      '<div class="muted small">Tempo jogado: <b>' + fmtTime(g.seconds) + '</b>' + (g.last_played ? ' · último: ' + fmtDate(g.last_played) : '') + '</div>' +
+      '<div class="actions"><button class="btn primary" data-play="' + g.id + '">Jogar</button><button class="btn" data-fav="' + g.id + '" aria-pressed="' + g.favorite + '">' + (g.favorite ? '★ Favorito' : '☆ Favoritar') + '</button><a class="btn" href="/api/games/' + g.id + '/download">Baixar</a></div></div></div>' +
+      '<div class="stack" style="margin-top:1.2rem"><div><div class="eyebrow" style="margin-bottom:.4rem">Status</div><div class="seg" data-statusseg>' + STATUS.map(function (s) { return '<button data-status="' + s[0] + '" aria-pressed="' + (g.status === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div></div>' +
+      '<div class="field"><label for="core">Núcleo / emulador</label><select id="core"><option>PICO-8 nativo (oficial)</option><option disabled>Retro8 — em breve</option><option disabled>Fake-08 — em breve</option><option disabled>Open8 — em breve</option></select></div>' +
+      '<div class="field"><label for="notes">Anotações pessoais</label><textarea id="notes" placeholder="Senhas, controles, onde parou…" maxlength="2000">' + esc(g.notes) + '</textarea></div>' +
+      '<div class="actions"><button class="btn sm" data-backups="' + g.id + '">Backups do save</button></div><div id="bk"></div></div>';
+  }
+  function openSheet(id) {
+    var g = gameById(id);
+    if (!g) { return loadGames().then(function () { if (gameById(id)) openSheet(id); else go('#/biblioteca'); }); }
+    closeSheet(true); S.sheetId = id;
+    var layer = $('#layer');
+    layer.insertAdjacentHTML('beforeend', '<div class="scrim" id="scrim"></div><div class="sheet glass glass-thick" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t">' + sheetHtml(g) + '</div>');
+    var sh = $('#sheet'), sc = $('#scrim');
+    requestAnimationFrame(function () { requestAnimationFrame(function () { sh.classList.add('on'); sc.classList.add('on'); }); });
+    sc.onclick = function () { dismissSheet(); };
+    attachDrag(sh);
+    var notes = $('#notes'), t;
+    notes.oninput = function () { clearTimeout(t); t = setTimeout(function () { api('/api/games/' + id + '/state', { method: 'PUT', body: { notes: notes.value } }).then(function () { g.notes = notes.value; }).catch(function (e) { toast(e.message); }); }, 600); };
+    sh.focus && sh.setAttribute('tabindex', '-1');
+  }
+  function closeSheet(now) {
+    var sh = $('#sheet'), sc = $('#scrim'); S.sheetId = null;
+    if (sh) { if (now) { sh.remove(); } else { sh.classList.remove('on'); setTimeout(function () { sh.remove(); }, 450); } }
+    if (sc) { if (now) sc.remove(); else { sc.classList.remove('on'); setTimeout(function () { sc.remove(); }, 400); } }
+  }
+  function dismissSheet() { var back = (route().name === 'jogo') ? '#/biblioteca' : null; closeSheet(false); if (back) { history.replaceState(null, '', back); onRoute(); } }
+  /* arrastar para baixo: acompanha o dedo 1:1, usa a velocidade para projetar o ponto de parada (APPLE.md, secoes 2, 5, 6) */
+  function attachDrag(sh) {
+    var grab = $('.grab', sh), y0 = 0, dy = 0, hist = [], drag = false;
+    if (!grab || matchMedia('(min-width: 900px)').matches) return;
+    grab.onpointerdown = function (e) { drag = true; y0 = e.clientY; dy = 0; hist = [[performance.now(), e.clientY]]; grab.setPointerCapture(e.pointerId); sh.style.transition = 'none'; };
+    grab.onpointermove = function (e) {
+      if (!drag) return; dy = e.clientY - y0; hist.push([performance.now(), e.clientY]); if (hist.length > 6) hist.shift();
+      var off = dy < 0 ? -(Math.abs(dy) * .55 * 120) / (120 + .55 * Math.abs(dy)) : dy; // elastico acima do topo
+      sh.style.transform = 'translate(-50%,' + off + 'px)';
+    };
+    grab.onpointerup = grab.onpointercancel = function () {
+      if (!drag) return; drag = false;
+      var a = hist[0], b = hist[hist.length - 1], v = b && a && b[0] > a[0] ? (b[1] - a[1]) / (b[0] - a[0]) * 1000 : 0;
+      var proj = dy + (v / 1000) * .998 / (1 - .998);               // projecao de Apple
+      var close = proj > sh.offsetHeight * .4;
+      var from = dy < 0 ? 0 : dy;
+      sh.style.transition = ''; sh.style.transform = '';
+      var to = close ? sh.offsetHeight + 40 : 0;
+      var anim = sh.animate([{ transform: 'translate(-50%,' + from + 'px)' }, { transform: 'translate(-50%,' + to + 'px)' }], { duration: close ? 320 : 460, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
+      anim.onfinish = function () { if (close) { anim.cancel(); dismissSheet(); closeSheet(true); } else { anim.cancel(); } };
+    };
+  }
+
+  /* ---------- jogar ---------- */
+  function startPlay(id) {
+    var g = gameById(id); if (!g) { go('#/biblioteca'); return; }
+    closeSheet(true);
+    window.PicoPlayer.start(g, function () { history.replaceState(null, '', '#/jogo/' + id); onRoute(); stars.sync(); });
+    stars.sync();
+  }
+
+  /* ---------- admin ---------- */
+  function viewAdmin(page) {
+    if (!S.user.is_admin) return go('#/lobby');
+    page.innerHTML = '<div class="page-head"><div><div class="eyebrow">Administração</div><h1>Admin</h1></div></div><div class="muted">Carregando…</div>';
+    Promise.all([api('/api/admin/users'), api('/api/admin/status')]).then(function (r) {
+      if (route().name !== 'admin') return;
+      var U = r[0], st = r[1];
+      var ok = function (b) { return '<span class="pill ' + (b ? 'ok' : 'bad') + '">' + (b ? 'ok' : 'faltando') + '</span>'; };
+      page.innerHTML = '<div class="page-head"><div><div class="eyebrow">Administração</div><h1>Admin</h1></div></div>' +
+        '<section><h2 style="margin-bottom:.8rem">Usuários</h2><div class="list glass">' + U.users.map(function (u) {
+          return '<div class="li"><div><b>' + esc(u.username) + '</b> ' + (u.is_admin ? '<span class="pill">admin</span> ' : '') + (u.active ? '' : '<span class="pill bad">inativo</span>') + '</div><div class="actions">' +
+            '<button class="btn sm" data-uadmin="' + u.id + '" data-v="' + (u.is_admin ? 0 : 1) + '">' + (u.is_admin ? 'Remover admin' : 'Tornar admin') + '</button>' +
+            '<button class="btn sm" data-uactive="' + u.id + '" data-v="' + (u.active ? 0 : 1) + '">' + (u.active ? 'Inativar' : 'Ativar') + '</button>' +
+            '<button class="btn sm" data-upass="' + u.id + '" data-n="' + esc(u.username) + '">Nova senha</button></div></div>';
+        }).join('') + '</div>' +
+        '<form class="glass" id="newu" style="margin-top:14px;padding:16px;border-radius:var(--r-md)"><h3 style="margin-bottom:.7rem">Criar usuário</h3><div class="field"><label for="nu">Usuário</label><input id="nu" type="text" autocapitalize="none" required></div><div class="field"><label for="np">Senha inicial</label><input id="np" type="password" autocomplete="new-password" required></div><label class="switch" style="margin-bottom:.9rem"><input type="checkbox" id="na"><span>Administrador</span></label><div class="err" id="nerr"></div><button class="btn primary" type="submit">Criar</button></form></section>' +
+        '<section><h2 style="margin-bottom:.8rem">Cadastro</h2><div class="list glass"><div class="li"><div><b>Cadastro aberto</b><div class="small">Quando ligado, qualquer pessoa com acesso ao serviço pode criar a própria conta na tela de login.</div></div><label class="switch"><input type="checkbox" id="so"' + (U.signup_open ? ' checked' : '') + ' aria-label="Cadastro aberto"></label></div></div></section>' +
+        '<section><h2 style="margin-bottom:.8rem">Biblioteca e PICO-8</h2><div class="list glass">' +
+        '<div class="li"><span>Binário <code>pico8</code></span>' + ok(st.pico8) + '</div><div class="li"><span><code>pico8.dat</code></span>' + ok(st.pico8_dat) + '</div>' +
+        '<div class="li"><span>Pasta de cartuchos</span>' + ok(st.carts_dir_ok) + '</div><div class="li"><span>Jogos na biblioteca</span><b>' + st.games + '</b></div>' +
+        '<div class="li"><span>Jogos exportados (cache)</span><b>' + st.exports + ' · ' + (st.exports_bytes / 1048576).toFixed(1) + ' MB</b></div></div>' +
+        '<div class="actions" style="margin-top:12px"><button class="btn" id="scan">Atualizar biblioteca</button><button class="btn" id="clear">Limpar cache de exportação</button></div></section>';
+    }).catch(function (e) { page.innerHTML = emptyMsg(esc(e.message)); });
+  }
+
+  function askText(title, type, ok) {
+    return new Promise(function (res) {
+      var m = document.createElement('div'); m.className = 'modal';
+      m.innerHTML = '<form class="box glass glass-thick"><h2>' + esc(title) + '</h2><div class="field" style="margin-top:1rem"><input type="' + type + '" id="ask" autocomplete="new-password" required></div><div class="actions"><button class="btn primary" type="submit">' + esc(ok || 'OK') + '</button><button class="btn" type="button" id="ask-c">Cancelar</button></div></form>';
+      document.body.appendChild(m); $('#ask', m).focus();
+      $('form', m).onsubmit = function (e) { e.preventDefault(); var v = $('#ask', m).value; m.remove(); res(v); };
+      $('#ask-c', m).onclick = function () { m.remove(); res(null); };
+    });
+  }
+
+  /* ---------- ajustes ---------- */
+  function viewSettings(page) {
+    var P = window.PicoPlayer, d = P.dev, p = S.prefs || {};
+    var seg = function (key, opts, cur) { return '<div class="seg" data-dev="' + key + '">' + opts.map(function (o) { return '<button data-v="' + o[0] + '" aria-pressed="' + (String(cur) === String(o[0])) + '">' + o[1] + '</button>'; }).join('') + '</div>'; };
+    page.innerHTML = '<div class="page-head"><div><div class="eyebrow">' + esc(S.user.username) + '</div><h1>Ajustes</h1></div></div>' +
+      '<section><h2 style="margin-bottom:.8rem">Aparência <span class="small">(da sua conta)</span></h2><div class="swatches" id="themes">' + THEMES.map(function (t) { return '<button class="swatch sw-' + t[0] + '" data-pick="' + t[0] + '" aria-pressed="' + ((p.theme || 'preto') === t[0]) + '"><i></i>' + t[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="list glass" style="margin-top:14px"><div class="li"><span>Reduzir transparência</span><label class="switch"><input type="checkbox" id="rt"' + (p.reduce_transparency ? ' checked' : '') + ' aria-label="Reduzir transparência"></label></div>' +
+      '<div class="li"><span>Reduzir movimento (pausa as estrelas e animações)</span><label class="switch"><input type="checkbox" id="rm"' + (p.reduce_motion ? ' checked' : '') + ' aria-label="Reduzir movimento"></label></div></div></section>' +
+      '<section><h2 style="margin-bottom:.2rem">Controles na tela <span class="small">(só neste aparelho)</span></h2><p class="muted" style="margin:0 0 .8rem">Cada aparelho guarda o próprio estilo, tamanho e opacidade.</p><div class="list glass">' +
+      '<div class="li"><span>Mostrar controles</span>' + seg('ctl', [['auto', 'Automático'], ['on', 'Ligado'], ['off', 'Desligado']], d.ctl) + '</div>' +
+      '<div class="li"><span>Estilo</span>' + seg('style', [['transparente', 'Vidro transparente'], ['translucido', 'Vidro translúcido']], d.style) + '</div>' +
+      '<div class="li"><span>Tamanho</span><input type="range" min="0.7" max="1.5" step="0.05" value="' + d.scale + '" data-range="scale" aria-label="Tamanho dos controles"></div>' +
+      '<div class="li"><span>Opacidade</span><input type="range" min="0.3" max="1" step="0.05" value="' + d.opacity + '" data-range="opacity" aria-label="Opacidade dos controles"></div>' +
+      '<div class="li"><span>Inverter A e B</span><label class="switch"><input type="checkbox" data-chk="swap"' + (d.swap ? ' checked' : '') + ' aria-label="Inverter A e B"></label></div>' +
+      '<div class="li"><span>Vibração ao tocar</span><label class="switch"><input type="checkbox" data-chk="haptic"' + (d.haptic ? ' checked' : '') + ' aria-label="Vibração ao tocar"></label></div></div></section>' +
+      '<section><h2 style="margin-bottom:.8rem">Conta</h2><form class="glass" id="pw" style="padding:16px;border-radius:var(--r-md)"><h3 style="margin-bottom:.7rem">Trocar senha</h3><div class="field"><label for="po">Senha atual</label><input id="po" type="password" autocomplete="current-password" required></div><div class="field"><label for="pn">Nova senha</label><input id="pn" type="password" autocomplete="new-password" required></div><div class="err" id="pe"></div><button class="btn primary" type="submit">Trocar senha</button></form>' +
+      '<div class="actions" style="margin-top:12px"><a class="btn" href="/api/me/saves.zip">Baixar meus saves (ZIP)</a><button class="btn danger" id="out">Sair</button></div></section>';
+  }
+
+  /* ---------- cliques (delegacao) ---------- */
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-go],[data-game],[data-play],[data-fav],[data-status],[data-backups],[data-restore],[data-pick],[data-dev] button,[data-uadmin],[data-uactive],[data-upass],#scan,#clear,#out,[data-pl]');
+    if (!t) return;
+    var D = t.dataset, P = window.PicoPlayer;
+    if (D.go) return go('#/' + D.go);
+    if (D.game && !t.closest('.player')) return go('#/jogo/' + D.game);
+    if (D.play) return go('#/jogar/' + D.play);
+    if (D.fav) { var g = gameById(D.fav); api('/api/games/' + g.id + '/state', { method: 'PUT', body: { favorite: !g.favorite } }).then(function () { g.favorite = !g.favorite; $('#sheet').innerHTML = sheetHtml(g); attachDrag($('#sheet')); }).catch(function (x) { toast(x.message); }); return; }
+    if (D.status !== undefined && t.closest('[data-statusseg]')) { var g2 = gameById(S.sheetId), nv = g2.status === D.status ? '' : D.status; api('/api/games/' + g2.id + '/state', { method: 'PUT', body: { status: nv } }).then(function () { g2.status = nv; $$('[data-statusseg] button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.status === nv); }); }).catch(function (x) { toast(x.message); }); return; }
+    if (D.backups) { api('/api/games/' + D.backups + '/save/backups').then(function (r) { $('#bk').innerHTML = r.backups.length ? '<div class="list glass" style="margin-top:10px">' + r.backups.map(function (b) { return '<div class="li"><span>' + fmtDate(b.updated_at) + '</span><button class="btn sm" data-restore="' + b.id + '" data-g="' + D.backups + '">Restaurar</button></div>'; }).join('') + '</div>' : '<p class="muted small">Ainda não há backups antigos.</p>'; }); return; }
+    if (D.restore) { api('/api/games/' + D.g + '/save/restore/' + D.restore, { method: 'POST' }).then(function () { toast('Save restaurado.'); }).catch(function (x) { toast(x.message); }); return; }
+    if (D.pick) { $$('#themes .swatch').forEach(function (b) { b.setAttribute('aria-pressed', b === t); }); return savePref('theme', D.pick); }
+    var seg = t.closest('[data-dev]');
+    if (seg) { P.dev[seg.dataset.dev] = t.dataset.v; $$('button', seg).forEach(function (b) { b.setAttribute('aria-pressed', b === t); }); return P.applyDev(); }
+    if (D.uadmin) return api('/api/admin/users/' + D.uadmin, { method: 'PATCH', body: { is_admin: D.v === '1' } }).then(function () { onRoute(); }).catch(function (x) { toast(x.message); });
+    if (D.uactive) return api('/api/admin/users/' + D.uactive, { method: 'PATCH', body: { active: D.v === '1' } }).then(function () { onRoute(); }).catch(function (x) { toast(x.message); });
+    if (D.upass) return askText('Nova senha para ' + D.n, 'password', 'Salvar').then(function (v) { if (v) api('/api/admin/users/' + D.upass, { method: 'PATCH', body: { password: v } }).then(function () { toast('Senha alterada.'); }).catch(function (x) { toast(x.message); }); });
+    if (t.id === 'scan') return api('/api/admin/scan', { method: 'POST' }).then(function (r) { toast(r.novos + ' jogo(s) novo(s).'); return loadGames(); }).then(onRoute).catch(function (x) { toast(x.message); });
+    if (t.id === 'clear') return api('/api/admin/clear-cache', { method: 'POST' }).then(function () { toast('Cache limpo.'); onRoute(); });
+    if (t.id === 'out') return api('/api/logout', { method: 'POST' }).then(function () { S.user = null; S.games = []; boot(); });
+    if (D.pl) return playerAct(D.pl);
+  });
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (f.id === 'newu') { e.preventDefault(); api('/api/admin/users', { method: 'POST', body: { username: $('#nu').value, password: $('#np').value, is_admin: $('#na').checked } }).then(function () { toast('Usuário criado.'); onRoute(); }).catch(function (x) { $('#nerr').textContent = x.message; }); }
+    if (f.id === 'pw') { e.preventDefault(); api('/api/me/password', { method: 'POST', body: { old: $('#po').value, new: $('#pn').value } }).then(function () { toast('Senha alterada.'); f.reset(); $('#pe').textContent = ''; }).catch(function (x) { $('#pe').textContent = x.message; }); }
+  });
+  document.addEventListener('input', function (e) {
+    var t = e.target, P = window.PicoPlayer;
+    if (t.dataset && t.dataset.range) { P.dev[t.dataset.range] = parseFloat(t.value); P.applyDev(); }
+    if (t.dataset && t.dataset.chk) { P.dev[t.dataset.chk] = t.checked; P.applyDev(); }
+    if (t.id === 'rt') savePref('reduce_transparency', t.checked);
+    if (t.id === 'rm') savePref('reduce_motion', t.checked);
+    if (t.id === 'so') api('/api/admin/settings', { method: 'PUT', body: { signup_open: t.checked } }).catch(function (x) { toast(x.message); });
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.sheetId) dismissSheet(); });
+
+  /* ---------- player: HTML e menus ---------- */
+  function playerHtml() {
+    return '<div class="stage"><iframe title="Jogo" allow="autoplay; gamepad; fullscreen"></iframe><div class="loading"></div></div>' +
+      '<div class="hud l"><button class="hbtn" data-pl="home" aria-label="Menu Home">⌂</button></div>' +
+      '<div class="hud r"><button class="hbtn" data-pl="pause" aria-label="Pausar (menu do PICO-8)">❚❚</button></div>' +
+      '<div class="pad"><div class="ctl dpad" aria-label="Direcional"><div class="dp-core"><svg viewBox="0 0 100 100"><path class="dp-shape" stroke-linejoin="round" d="M35 4h30a3 3 0 0 1 3 3v28h28a3 3 0 0 1 3 3v24a3 3 0 0 1-3 3H68v28a3 3 0 0 1-3 3H35a3 3 0 0 1-3-3V65H4a3 3 0 0 1-3-3V38a3 3 0 0 1 3-3h28V7a3 3 0 0 1 3-3z"/></svg>' +
+      '<span class="dp-arrow u">▲</span><span class="dp-arrow d">▼</span><span class="dp-arrow l">◀</span><span class="dp-arrow r">▶</span></div></div>' +
+      '<div class="ctl abs"><div class="btnab B" role="button" aria-label="Botão B">B</div><div class="btnab A" role="button" aria-label="Botão A">A</div></div></div>' +
+      '<div class="homemenu glass glass-thick" role="dialog" aria-label="Menu Home"><h2 style="margin-bottom:.4rem">Menu</h2>' +
+      '<div class="actions"><button class="btn primary" data-pl="resume">Continuar</button><button class="btn" data-pl="restart">Reiniciar</button><button class="btn" data-pl="sound">Volume / mudo</button><button class="btn" data-pl="full">Tela cheia</button></div>' +
+      '<div class="row"><span>Controles</span><div class="seg" data-dev="ctl" id="m-ctl"></div></div><div class="row"><span>Estilo</span><div class="seg" data-dev="style" id="m-style"></div></div>' +
+      '<div class="row"><span>Tamanho</span><input type="range" min="0.7" max="1.5" step="0.05" data-range="scale" id="m-scale" aria-label="Tamanho"></div><div class="row"><span>Opacidade</span><input type="range" min="0.3" max="1" step="0.05" data-range="opacity" id="m-op" aria-label="Opacidade"></div>' +
+      '<div class="row"><span>Inverter A e B</span><label class="switch"><input type="checkbox" data-chk="swap" id="m-swap" aria-label="Inverter A e B"></label></div><div class="row"><span>Vibração</span><label class="switch"><input type="checkbox" data-chk="haptic" id="m-hap" aria-label="Vibração"></label></div>' +
+      '<div class="row"><span class="small">Emulador: PICO-8 nativo. Save state existe só em núcleos alternativos (em breve).</span></div>' +
+      '<div class="actions"><button class="btn danger" data-pl="exit">Sair para o PicoCluster</button></div></div>';
+  }
+  function fillMenu() {
+    var d = window.PicoPlayer.dev, mk = function (opts, cur) { return opts.map(function (o) { return '<button data-v="' + o[0] + '" aria-pressed="' + (String(cur) === String(o[0])) + '">' + o[1] + '</button>'; }).join(''); };
+    $('#m-ctl').innerHTML = mk([['auto', 'Auto'], ['on', 'Ligado'], ['off', 'Desligado']], d.ctl);
+    $('#m-style').innerHTML = mk([['transparente', 'Transparente'], ['translucido', 'Translúcido']], d.style);
+    $('#m-scale').value = d.scale; $('#m-op').value = d.opacity; $('#m-swap').checked = d.swap; $('#m-hap').checked = d.haptic;
+  }
+  function playerAct(a) {
+    var P = window.PicoPlayer, m = $('#player .homemenu');
+    if (a === 'home') { fillMenu(); m.classList.add('on'); return; }
+    if (a === 'resume') return m.classList.remove('on');
+    if (a === 'pause') return P.pause();
+    if (a === 'restart') { m.classList.remove('on'); return P.restart(); }
+    if (a === 'sound') return P.toggleSound();
+    if (a === 'full') return P.fullscreen();
+    if (a === 'exit') { m.classList.remove('on'); var id = P.game && P.game.id; return P.stop(false).then(function () { if (id) { history.replaceState(null, '', '#/jogo/' + id); } }); }
+  }
+
+  /* ---------- inicio ---------- */
+  function boot() {
+    return api('/api/state').then(function (st) {
+      S.setup = st.setup_needed; S.signup = st.signup_open; S.user = st.user;
+      if (S.user) { S.prefs = S.user.prefs || {}; }
+      applyPrefs();
+      if (!S.user) return renderAuth();
+      return loadGames().then(function () { if (!location.hash || location.hash === '#/') history.replaceState(null, '', '#/lobby'); onRoute(); });
+    }).catch(function (e) { $('#app').innerHTML = '<div class="center-wrap"><div class="login-card glass glass-thick"><h2>Sem conexão com o servidor</h2><p class="muted">' + esc(e.message) + '</p><button class="btn primary" onclick="location.reload()">Tentar de novo</button></div></div>'; });
+  }
+  var pl = document.createElement('div'); pl.id = 'player'; pl.innerHTML = playerHtml(); document.body.appendChild(pl);
+  window.PicoPlayer.init(api, toast); window.PicoPlayer.wire(); window.PicoPlayer.applyDev();
+  applyPrefs();
+  boot();
+})();
