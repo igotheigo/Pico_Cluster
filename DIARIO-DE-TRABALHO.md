@@ -302,8 +302,16 @@ o que fez, como, problemas, próximo passo) e faça commit.
 ### 2026-12-19 17:26 - PARA DEPOIS: filtros novos (Igor pediu para anotar)
 - Rapidos: LCD de portatil (grade + rastro), Game Boy verde (4 tons), Brilho/bloom, So linhas. Depois: Suave HD (xBR), CRT arcade/NTSC.
 
-### 2026-12-19 17:26 - ITEM 12: leitor de musicas dos cartuchos no lobby - EM ANDAMENTO
+### 2026-12-19 17:26 - ITEM 12: leitor de musicas dos cartuchos no lobby - FEITO, aguardando teste do Igor
 - Plano: cartinfo.read_audio (ROM 0x3100 musica 64x4 bytes; 0x3200 sfx 64x68 bytes; .p8: secoes __sfx__/__music__ em hex);
   META_V=3 marca tag oculta "musica"; API /api/games/<id>/audio e /api/music/pick. Front: static/music.js com sintetizador proprio
   (8 ondas, efeitos), render do trecho da musica em buffer e loop no ponto de "loop start"; mini-player de vidro (titulo, mudo,
   proxima); comeca suave no 1o toque; pausa no jogo; ajuste da conta para desligar; mudo guardado por aparelho.
+- Feito: cartinfo.read_audio/has_music (ROM e .p8), tag interna "musica" (META_V=3, nao aparece em filtros nem na tela do jogo),
+  /api/games/<id>/audio (cache em memoria) e /api/music/pick?not=. static/music.js: nota = 440*2^((p-33)/12); 183 amostras por tick
+  a 22050 Hz; ondas tri/dente inclinado/serra/quadrada/pulso/orgao/ruido/phaser; efeitos deslize/vibrato/queda/fade/arpejos;
+  instrumento proprio = onda da 1a nota do sfx do instrumento (aproximacao); padrao dura ate o 1o canal sem loop; segue flags de loop
+  e parada; renderiza ate 3 min e faz loop no inicio do loop. Mini-player (#mplayer): toca no 1o toque/tecla, entra com fade de 2,5 s,
+  silenciar (lembrado no aparelho) e proxima; pausa ao abrir jogo e volta ao sair; pref da conta `music`. e2e: 440 Hz medido,
+  duracao certa, toca em loop, mostra nome, silencia, pausa/volta, desliga em Ajustes.
+- Aproximacoes (podem soar diferente do PICO-8 real): timbres das ondas, instrumentos personalizados, velocidade dos arpejos.

@@ -30,7 +30,7 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Item | Status | Observacao |
 |---|---|---|
 | Outros emuladores (Retro8, Fake-08, Open8) e troca facil | FALTA | so o seletor visual |
-| Leitor de musicas dos cartuchos no lobby | FALTA | |
+| Leitor de musicas dos cartuchos no lobby | FEITO | sintetizador proprio (8 ondas, efeitos, loop); mini-player de vidro; comeca no 1o toque; pausa no jogo |
 | Botoes turbo | FEITO | Aᵗ verde, Bᵗ amarelo; desligado / A, B + turbo / so turbo (com aviso); ~10 Hz |
 | Filtros CRT / suavizacao | FEITO | WebGL: CRT (curvatura, scanlines, mascara RGB, vinheta) e Suave (Scale2x/EPX 2x = 4x) |
 | Save compativel entre nucleos | FALTA | depende dos outros emuladores |
