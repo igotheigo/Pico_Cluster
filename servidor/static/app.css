@@ -341,3 +341,7 @@ html.padnav .switch input:focus { outline-offset: 4px; }
 .grid[data-size=P] .cbadge { width: 22px; height: 22px; font-size: .75rem; top: 12px; left: 12px; }
 .compat-now { display: flex; align-items: center; gap: .75rem; }
 .compat-now .face { font-size: 2rem; line-height: 1; }
+
+/* filtros com respiro abaixo da busca (antes ficavam colados: a margem 0 dos chips anulava o espacamento da pagina) */
+#page > .chips { margin-top: 14px; }
+#page > .chips + #gal { margin-top: 18px; }
