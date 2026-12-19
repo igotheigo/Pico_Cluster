@@ -174,3 +174,11 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - Botao Home agora abre E fecha o menu (Continuar continua); HUD com z-index acima do menu.
 - e2e: inclinacao com rotateY(11deg) sem scale, volta reto; Home abre/fecha; vibracao de 12 ms; aviso quando bloqueada; iPhone aciona o
   interruptor. Limite de pixels das estrelas no e2e baixado (era instavel com poucas estrelas). Instalador fixado no novo commit.
+
+### 2026-12-19 15:41 - PENDENCIA: vibracao continua sem funcionar no aparelho do Igor
+- Igor aprovou D-pad e Home. Vibracao: nao funcionou. Investigar depois: qual celular/navegador, se apareceu o aviso, testar
+  navigator.vibrate direto numa pagina simples, Brave (pode bloquear), modo silencioso/economia de bateria.
+
+### 2026-12-19 15:41 - ITEM 4: botoes turbo - EM ANDAMENTO
+- Checklist: At verde, Bt amarelo, mesmo padrao de vidro; opcao por aparelho turbo = off | add (4 botoes) | only (so turbo, com aviso
+  de que nao serve para jogos de precisao). Turbo ~10 Hz (50 ms ligado / 50 ms desligado) enquanto segura; respeita inverter A/B.
