@@ -304,3 +304,13 @@ html.rt .st-base { backdrop-filter: none; }
 /* durante o jogo os avisos aparecem no topo, para nao cobrir os botoes */
 html.playing #toast { top: calc(var(--safe-t) + 12px); bottom: auto; transform: translate(-50%, -20px); }
 html.playing #toast.on { transform: translate(-50%, 0); }
+
+/* ---------- adicionar cartuchos (admin) ---------- */
+.upbox { width: min(520px, 100%); max-height: calc(100svh - 40px); overflow: auto; }
+.drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem; min-height: 150px; padding: 1.2rem; text-align: center;
+  border: 2px dashed color-mix(in srgb, var(--text) 28%, transparent); border-radius: var(--r-md); background: var(--fill); cursor: pointer;
+  transition: border-color .2s, background .2s, transform 110ms var(--spring); }
+.drop:active { transform: scale(.985); }
+.drop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.drop-i { font-size: 1.6rem; line-height: 1; color: var(--accent); margin-bottom: .2rem; }
+.upr .upn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; font-weight: 500; }

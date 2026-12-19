@@ -416,3 +416,129 @@ def test_rename_only_admin_and_limits(env):
     assert c.patch("/api/admin/games/" + g, json={"title": "x" * 81}, headers=H).status_code == 400
     assert c.patch("/api/admin/games/nao-existe", json={"title": "x"}, headers=H).status_code == 404
     assert c.patch("/api/admin/games/" + g, json={"title": "<b>Oi</b>"}, headers=H).get_json()["title"] == "<b>Oi</b>"  # guardado cru; a tela escapa
+
+
+def png_cart(color=(10, 20, 30)):
+    import io
+    from PIL import Image
+    b = io.BytesIO()
+    Image.new("RGBA", (160, 205), color + (255,)).save(b, "PNG")
+    return b.getvalue()
+
+
+def big_png():
+    import io
+    from PIL import Image
+    b = io.BytesIO()
+    Image.new("RGBA", (300, 300)).save(b, "PNG")   # PNG de verdade, mas nao tem o tamanho de cartucho
+    return b.getvalue()
+
+
+def up(c, *files):
+    import io
+    data = {"files": [(io.BytesIO(d), n) for n, d in files]}
+    return c.post("/api/admin/upload", data=data, headers=H, content_type="multipart/form-data")
+
+
+def test_upload_png_p8_and_dedup(env):
+    app, c, tmp = env
+    setup_admin(c)
+    r = up(c, ("Meu Jogo!.p8.png", png_cart()), ("outro.p8", b"pico-8 cartridge // x\nversion 42\n__lua__\n-- outro jogo\n-- by eu\n"))
+    j = r.get_json()
+    assert r.status_code == 200 and j["added"] == 2, j
+    assert (tmp / "carts" / "Meu Jogo_.p8.png").is_file() and (tmp / "carts" / "outro.p8").is_file()
+    assert "Outro Jogo" in [x.get("title") for x in j["results"]]
+    assert "Outro Jogo" in {g["title"] for g in c.get("/api/games").get_json()["games"]}
+    r2 = up(c, ("copia.p8.png", png_cart()))       # mesmo conteudo com outro nome
+    assert r2.get_json()["results"][0]["status"] == "repetido" and not (tmp / "carts" / "copia.p8.png").exists()
+
+
+def test_upload_never_overwrites_and_rejects_junk(env):
+    app, c, tmp = env
+    setup_admin(c)
+    before = (tmp / "carts" / "driftmania-5.p8.png").read_bytes()
+    j = up(c, ("driftmania-5.p8.png", png_cart((99, 1, 1))), ("falso.p8.png", b"nao e png"), ("grande.p8.png", png_cart()[:10]), ("tamanho.p8.png", big_png()),
+           ("errado.p8", b"isto nao e cartucho"), ("virus.exe", b"MZ"), ("../../fora.p8.png", png_cart((5, 5, 5)))).get_json()
+    st = {x["name"]: x["status"] for x in j["results"]}
+    assert st["driftmania-5.p8.png"] == "adicionado" and (tmp / "carts" / "driftmania-5-2.p8.png").is_file()
+    assert (tmp / "carts" / "driftmania-5.p8.png").read_bytes() == before
+    assert st["falso.p8.png"] == st["grande.p8.png"] == st["errado.p8"] == st["virus.exe"] == st["tamanho.p8.png"] == "invalido"
+    assert st["../../fora.p8.png"] == "adicionado" and (tmp / "carts" / "fora.p8.png").is_file() and not (tmp / "fora.p8.png").exists()
+    assert not list((tmp / "carts").glob(".pc-envio-*"))
+
+
+def test_upload_zip(env):
+    import io
+    import zipfile
+    app, c, tmp = env
+    setup_admin(c)
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        z.writestr("pasta/a.p8.png", png_cart((1, 2, 3)))
+        z.writestr("../../../etc/b.p8", "pico-8 cartridge\n__lua__\n-- b\n")
+        z.writestr("leia.txt", "ignorar")
+        z.writestr("ruim.p8.png", "x")
+    j = up(c, ("pack.zip", b.getvalue()), ("quebrado.zip", b"PK nada")).get_json()
+    st = {x["name"]: x["status"] for x in j["results"]}
+    assert st == {"a.p8.png": "adicionado", "b.p8": "adicionado", "ruim.p8.png": "invalido", "quebrado.zip": "invalido"}, st
+    assert (tmp / "carts" / "a.p8.png").is_file() and (tmp / "carts" / "b.p8").is_file()
+
+
+def test_upload_only_admin_and_readonly_folder(env):
+    app, c, tmp = env
+    setup_admin(c)
+    c.post("/api/admin/users", json={"username": "ana", "password": "senha123"}, headers=H)
+    ana, _ = login(app, "ana", "senha123")
+    assert up(ana, ("x.p8.png", png_cart())).status_code == 403
+    assert ana.get("/api/admin/can-upload").status_code == 403
+    assert c.get("/api/admin/can-upload").get_json() == {"ok": True}
+    os.chmod(tmp / "carts", 0o555)
+    try:
+        if os.access(tmp / "carts", os.W_OK):
+            pytest.skip("rodando como root: chmod nao impede escrita")
+        assert up(c, ("x.p8.png", png_cart())).status_code == 409
+    finally:
+        os.chmod(tmp / "carts", 0o755)
+
+
+def test_upload_readonly_message_via_config(tmp_path):
+    carts = tmp_path / "carts"; carts.mkdir()
+    app = create_app({"DATA": str(tmp_path / "d"), "CARTS": str(carts), "BIN": str(tmp_path)})
+    c = app.test_client()
+    setup_admin(c)
+    import builtins
+    real = os.access
+    os.access = lambda p, m: False if m == os.W_OK and str(p) == str(carts) else real(p, m)
+    try:
+        r = up(c, ("x.p8.png", png_cart()))
+        assert r.status_code == 409 and "somente leitura" in r.get_json()["error"]
+        assert c.get("/api/admin/can-upload").get_json() == {"ok": False}
+    finally:
+        os.access = real
+
+
+def test_folder_watch_detects_new_and_removed(env):
+    app, c, tmp = env
+    setup_admin(c)
+    assert app.check_folder() is False                 # 1a leitura: a varredura inicial ja cobriu
+    assert app.check_folder() is False                 # nada mudou
+    (tmp / "carts" / "novo.p8").write_text("pico-8 cartridge\n__lua__\n-- jogo novo\n")
+    assert app.check_folder() is True
+    assert "Jogo Novo" in {g["title"] for g in c.get("/api/games").get_json()["games"]}
+    (tmp / "carts" / "novo.p8").unlink()
+    assert app.check_folder() is True
+    assert "Jogo Novo" not in {g["title"] for g in c.get("/api/games").get_json()["games"]}
+
+
+def test_watch_thread_runs(tmp_path):
+    import time as _t
+    carts = tmp_path / "carts"; carts.mkdir()
+    app = create_app({"DATA": str(tmp_path / "d"), "CARTS": str(carts), "BIN": str(tmp_path), "WATCH": True, "WATCH_INTERVAL": 0.1})
+    c = app.test_client()
+    setup_admin(c)
+    (carts / "z.p8").write_text("pico-8 cartridge\n__lua__\n-- zeta\n")
+    for _ in range(50):
+        if "Zeta" in {g["title"] for g in c.get("/api/games").get_json()["games"]}:
+            break
+        _t.sleep(0.1)
+    assert "Zeta" in {g["title"] for g in c.get("/api/games").get_json()["games"]}

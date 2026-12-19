@@ -11,4 +11,4 @@ services:
     volumes:
       - /root/picocluster/data:/data                 # banco, saves, cache de exportacao
       - /root/picocluster/pico8:/pico8:ro            # pico8 + pico8.dat descompactados do zip comprado (fica so na VM)
-      - /root/media/roms/roms/pico:/carts:ro          # cartuchos .p8 / .p8.png (os mesmos do RomM)
+      - /root/media/roms/roms/pico:/carts             # cartuchos .p8 / .p8.png (os mesmos do RomM); gravavel para o envio pelo navegador

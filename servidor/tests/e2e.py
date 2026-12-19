@@ -19,7 +19,8 @@ SHOTS.mkdir(parents=True, exist_ok=True)
 base = Path(tempfile.mkdtemp())
 carts, pbin = e2e_fixture.build(base)
 PORT = 8791
-env = dict(os.environ, PICO_DATA=str(base / "data"), PICO_CARTS=str(carts), PICO_BIN=str(pbin), PORT=str(PORT), PYTHONPATH=str(ROOT))
+env = dict(os.environ, PICO_DATA=str(base / "data"), PICO_CARTS=str(carts), PICO_BIN=str(pbin), PORT=str(PORT), PYTHONPATH=str(ROOT),
+           PICO_WATCH="1", PICO_WATCH_INTERVAL="0.5")
 srv = subprocess.Popen([sys.executable, str(ROOT / "app.py")], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 URL = "http://127.0.0.1:%d" % PORT
 for _ in range(60):
@@ -67,6 +68,7 @@ try:
         page.click("[data-go=biblioteca]")
         page.wait_for_selector(".grid .card")
         check(page.locator(".grid .card").count() == 9, "biblioteca lista os 9 cartuchos")
+        check(page.locator("[data-upload]").count() == 1, "admin ve o botao Adicionar cartuchos")
         st = page.locator(".card", has_text="Star Harvest")
         check(st.count() == 1 and "Nova Team" in st.inner_text(), "titulo e autor lidos de dentro do cartucho (84521.p8 -> Star Harvest / Nova Team)")
         check(page.evaluate("getComputedStyle(document.querySelector('.cover')).imageRendering") in ("pixelated", "crisp-edges"), "capas com image-rendering nitido (checklist)")
@@ -87,6 +89,28 @@ try:
             page.click("[data-size=%s]" % sz); page.wait_for_timeout(250)
             page.screenshot(path=str(SHOTS / ("03-biblioteca-%s.png" % sz)))
         page.click("[data-size=M]")
+        # adicionar cartuchos (admin): envia um .p8 novo e um repetido
+        up_dir = base / "envio"; up_dir.mkdir(exist_ok=True)
+        (up_dir / "lunar_lander.p8").write_text("pico-8 cartridge // http://www.pico-8.com\nversion 42\n__lua__\n-- lunar lander\n-- by igor\n")
+        import shutil as _sh; _sh.copy(carts / "dank_tomb.p8.png", up_dir / "copia_dank.p8.png")
+        page.click("[data-upload]"); page.wait_for_selector("#drop")
+        page.screenshot(path=str(SHOTS / "18-adicionar.png"))
+        page.set_input_files("#upf", [str(up_dir / "lunar_lander.p8"), str(up_dir / "copia_dank.p8.png")])
+        page.wait_for_selector("#upr .list", timeout=10000); page.wait_for_timeout(300)
+        res = page.inner_text("#upr")
+        page.screenshot(path=str(SHOTS / "18-adicionar-resultado.png"))
+        check("Lunar Lander" in res and "adicionado" in res and "já estava" in res, "admin envia cartucho pelo navegador; repetido e avisado (%s)" % res.replace("\n", " | "))
+        check((carts / "lunar_lander.p8").is_file(), "cartucho enviado foi gravado na pasta de cartuchos")
+        page.click("[data-upclose]"); page.wait_for_selector(".grid .card:has-text('Lunar Lander')", timeout=5000)
+        check(True, "biblioteca mostra o cartucho enviado ao fechar")
+        # vigia da pasta: arquivo copiado direto na pasta aparece sozinho
+        (carts / "space_jump.p8").write_text("pico-8 cartridge\n__lua__\n-- space jump\n")
+        found = False
+        for _ in range(30):
+            if any(g["title"] == "Space Jump" for g in page.evaluate("fetch('/api/games').then(r => r.json())")["games"]):
+                found = True; break
+            page.wait_for_timeout(200)
+        check(found, "arquivo colocado direto na pasta aparece sozinho (vigia)")
         # busca
         page.click("[data-go=busca]"); page.wait_for_selector("h1:has-text('Busca')"); page.fill("#q", "dank"); page.wait_for_timeout(300)
         check(page.locator(".grid .card").count() == 1, "busca filtra por nome")
@@ -165,6 +189,7 @@ try:
         p3.goto(URL + "/#/biblioteca"); p3.wait_for_selector(".grid .card")
         p3.locator(".card", has_text="Celeste Classic").click(); p3.wait_for_selector("#sheet.on")
         check(p3.locator("[data-rename]").count() == 0, "usuario comum nao ve o botao Renomear")
+        check(p3.locator("[data-upload]").count() == 0, "usuario comum nao ve Adicionar cartuchos")
         p3.click("#sheet [data-play]")
         fr3 = None
         for _ in range(60):

@@ -192,7 +192,8 @@
     var size = (S.prefs && S.prefs.library_size) || 'M';
     var title = { all: 'Jogos', search: 'Busca', fav: 'Favoritos' }[mode];
     page.innerHTML = '<div class="page-head"><h1>' + title + '</h1></div><div class="toolbar"><input class="grow" type="search" id="q" placeholder="Buscar por nome ou autor" value="' + esc(S.qs[mode] || '') + '" aria-label="Buscar"><div class="seg" role="group" aria-label="Tamanho da galeria">' +
-      ['P', 'M', 'G'].map(function (k) { return '<button data-size="' + k + '" aria-pressed="' + (k === size) + '" aria-label="Tamanho ' + k + '">' + k + '</button>'; }).join('') + '</div></div><div id="gal"></div>';
+      ['P', 'M', 'G'].map(function (k) { return '<button data-size="' + k + '" aria-pressed="' + (k === size) + '" aria-label="Tamanho ' + k + '">' + k + '</button>'; }).join('') + '</div>' +
+      (S.user.is_admin && mode === 'all' ? '<button class="btn primary" data-upload="1">+ Adicionar cartuchos</button>' : '') + '</div><div id="gal"></div>';
     var q = $('#q'); if (mode === 'search') q.focus({ preventScroll: true });
     function draw() {
       var term = (S.qs[mode] || '').trim().toLowerCase(), list = S.games.filter(function (g) { return (mode !== 'fav' || g.favorite) && (!term || (g.title + ' ' + (g.author || '')).toLowerCase().indexOf(term) >= 0); });
@@ -286,6 +287,40 @@
     stars.sync();
   }
 
+  /* ---------- enviar cartuchos (so admin) ---------- */
+  var ST_LABEL = { adicionado: ['ok', 'adicionado'], repetido: ['', 'já estava na biblioteca'], invalido: ['bad', 'não é cartucho'] };
+  function openUpload() {
+    var m = document.createElement('div'); m.className = 'modal'; m.id = 'upm';
+    m.innerHTML = '<div class="box glass glass-thick upbox" role="dialog" aria-modal="true" aria-labelledby="up-t"><h2 id="up-t">Adicionar cartuchos</h2>' +
+      '<p class="muted" style="margin:.4rem 0 1rem">Arquivos <b>.p8</b>, <b>.p8.png</b> ou um <b>.zip</b> com vários. Vão para a pasta de cartuchos (a mesma do RomM). Nada é sobrescrito e cópias repetidas são ignoradas.</p>' +
+      '<label class="drop" id="drop"><input type="file" id="upf" multiple accept=".p8,.png,.zip" hidden><span class="drop-i" aria-hidden="true">⬆</span><b>Arraste os arquivos aqui</b><span class="small">ou toque para escolher</span></label>' +
+      '<div id="upr" class="upr"></div><div class="actions" style="margin-top:1rem;justify-content:flex-end"><button class="btn" data-upclose="1">Fechar</button></div></div>';
+    document.body.appendChild(m);
+    api('/api/admin/can-upload').then(function (r) { if (!r.ok) $('#upr').innerHTML = '<p class="err">A pasta de cartuchos está somente leitura. Rode o instalador novo para liberar o envio.</p>'; });
+    var drop = $('#drop'), inp = $('#upf');
+    inp.onchange = function () { if (inp.files.length) sendFiles(inp.files); inp.value = ''; };
+    ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+    ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
+    drop.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files.length) sendFiles(e.dataTransfer.files); });
+    m.addEventListener('click', function (e) { if (e.target === m || e.target.closest('[data-upclose]')) closeUpload(); });
+  }
+  function closeUpload() { var m = $('#upm'); if (m) m.remove(); if (route().name === 'biblioteca') onRoute(); }
+  function sendFiles(list) {
+    var fd = new FormData(), n = 0;
+    Array.prototype.forEach.call(list, function (f) { fd.append('files', f, f.name); n++; });
+    var out = $('#upr'); out.innerHTML = '<div class="small" style="display:flex;align-items:center;gap:.6rem"><div class="spin" style="width:20px;height:20px;margin:0;border-color:var(--fill);border-top-color:var(--accent)"></div>Enviando ' + n + ' arquivo(s)…</div>';
+    fetch('/api/admin/upload', { method: 'POST', body: fd, headers: { 'X-PC': '1' }, credentials: 'same-origin' })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ('Erro ' + r.status)); return j; }); })
+      .then(function (j) {
+        out.innerHTML = '<div class="list glass" style="margin-top:.8rem">' + (j.results.length ? j.results.map(function (x) {
+          var L = ST_LABEL[x.status] || ['', x.status];
+          return '<div class="li"><span class="upn">' + esc(x.title || x.name) + '</span><span class="pill ' + L[0] + '">' + L[1] + '</span></div>';
+        }).join('') : '<div class="li muted">Nenhum cartucho encontrado nesses arquivos.</div>') + '</div>';
+        if (j.added) toast(j.added + ' cartucho(s) adicionado(s).');
+        return loadGames();
+      }).catch(function (x) { out.innerHTML = '<p class="err">' + esc(x.message) + '</p>'; });
+  }
+
   /* ---------- admin ---------- */
   function viewAdmin(page) {
     if (!S.user.is_admin) return go('#/lobby');
@@ -345,7 +380,7 @@
 
   /* ---------- cliques (delegacao) ---------- */
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-go],[data-game],[data-play],[data-fav],[data-status],[data-backups],[data-restore],[data-rename],[data-rencancel],[data-renauto],[data-pick],[data-dev] button,[data-uadmin],[data-uactive],[data-upass],#scan,#clear,#out,[data-pl]');
+    var t = e.target.closest('[data-go],[data-game],[data-play],[data-fav],[data-status],[data-backups],[data-restore],[data-rename],[data-rencancel],[data-renauto],[data-upload],[data-pick],[data-dev] button,[data-uadmin],[data-uactive],[data-upass],#scan,#clear,#out,[data-pl]');
     if (!t) return;
     var D = t.dataset, P = window.PicoPlayer;
     if (D.go) return go('#/' + D.go);
@@ -353,6 +388,7 @@
     if (D.play) return go('#/jogar/' + D.play);
     if (D.fav) { var g = gameById(D.fav); api('/api/games/' + g.id + '/state', { method: 'PUT', body: { favorite: !g.favorite } }).then(function () { g.favorite = !g.favorite; $('#sheet').innerHTML = sheetHtml(g); attachDrag($('#sheet')); }).catch(function (x) { toast(x.message); }); return; }
     if (D.status !== undefined && t.closest('[data-statusseg]')) { var g2 = gameById(S.sheetId), nv = g2.status === D.status ? '' : D.status; api('/api/games/' + g2.id + '/state', { method: 'PUT', body: { status: nv } }).then(function () { g2.status = nv; $$('[data-statusseg] button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.status === nv); }); }).catch(function (x) { toast(x.message); }); return; }
+    if (D.upload) return openUpload();
     if (D.rename) { var gr = gameById(D.rename); $('#sh-name').innerHTML = renameForm(gr); var it = $('#ren-t'); it.focus(); it.select(); return; }
     if (D.rencancel) { $('#sh-name').innerHTML = nameHtml(gameById(D.rencancel)); return; }
     if (D.renauto) { var ga = gameById(D.renauto); api('/api/admin/games/' + ga.id, { method: 'PATCH', body: { title: '' } }).then(function (r) { applyRename(ga, r); }).catch(function (x) { toast(x.message); }); return; }
@@ -387,7 +423,7 @@
     if (t.id === 'rm') savePref('reduce_motion', t.checked);
     if (t.id === 'so') api('/api/admin/settings', { method: 'PUT', body: { signup_open: t.checked } }).catch(function (x) { toast(x.message); });
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.sheetId) dismissSheet(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if ($('#upm')) return closeUpload(); if (S.sheetId) dismissSheet(); } });
 
   /* ---------- player: HTML e menus ---------- */
   function playerHtml() {

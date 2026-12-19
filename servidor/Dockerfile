@@ -1,6 +1,6 @@
 # PicoCluster - imagem do servico. O PICO-8 NAO vem na imagem: e montado da VM em /pico8 (somente leitura).
 FROM python:3.13-slim
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PICO_DATA=/data PICO_CARTS=/carts PICO_BIN=/pico8
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PICO_DATA=/data PICO_CARTS=/carts PICO_BIN=/pico8 PICO_WATCH=1
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt

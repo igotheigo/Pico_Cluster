@@ -7,6 +7,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "app.py"
 MUTS = [
+    ('        while final.exists():', '        while False:'),
+    ('        if gid in known_ids:\n            return "repetido", name', '        if False:\n            return "repetido", name'),
+    ('return "png" if im.format == "PNG" and im.size == (160, 205) else None', 'return "png"'),
+    ('base = re.sub(r"[^A-Za-z0-9 ._-]", "_", Path(name.replace("\\\\", "/")).name).strip(" .")', 'base = name'),
+    ('        need_admin()\n        root = Path(app.config["CARTS"])\n        if not root.is_dir() or not os.access', '        need_user()\n        root = Path(app.config["CARTS"])\n        if not root.is_dir() or not os.access'),
+    ('        if sig == watch_state["sig"]:\n            return False', '        if True:\n            return False'),
+    # (o teste do tamanho declarado no zip e so protecao contra zip-bomba; o store_cart ja recusa > 1 MB: mutacao equivalente)
     ('and not row["title_manual"]:', ':'),
     ('db().execute("UPDATE games SET title=?, author=?, title_manual=1 WHERE id=?"', 'db().execute("UPDATE games SET title=?, author=?, title_manual=0 WHERE id=?"'),
     ('if len(title) > 80 or len(author) > 60:', 'if False:'),

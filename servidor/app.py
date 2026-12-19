@@ -72,6 +72,8 @@ def create_app(config=None):
         "BIN": os.environ.get("PICO_BIN", "/pico8"),
         "EXPORT_TIMEOUT": 120,
         "SCAN_ON_START": True,
+        "WATCH": os.environ.get("PICO_WATCH", "0") == "1",       # vigia a pasta de cartuchos (ligado na imagem Docker)
+        "WATCH_INTERVAL": float(os.environ.get("PICO_WATCH_INTERVAL", "30")),
     }
     cfg.update(config or {})
     app.config.update(cfg)
@@ -84,7 +86,7 @@ def create_app(config=None):
         os.chmod(key_file, 0o600)
     app.secret_key = key_file.read_text().strip()
     app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
-                      PERMANENT_SESSION_LIFETIME=60 * 60 * 24 * 30, MAX_CONTENT_LENGTH=8 * 1024 * 1024)
+                      PERMANENT_SESSION_LIFETIME=60 * 60 * 24 * 30, MAX_CONTENT_LENGTH=64 * 1024 * 1024)
     locks = {}
     fails = {}
     glock = threading.Lock()
@@ -367,7 +369,13 @@ def create_app(config=None):
             t, a = "", ""
         return (t or pretty_title(p.name)), a
 
+    scan_lock = threading.Lock()
+
     def scan_library():
+        with scan_lock:  # envio, vigia da pasta e botao "Atualizar" nunca varrem ao mesmo tempo
+            return _scan_library()
+
+    def _scan_library():
         root = Path(app.config["CARTS"])
         found = 0
         c = sqlite3.connect(str(data / "picocluster.db"), timeout=15)
@@ -415,6 +423,124 @@ def create_app(config=None):
         finally:
             c.close()
         return found
+
+    # ---------------- envio de cartuchos pelo navegador (so admin) ----------------
+    MAX_CART = 1024 * 1024
+
+    def check_cart(name, data):
+        """Devolve 'png' ou 'p8' se for um cartucho de verdade; None se nao for."""
+        low = name.lower()
+        if low.endswith(".p8.png"):
+            try:
+                from PIL import Image
+                with Image.open(io.BytesIO(data)) as im:
+                    return "png" if im.format == "PNG" and im.size == (160, 205) else None
+            except Exception:
+                return None
+        if low.endswith(".p8"):
+            return "p8" if data[:200].lstrip().lower().startswith(b"pico-8 cartridge") else None
+        return None
+
+    def clean_name(name):
+        base = re.sub(r"[^A-Za-z0-9 ._-]", "_", Path(name.replace("\\", "/")).name).strip(" .")
+        return base or "cartucho.p8.png"
+
+    def store_cart(name, data, known_ids):
+        """Grava na pasta de cartuchos sem sobrescrever nada. Devolve (status, nome_final)."""
+        kind = check_cart(name, data) if len(data) <= MAX_CART else None
+        if kind is None:
+            return "invalido", name
+        gid = hashlib.sha1(data).hexdigest()[:12]
+        if gid in known_ids:
+            return "repetido", name
+        root = Path(app.config["CARTS"])
+        base = clean_name(name)
+        ext = ".p8.png" if kind == "png" else ".p8"
+        stem = base[: -len(ext)] if base.lower().endswith(ext) else base
+        final, n = root / (stem + ext), 2
+        while final.exists():
+            final = root / ("%s-%d%s" % (stem, n, ext)); n += 1
+        tmpf = root / (".pc-envio-%s.tmp" % secrets.token_hex(6))
+        tmpf.write_bytes(data)
+        os.replace(tmpf, final)
+        known_ids.add(gid)
+        return "adicionado", final.name
+
+    @app.post("/api/admin/upload")
+    def admin_upload():
+        need_admin()
+        root = Path(app.config["CARTS"])
+        if not root.is_dir() or not os.access(root, os.W_OK):
+            abort(409, "A pasta de cartuchos esta somente leitura. Rode o instalador novo para liberar o envio.")
+        files = request.files.getlist("files")
+        if not files:
+            abort(400, "Nenhum arquivo enviado.")
+        known = {r["id"] for r in db().execute("SELECT id FROM games WHERE present=1")}
+        results = []
+        for f in files[:200]:
+            name = f.filename or "arquivo"
+            data = f.read(MAX_CART * 64 + 1)
+            if name.lower().endswith(".zip"):
+                try:
+                    z = zipfile.ZipFile(io.BytesIO(data))
+                    members = [m for m in z.infolist() if not m.is_dir()][:500]
+                except zipfile.BadZipFile:
+                    results.append({"name": name, "status": "invalido"}); continue
+                for m in members:
+                    inner = m.filename
+                    if not inner.lower().endswith((".p8", ".p8.png")):
+                        continue
+                    if m.file_size > MAX_CART:
+                        results.append({"name": inner, "status": "invalido"}); continue
+                    st, final = store_cart(Path(inner).name, z.read(m), known)
+                    results.append({"name": Path(inner).name, "status": st, "file": final})
+            else:
+                st, final = store_cart(name, data, known)
+                results.append({"name": name, "status": st, "file": final})
+        scan_library()
+        titles = {r["relpath"]: r["title"] for r in db().execute("SELECT relpath, title FROM games WHERE present=1")}
+        for r in results:
+            if r["status"] == "adicionado":
+                r["title"] = titles.get(r["file"], r["file"])
+        return jsonify({"results": results, "added": sum(1 for r in results if r["status"] == "adicionado")})
+
+    @app.get("/api/admin/can-upload")
+    def admin_can_upload():
+        need_admin()
+        root = Path(app.config["CARTS"])
+        return jsonify({"ok": root.is_dir() and os.access(root, os.W_OK)})
+
+    # ---------------- vigia da pasta: percebe cartuchos novos sozinho ----------------
+    def folder_signature():
+        sig = []
+        root = Path(app.config["CARTS"])
+        if root.is_dir():
+            for dp, _dn, fn in os.walk(root):
+                for n in fn:
+                    low = n.lower()
+                    if low.endswith(".p8") or low.endswith(".p8.png"):
+                        try:
+                            st = os.stat(os.path.join(dp, n))
+                        except OSError:
+                            continue
+                        sig.append((os.path.join(dp, n), st.st_size, int(st.st_mtime)))
+        return hash(tuple(sorted(sig)))
+
+    watch_state = {"sig": None}
+
+    def check_folder():
+        """Varre de novo se algo mudou na pasta. Devolve True se varreu."""
+        sig = folder_signature()
+        if sig == watch_state["sig"]:
+            return False
+        first = watch_state["sig"] is None
+        watch_state["sig"] = sig
+        if first and app.config["SCAN_ON_START"]:
+            return False  # a varredura inicial ja cobriu
+        scan_library()
+        return True
+
+    app.check_folder = check_folder
 
     @app.post("/api/admin/scan")
     def admin_scan():
@@ -771,6 +897,15 @@ def create_app(config=None):
             scan_library()
         except Exception as e:  # nao impedir o servidor de subir
             app.logger.warning("varredura inicial falhou: %s", e)
+    if app.config["WATCH"]:
+        def watcher():
+            while True:
+                try:
+                    check_folder()
+                except Exception as e:  # pasta sumiu por um instante, etc.: tenta de novo depois
+                    app.logger.warning("vigia da pasta: %s", e)
+                time.sleep(app.config["WATCH_INTERVAL"])
+        threading.Thread(target=watcher, name="vigia-cartuchos", daemon=True).start()
     return app
 
 
