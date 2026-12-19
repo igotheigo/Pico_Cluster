@@ -50,6 +50,7 @@ def test_fresh_install(env):
     assert (pc / "app" / "app.py").is_file() and (pc / "app" / "static" / "player.js").is_file()
     assert (pc / "pico8" / "pico8").stat().st_mode & 0o111 and (pc / "pico8" / "pico8.dat").is_file()
     comp = (pc / "app" / "docker-compose.yml").read_text()
+    assert "network_mode: bridge" in comp  # sem rede nova: a VM esgotou as faixas do Docker
     assert '"100.80.17.50:8097:8090"' in comp and ":/carts:ro" in comp and ":/pico8:ro" in comp
     assert "rm -rf %s" % pc in out and "apaga tambem usuarios e saves" in out
     assert leftovers(tmp) == []

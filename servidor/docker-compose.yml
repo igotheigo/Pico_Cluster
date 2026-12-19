@@ -5,6 +5,7 @@ services:
     build: .
     container_name: picocluster
     restart: unless-stopped
+    network_mode: bridge   # a VM nao tem faixas livres para redes novas do Docker
     ports:
       - "100.80.17.50:8097:8090"
     volumes:

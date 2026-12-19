@@ -66,6 +66,7 @@ services:
     image: picocluster:local
     container_name: picocluster
     restart: unless-stopped
+    network_mode: bridge   # usa a rede padrao: a VM nao tem mais faixas livres para redes novas
     ports:
       - "$IP:$PORT:8090"
     volumes:

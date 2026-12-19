@@ -94,3 +94,6 @@ o que fez, como, problemas, próximo passo) e faça commit.
   testa exportacao real dentro do container. Erro = desfaz tudo (instalacao nova: remove /root/picocluster; atualizacao: volta app/pico8
   antigos e religa). 2a rodada igual = "Nada a fazer". Atualizacao guarda `app.bak-DATA` / `pico8.bak-DATA`.
 - Proximo: Igor cola o bloco e manda o fim da saida. Depois: cartao no Homer (so se ele pedir) e conferir no PICO-8 real os itens pendentes.
+- 1a tentativa na VM (Igor, 14:27): `failed to create network picocluster_default: all predefined address pools have been fully subnetted`.
+  O desfazer funcionou ("Deixei a VM como estava"). Causa: a VM tem redes Docker demais. Correcao: `network_mode: bridge` no compose
+  (usa a rede padrao, nao cria rede nova). Teste e mutacao novos cobrem isso. Bloco regenerado; aguardando 2a tentativa.
