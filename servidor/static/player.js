@@ -4,7 +4,7 @@
   'use strict';
   var BTN = { L: 1, R: 2, U: 4, D: 8, O: 16, X: 32, MENU: 64 };
   var DEV_KEY = 'pc.dev';
-  var DEFAULT_DEV = { ctl: 'auto', style: 'transparente', scale: 1, opacity: 0.9, swap: false, haptic: true, awake: true, stick: 'dpad' };
+  var DEFAULT_DEV = { ctl: 'auto', style: 'transparente', scale: 1, opacity: 0.9, swap: false, haptic: true, awake: true, stick: 'dpad', turbo: 'off' };
 
   function loadDev() {
     try { return Object.assign({}, DEFAULT_DEV, JSON.parse(localStorage.getItem(DEV_KEY) || '{}')); } catch (e) { return Object.assign({}, DEFAULT_DEV); }
@@ -170,6 +170,10 @@
     document.documentElement.classList.toggle('nopad', !show);
     var A = el.querySelector('.btnab.A'), B = el.querySelector('.btnab.B');
     if (A && B) { A.textContent = d.swap ? 'B' : 'A'; B.textContent = d.swap ? 'A' : 'B'; }
+    var At = el.querySelector('.btnab.At'), Bt = el.querySelector('.btnab.Bt');
+    if (At && Bt) { At.textContent = (d.swap ? 'B' : 'A') + '\u1d57'; Bt.textContent = (d.swap ? 'A' : 'B') + '\u1d57'; }
+    el.classList.toggle('turbo-add', d.turbo === 'add');
+    el.classList.toggle('turbo-only', d.turbo === 'only');
     saveDev(d);
     if (P.on) { if (d.awake && !Awake.want) Awake.start(); else if (!d.awake && Awake.want) Awake.stop(); }
   };
@@ -183,6 +187,9 @@
     // A (vermelho) e B (azul) -> O e X do PICO-8; "inverter A<->B" resolve a falta de padrao entre jogos
     if (P.pad.a) bits |= d.swap ? BTN.X : BTN.O;
     if (P.pad.b) bits |= d.swap ? BTN.O : BTN.X;
+    // turbo: enquanto segura, liga e desliga sozinho (~10 vezes por segundo)
+    if (P.pad.at && P.turboPhase) bits |= d.swap ? BTN.X : BTN.O;
+    if (P.pad.bt && P.turboPhase) bits |= d.swap ? BTN.O : BTN.X;
     var cur = w.pico8_buttons[0] | 0;
     w.pico8_buttons[0] = (cur & ~P.mask) | bits;
     P.mask = bits;
@@ -242,6 +249,17 @@
     return bits;
   }
 
+  /* turbo ~10 Hz: 50 ms apertado, 50 ms solto (o PICO-8 roda a 30/60 quadros, entao cada toque e visto como um aperto novo) */
+  var turboTimer = 0;
+  function turboStart() {
+    if (turboTimer) return;
+    P.turboPhase = true;
+    turboTimer = setInterval(function () { P.turboPhase = !P.turboPhase; writeButtons(); }, 50);
+  }
+  function turboStop() {
+    if (P.pad.at || P.pad.bt) return;
+    clearInterval(turboTimer); turboTimer = 0; P.turboPhase = false;
+  }
   function wireControls(root) {
     var dp = root.querySelector('.dpad'), ptrs = {};
     function dpMove(e) {
@@ -283,10 +301,14 @@
       }
     }
     st.addEventListener('pointerup', stUp); st.addEventListener('pointercancel', stUp);
-    ['A', 'B'].forEach(function (k) {
-      var b = root.querySelector('.btnab.' + k);
-      b.addEventListener('pointerdown', function (e) { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); buzz(); P.pad[k.toLowerCase()] = true; writeButtons(); });
-      function up() { b.classList.remove('on'); P.pad[k.toLowerCase()] = false; writeButtons(); }
+    ['A', 'B', 'At', 'Bt'].forEach(function (k) {
+      var b = root.querySelector('.btnab.' + k), key = k.toLowerCase();
+      b.addEventListener('pointerdown', function (e) {
+        e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); buzz(); P.pad[key] = true;
+        if (key.length === 2) turboStart();
+        writeButtons();
+      });
+      function up() { b.classList.remove('on'); P.pad[key] = false; if (key.length === 2) turboStop(); writeButtons(); }
       b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
     });
     // tocar na tela volta a mostrar os botoes (modo Automatico) mesmo depois de usar um controle fisico
@@ -345,7 +367,7 @@
 
   P.start = function (game, onExit) {
     var el = stage();
-    P.game = game; P.onExit = onExit; P.on = true; P.padActive = false; P.menuOpen = false; P.mask = 0; P.pad = { dir: 0, a: false, b: false };
+    P.game = game; P.onExit = onExit; P.on = true; P.padActive = false; P.menuOpen = false; P.mask = 0; P.pad = { dir: 0, a: false, b: false, at: false, bt: false }; turboStop();
     document.documentElement.classList.add('playing');
     el.classList.add('on');
     el.querySelector('.homemenu').classList.remove('on');

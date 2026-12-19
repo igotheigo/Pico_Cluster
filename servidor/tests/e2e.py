@@ -247,6 +247,29 @@ try:
                 check("bloqueada" in toast, "vibracao bloqueada pelo aparelho mostra aviso (%s)" % toast)
             else:
                 check("bloqueada" not in toast, "vibracao funcionando nao mostra aviso")
+            # turbo: A, B + turbo (4 botoes) e so turbo
+            pm.click("[data-pl=home]"); pm.wait_for_timeout(400); pm.click("#m-turbo [data-v=add]"); pm.click("[data-pl=resume]"); pm.wait_for_timeout(400)
+            vis = [pm.locator(".btnab." + k).is_visible() for k in ("A", "B", "At", "Bt")]
+            check(vis == [True, True, True, True], "celular (%s): A, B + turbo mostra 4 botoes (%s)" % (name, vis))
+            boxes = [pm.locator(".btnab." + k).bounding_box() for k in ("A", "B", "At", "Bt")]
+            def inter(a, b): return not (a["x"] + a["width"] <= b["x"] or b["x"] + b["width"] <= a["x"] or a["y"] + a["height"] <= b["y"] or b["y"] + b["height"] <= a["y"])
+            check(not any(inter(boxes[i], boxes[j]) for i in range(4) for j in range(i + 1, 4)) and all(bx["y"] >= 0 for bx in boxes),
+                  "celular (%s): os 4 botoes nao se sobrepoem e cabem na tela" % name)
+            pm.screenshot(path=str(SHOTS / ("17-turbo-%s.png" % name)))
+            tb = boxes[2]; pm.mouse.move(tb["x"] + tb["width"] / 2, tb["y"] + tb["height"] / 2); pm.mouse.down()
+            seen = set()
+            for _ in range(24):
+                seen.add(f[0].evaluate("window.pico8_buttons[0]")); pm.wait_for_timeout(23)
+            pm.mouse.up(); pm.wait_for_timeout(120)
+            check(seen == {0, 16} and f[0].evaluate("window.pico8_buttons[0]") == 0, "celular (%s): Aturbo liga e desliga o O sozinho e solta limpo (%s)" % (name, seen))
+            pm.click("[data-pl=home]"); pm.wait_for_timeout(400); pm.click("#m-turbo [data-v=only]"); pm.wait_for_timeout(200)
+            warn = pm.evaluate("document.getElementById('toast').textContent")
+            pm.click("[data-pl=resume]"); pm.wait_for_timeout(400)
+            vis = [pm.locator(".btnab." + k).is_visible() for k in ("A", "B", "At", "Bt")]
+            check(vis == [False, False, True, True] and "precis" in warn, "celular (%s): so turbo esconde A/B e avisa sobre precisao (%s, %s)" % (name, vis, warn))
+            pm.click("[data-pl=home]"); pm.wait_for_timeout(400); pm.click("#m-style [data-v=translucido]"); pm.click("#m-turbo [data-v=add]"); pm.click("[data-pl=resume]"); pm.wait_for_timeout(400)
+            pm.screenshot(path=str(SHOTS / ("17-turbo-translucido-%s.png" % name)))
+            pm.click("[data-pl=home]"); pm.wait_for_timeout(400); pm.click("#m-style [data-v=transparente]"); pm.click("#m-turbo [data-v=off]"); pm.click("[data-pl=resume]"); pm.wait_for_timeout(300)
             # botao Home abre E fecha o menu
             pm.click("[data-pl=home]"); pm.wait_for_timeout(450)
             op = pm.evaluate("document.querySelector('.homemenu').classList.contains('on')")

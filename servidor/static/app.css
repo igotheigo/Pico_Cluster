@@ -286,3 +286,21 @@ html.nopad #player .stick { display: none; }
 .st-translucido .st-base { background: rgba(110,110,120,.5); border: 1.5px solid rgba(255,255,255,.3); backdrop-filter: blur(12px) saturate(160%); color: rgba(255,255,255,.9); box-shadow: inset 0 2px 10px rgba(0,0,0,.35), 0 6px 16px rgba(0,0,0,.4); }
 .st-translucido .st-knob { background: radial-gradient(circle at 40% 30%, rgba(225,225,235,.95), rgba(150,150,160,.85)); border: 1px solid rgba(255,255,255,.55); box-shadow: inset 0 1.5px 0 rgba(255,255,255,.7), 0 6px 14px rgba(0,0,0,.5); }
 html.rt .st-base { backdrop-filter: none; }
+
+/* ---------- botoes turbo (checklist: At verde, Bt amarelo, mesmo padrao de vidro) ---------- */
+.btnab.At, .btnab.Bt { display: none; font-size: calc(28px * var(--s)); }
+#player.turbo-add .abs { height: calc(236px * var(--s)); }
+#player.turbo-add .btnab.A { top: calc(86px * var(--s)); }
+#player.turbo-add .btnab.B { bottom: 0; }
+#player.turbo-add .btnab.At { display: grid; right: 0; top: 0; }
+#player.turbo-add .btnab.Bt { display: grid; left: 0; bottom: calc(86px * var(--s)); }
+#player.turbo-only .btnab.A, #player.turbo-only .btnab.B { display: none; }
+#player.turbo-only .btnab.At { display: grid; right: 0; top: 0; }
+#player.turbo-only .btnab.Bt { display: grid; left: 0; bottom: 0; }
+.st-transparente .btnab.At { color: #30d158; text-shadow: 0 0 10px rgba(48,209,88,.9), 0 0 2px #30d158; }
+.st-transparente .btnab.Bt { color: #ffd60a; text-shadow: 0 0 10px rgba(255,214,10,.9), 0 0 2px #ffd60a; }
+.st-translucido .btnab.At { background: radial-gradient(circle at 35% 28%, rgba(120,235,150,.75), rgba(25,170,70,.62)); color: #fff; text-shadow: 0 0 12px #fff, 0 0 3px #fff; }
+.st-translucido .btnab.Bt { background: radial-gradient(circle at 35% 28%, rgba(255,235,130,.8), rgba(220,175,0,.66)); color: #fff; text-shadow: 0 0 12px #fff, 0 0 3px #fff; }
+/* durante o jogo os avisos aparecem no topo, para nao cobrir os botoes */
+html.playing #toast { top: calc(var(--safe-t) + 12px); bottom: auto; transform: translate(-50%, -20px); }
+html.playing #toast.on { transform: translate(-50%, 0); }
