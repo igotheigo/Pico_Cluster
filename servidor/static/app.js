@@ -373,6 +373,8 @@
       '<div class="li"><span>Opacidade</span><input type="range" min="0.3" max="1" step="0.05" value="' + d.opacity + '" data-range="opacity" aria-label="Opacidade dos controles"></div>' +
       '<div class="li"><span>Inverter A e B</span><label class="switch"><input type="checkbox" data-chk="swap"' + (d.swap ? ' checked' : '') + ' aria-label="Inverter A e B"></label></div>' +
       '<div class="li"><span>Vibração ao tocar</span><label class="switch"><input type="checkbox" data-chk="haptic"' + (d.haptic ? ' checked' : '') + ' aria-label="Vibração ao tocar"></label></div>' +
+      '<div class="li"><div><span>Atalho do controle para abrir o menu no jogo</span><div class="small">Fora do jogo: direcional move, A escolhe, B volta, LB e RB trocam de aba.</div></div>' +
+      seg('menuKey', [['select_start', 'Select + Start'], ['home', 'Botão Home'], ['hold_select', 'Segurar Select']], d.menuKey) + '</div>' +
       '<div class="li"><div><span>Manter a tela acesa durante o jogo</span><div class="small">Útil jogando com controle, sem tocar na tela.</div></div><label class="switch"><input type="checkbox" data-chk="awake"' + (d.awake ? ' checked' : '') + ' aria-label="Manter a tela acesa durante o jogo"></label></div></div></section>' +
       '<section><h2 style="margin-bottom:.8rem">Conta</h2><form class="glass" id="pw" style="padding:16px;border-radius:var(--r-md)"><h3 style="margin-bottom:.7rem">Trocar senha</h3><div class="field"><label for="po">Senha atual</label><input id="po" type="password" autocomplete="current-password" required></div><div class="field"><label for="pn">Nova senha</label><input id="pn" type="password" autocomplete="new-password" required></div><div class="err" id="pe"></div><button class="btn primary" type="submit">Trocar senha</button></form>' +
       '<div class="actions" style="margin-top:12px"><a class="btn" href="/api/me/saves.zip">Baixar meus saves (ZIP)</a><button class="btn danger" id="out">Sair</button></div></section>';
@@ -454,16 +456,119 @@
     $('#m-turbo').innerHTML = mk([['off', 'Desligado'], ['add', 'A, B + turbo'], ['only', 'Só turbo']], d.turbo);
     $('#m-scale').value = d.scale; $('#m-op').value = d.opacity; $('#m-swap').checked = d.swap; $('#m-hap').checked = d.haptic; $('#m-awake').checked = d.awake;
   }
+  function closeMenu() { var m = $('#player .homemenu'); m.classList.remove('on'); window.PicoPlayer.blockPads(false); if (document.activeElement && m.contains(document.activeElement)) document.activeElement.blur(); }
   function playerAct(a) {
     var P = window.PicoPlayer, m = $('#player .homemenu');
-    if (a === 'home') { if (m.classList.contains('on')) { m.classList.remove('on'); return; } fillMenu(); m.classList.add('on'); return; }  // Home abre e fecha
-    if (a === 'resume') return m.classList.remove('on');
+    if (a === 'home') { if (m.classList.contains('on')) return closeMenu(); fillMenu(); m.classList.add('on'); P.blockPads(true); return; }  // Home abre e fecha
+    if (a === 'resume') return closeMenu();
     if (a === 'pause') return P.pause();
-    if (a === 'restart') { m.classList.remove('on'); return P.restart(); }
+    if (a === 'restart') { closeMenu(); return P.restart(); }
     if (a === 'sound') return P.toggleSound();
     if (a === 'full') return P.fullscreen();
-    if (a === 'exit') { m.classList.remove('on'); var id = P.game && P.game.id; return P.stop(false).then(function () { if (id) { history.replaceState(null, '', '#/jogo/' + id); } }); }
+    if (a === 'exit') { closeMenu(); var id = P.game && P.game.id; return P.stop(false).then(function () { if (id) { history.replaceState(null, '', '#/jogo/' + id); } }); }
   }
+
+  /* ---------- Modo TV: navegar so com o controle (APPLE.md: foco claro; checklist: estilo Big Picture) ---------- */
+  var Nav = { prev: {}, next: {}, held: {}, raf: 0, selT: 0, selFired: false };
+  var NAV_SEL = 'button:not([disabled]), a.btn, input:not([type=hidden]):not([type=file]), select, textarea, label.drop';
+  function padButtons() {
+    var gps = navigator.getGamepads ? navigator.getGamepads() : [], b = {}, any = false;
+    for (var i = 0; i < gps.length; i++) {
+      var g = gps[i]; if (!g) continue; any = true;
+      var pr = function (k) { return !!(g.buttons[k] && g.buttons[k].pressed); };
+      b.a = b.a || pr(0); b.b = b.b || pr(1); b.lb = b.lb || pr(4); b.rb = b.rb || pr(5);
+      b.select = b.select || pr(8); b.start = b.start || pr(9); b.home = b.home || pr(16);
+      var ax = g.axes || [];
+      b.up = b.up || pr(12) || (ax[1] || 0) < -0.55; b.down = b.down || pr(13) || (ax[1] || 0) > 0.55;
+      b.left = b.left || pr(14) || (ax[0] || 0) < -0.55; b.right = b.right || pr(15) || (ax[0] || 0) > 0.55;
+    }
+    return any ? b : null;
+  }
+  function navScope() {
+    var P = window.PicoPlayer, md = document.querySelector('.modal');
+    if (md) return md;
+    if (P.on) return document.querySelector('#player .homemenu.on');   // no jogo so navega dentro do menu Home
+    return $('#sheet') || $('#app');
+  }
+  function visible(el) { var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; }
+  function navItems(scope) { return $$(NAV_SEL, scope).filter(visible); }
+  function focusEl(el) {
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: document.documentElement.classList.contains('rm') ? 'auto' : 'smooth' });
+  }
+  function navMove(dir) {
+    var scope = navScope(); if (!scope) return;
+    var items = navItems(scope), cur = document.activeElement;
+    if (!items.length) return;
+    if (!cur || items.indexOf(cur) < 0) {
+      focusEl(scope.querySelector('[aria-current=page]') && scope === $('#app') ? ($('#page .card') || items[0]) : items[0]); return;
+    }
+    if (cur.matches('input[type=range]') && (dir === 'left' || dir === 'right')) {
+      var st = parseFloat(cur.step) || 1; cur.value = Math.min(parseFloat(cur.max), Math.max(parseFloat(cur.min), parseFloat(cur.value) + (dir === 'right' ? st : -st)));
+      cur.dispatchEvent(new Event('input', { bubbles: true })); return;
+    }
+    var a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2, best = null, bs = Infinity;
+    items.forEach(function (el) {
+      if (el === cur) return;
+      var r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, dx = x - ax, dy = y - ay, main, side;
+      if (dir === 'right') { main = dx; side = dy; } else if (dir === 'left') { main = -dx; side = dy; } else if (dir === 'down') { main = dy; side = dx; } else { main = -dy; side = dx; }
+      if (main <= 4) return;
+      var score = main + Math.abs(side) * 2.2;
+      if (score < bs) { bs = score; best = el; }
+    });
+    if (best) focusEl(best);
+  }
+  function navBack() {
+    var md = document.querySelector('.modal');
+    if (md) { var c = md.querySelector('[data-upclose], #ask-c'); if (c) c.click(); else md.remove(); return; }
+    var P = window.PicoPlayer;
+    if (P.on) { if ($('#player .homemenu.on')) closeMenu(); return; }
+    if (S.sheetId) { dismissSheet(); var c2 = document.querySelector('.card[data-game]'); if (c2) setTimeout(function () { focusEl(document.querySelector('#page .card') || c2); }, 60); }
+  }
+  function navTab(step) {
+    var tabs = $$('#tabs .tab'); if (!tabs.length || window.PicoPlayer.on || S.sheetId) return;
+    var i = tabs.findIndex(function (t) { return t.getAttribute('aria-current') === 'page'; });
+    var n = tabs[(i + step + tabs.length) % tabs.length]; n.click();
+    setTimeout(function () { var t = $('#tabs .tab[aria-current=page]'); if (t) focusEl(t); }, 80);
+  }
+  function navLoop() {
+    Nav.raf = 0;
+    var b = padButtons();
+    if (!b) return;   // sem controle: para de olhar (volta no gamepadconnected)
+    var now = performance.now(), P = window.PicoPlayer, inGame = P.on && !$('#player .homemenu.on') && !document.querySelector('.modal');
+    function edge(k) { return b[k] && !Nav.prev[k]; }
+    if (P.on) {   // atalho para abrir/fechar o menu Home no jogo
+      var key = P.dev.menuKey || 'select_start', fire = false;
+      if (key === 'select_start') fire = b.select && b.start && !(Nav.prev.select && Nav.prev.start);
+      else if (key === 'home') fire = edge('home');
+      else if (key === 'hold_select') {
+        if (b.select) { if (!Nav.selT) Nav.selT = now; if (!Nav.selFired && now - Nav.selT > 800) { fire = true; Nav.selFired = true; } }
+        else { Nav.selT = 0; Nav.selFired = false; }
+      }
+      if (fire) { playerAct('home'); if ($('#player .homemenu.on')) { document.documentElement.classList.add('padnav'); setTimeout(function () { navMove('down'); }, 50); } }
+    }
+    if (!inGame) {
+      var acted = false;
+      ['up', 'down', 'left', 'right'].forEach(function (d) {
+        if (b[d]) {
+          if (!Nav.prev[d]) { Nav.next[d] = now + 380; navMove(d); acted = true; }
+          else if (now >= Nav.next[d]) { Nav.next[d] = now + 110; navMove(d); acted = true; }
+        }
+      });
+      if (edge('a')) { var el = document.activeElement; if (el && el !== document.body && navScope() && navScope().contains(el)) { el.click(); } else navMove('down'); acted = true; }
+      if (edge('b')) { navBack(); acted = true; }
+      if (edge('lb')) { navTab(-1); acted = true; }
+      if (edge('rb')) { navTab(1); acted = true; }
+      if (acted) document.documentElement.classList.add('padnav');
+    }
+    Nav.prev = b;
+    Nav.raf = requestAnimationFrame(navLoop);
+  }
+  function navStart() { if (!Nav.raf) Nav.raf = requestAnimationFrame(navLoop); }
+  window.addEventListener('gamepadconnected', navStart);
+  ['pointerdown', 'mousemove', 'wheel'].forEach(function (ev) { document.addEventListener(ev, function (e) { if (e.type !== 'mousemove' || Math.abs(e.movementX) + Math.abs(e.movementY) > 2) document.documentElement.classList.remove('padnav'); }, { passive: true }); });
+  window.__nav = { start: navStart };
 
   /* ---------- inicio ---------- */
   function boot() {
@@ -479,4 +584,5 @@
   window.PicoPlayer.init(api, toast); window.PicoPlayer.wire(); window.PicoPlayer.applyDev();
   applyPrefs();
   boot();
+  navStart();
 })();

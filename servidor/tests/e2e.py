@@ -335,6 +335,62 @@ try:
             pm.click("#m-style [data-v=transparente]")
             pm.click("[data-pl=exit]"); pm.wait_for_timeout(600)
             cm.close()
+        # ---- Modo TV: controle de mentira (Gamepad padrao W3C) ----
+        ct = br.new_context(viewport={"width": 1280, "height": 720})
+        ct.add_init_script("""window.__gp = {b: Array(17).fill(false), ax: [0, 0, 0, 0]};
+            Navigator.prototype.getGamepads = function () { var s = (window.top && window.top.__gp) || window.__gp;
+              return [{id: 'controle de teste', index: 0, connected: true, mapping: 'standard', axes: s.ax.slice(),
+                       buttons: s.b.map(function (p) { return {pressed: p, touched: p, value: p ? 1 : 0}; })}]; };""")
+        pt = ct.new_page(); pt.on("pageerror", lambda e: errors.append(str(e)))
+        login(pt, "igor", "segredo1")
+        pt.goto(URL + "/#/biblioteca"); pt.wait_for_selector(".grid .card"); pt.wait_for_timeout(300)
+        pt.evaluate("window.__nav.start()")
+        def press(*ks, hold=90):
+            pt.evaluate("ks => ks.forEach(k => window.__gp.b[k] = true)", list(ks)); pt.wait_for_timeout(hold)
+            pt.evaluate("ks => ks.forEach(k => window.__gp.b[k] = false)", list(ks)); pt.wait_for_timeout(90)
+        act = lambda: pt.evaluate("(document.activeElement.dataset.game || document.activeElement.dataset.go || document.activeElement.textContent || '').trim().slice(0, 30)")
+        press(13); a0 = act()
+        press(15); a1 = act()
+        check(a0 != "" and a1 != a0 and pt.evaluate("document.documentElement.classList.contains('padnav')"), "Modo TV: direcional move o foco (%s -> %s)" % (a0, a1))
+        pt.screenshot(path=str(SHOTS / "19-modo-tv-foco.png"))
+        while not pt.evaluate("!!document.activeElement.closest('.card')"):
+            press(13)
+        press(0); pt.wait_for_timeout(500)
+        check(pt.locator("#sheet.on").count() == 1, "Modo TV: A abre o jogo focado")
+        press(13); press(13); f_in = pt.evaluate("!!document.activeElement.closest('#sheet')")
+        check(f_in, "Modo TV: com o detalhe aberto o foco fica dentro dele")
+        press(1); pt.wait_for_timeout(600)
+        check(pt.locator("#sheet").count() == 0, "Modo TV: B fecha o detalhe")
+        press(5); pt.wait_for_timeout(400)
+        check(pt.evaluate("document.querySelector('#tabs [aria-current=page]').dataset.go") == "busca", "Modo TV: RB vai para a proxima aba")
+        press(4); pt.wait_for_timeout(400)
+        check(pt.evaluate("document.querySelector('#tabs [aria-current=page]').dataset.go") == "biblioteca", "Modo TV: LB volta uma aba")
+        pt.mouse.move(10, 10); pt.mouse.move(60, 60); pt.wait_for_timeout(100)
+        check(not pt.evaluate("document.documentElement.classList.contains('padnav')"), "Modo TV: destaque some ao usar o mouse")
+        # no jogo: Select + Start abre o menu, o jogo nao recebe o controle, B fecha
+        pt.locator(".card", has_text="Celeste Classic").click(); pt.wait_for_selector("#sheet.on"); pt.click("#sheet [data-play]")
+        frt = None
+        for _ in range(60):
+            frt = [x for x in pt.frames if "/frame/game.html" in x.url]
+            if frt and frt[0].evaluate("window.__ready === true"):
+                break
+            pt.wait_for_timeout(250)
+        press(13); press(0); pt.wait_for_timeout(200)
+        check(pt.locator("#player .homemenu.on").count() == 0, "Modo TV: no jogo, direcional e A vao para o jogo (nao abrem menu)")
+        press(8, 9, hold=150); pt.wait_for_timeout(400)
+        opened = pt.locator("#player .homemenu.on").count() == 1
+        blocked = frt[0].evaluate("navigator.getGamepads().length") == 0
+        pt.screenshot(path=str(SHOTS / "19-modo-tv-menu.png"))
+        press(13); in_menu = pt.evaluate("!!document.activeElement.closest('.homemenu')")
+        check(opened and blocked and in_menu, "Modo TV: Select+Start abre o menu, jogo nao recebe o controle, foco no menu (%s %s %s)" % (opened, blocked, in_menu))
+        press(1); pt.wait_for_timeout(400)
+        check(pt.locator("#player .homemenu.on").count() == 0 and frt[0].evaluate("navigator.getGamepads().length") == 1, "Modo TV: B fecha o menu e devolve o controle ao jogo")
+        pt.evaluate("PicoPlayer.dev.menuKey = 'home'"); press(16); pt.wait_for_timeout(400)
+        check(pt.locator("#player .homemenu.on").count() == 1, "Modo TV: atalho configuravel (botao Home do controle)")
+        press(16); pt.wait_for_timeout(300)
+        pt.evaluate("PicoPlayer.dev.menuKey = 'hold_select'"); pt.evaluate("window.__gp.b[8] = true"); pt.wait_for_timeout(1100); pt.evaluate("window.__gp.b[8] = false"); pt.wait_for_timeout(300)
+        check(pt.locator("#player .homemenu.on").count() == 1, "Modo TV: atalho configuravel (segurar Select)")
+        ct.close()
         ci = br.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True,
                             user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1")
         ci.add_init_script("Object.defineProperty(Navigator.prototype, 'vibrate', {value: undefined}); window.__sw = 0; document.addEventListener('click', function (e) { if (e.target.matches && e.target.matches('input[switch]')) window.__sw++; }, true);")

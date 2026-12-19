@@ -4,7 +4,7 @@
   'use strict';
   var BTN = { L: 1, R: 2, U: 4, D: 8, O: 16, X: 32, MENU: 64 };
   var DEV_KEY = 'pc.dev';
-  var DEFAULT_DEV = { ctl: 'auto', style: 'transparente', scale: 1, opacity: 0.9, swap: false, haptic: true, awake: true, stick: 'dpad', turbo: 'off' };
+  var DEFAULT_DEV = { ctl: 'auto', style: 'transparente', scale: 1, opacity: 0.9, swap: false, haptic: true, awake: true, stick: 'dpad', turbo: 'off', menuKey: 'select_start' };
 
   function loadDev() {
     try { return Object.assign({}, DEFAULT_DEV, JSON.parse(localStorage.getItem(DEV_KEY) || '{}')); } catch (e) { return Object.assign({}, DEFAULT_DEV); }
@@ -419,6 +419,20 @@
     var w = win(); if (!w) return;
     try { var b = w.document.getElementById('p8b_sound'); if (b) { b.click(); return; } } catch (e) { /* ok */ }
     try { if (w.Module && w.Module.pico8ToggleSound) w.Module.pico8ToggleSound(); } catch (e) { /* ok */ }
+  };
+  /* com o menu Home aberto o jogo nao deve receber o controle: o HTML do PICO-8 le navigator.getGamepads() dentro do iframe,
+     entao trocamos por uma lista vazia (mesma origem) e zeramos os botoes; ao fechar, volta o original. */
+  P.blockPads = function (on) {
+    var w = win(); if (!w) return;
+    try {
+      if (on) {
+        Object.defineProperty(w.navigator, 'getGamepads', { value: function () { return []; }, configurable: true });
+        if (w.pico8_buttons) for (var i = 0; i < w.pico8_buttons.length; i++) w.pico8_buttons[i] = 0;
+        P.mask = 0;
+      } else {
+        delete w.navigator.getGamepads;
+      }
+    } catch (e) { /* ok */ }
   };
   P.fullscreen = function () {
     var el = stage();

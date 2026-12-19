@@ -314,3 +314,9 @@ html.playing #toast.on { transform: translate(-50%, 0); }
 .drop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .drop-i { font-size: 1.6rem; line-height: 1; color: var(--accent); margin-bottom: .2rem; }
 .upr .upn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; font-weight: 500; }
+
+/* ---------- Modo TV: foco do controle bem visivel (some ao usar mouse ou toque) ---------- */
+html.padnav :focus { outline: 3px solid var(--accent) !important; outline-offset: 3px; box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent) 28%, transparent), var(--shadow); }
+html.padnav .card:focus { transform: scale(1.05); z-index: 2; }
+html.padnav .swatch:focus, html.padnav .tab:focus { transform: scale(1.06); }
+html.padnav .switch input:focus { outline-offset: 4px; }
