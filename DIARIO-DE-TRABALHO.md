@@ -139,6 +139,10 @@ o que fez, como, problemas, próximo passo) e faça commit.
   `intoruins_main` na pasta. Para depois: exportar juntando cartuchos extras (PICO-8 aceita ate 15 no export) e testar se `load("#id")`
   acha o cartucho embutido. Autor oferece `intoruins_offline_carts.zip` no topico do BBS (tid=49928).
 
-### 2026-12-19 15:12 - ITEM 2: tela sempre acesa - EM ANDAMENTO
+### 2026-12-19 15:12 - ITEM 2: tela sempre acesa - FEITO, aguardando teste do Igor no celular
 - Wake Lock API so existe em contexto seguro (https/localhost); o PicoCluster e http://100.80.17.50 -> usar Wake Lock se houver,
   senao video mudo e invisivel em loop (tecnica do NoSleep). Ajuste por aparelho, ligado por padrao. Ideia futura: https via Tailscale.
+- Feito (player.js `Awake`): ao abrir o jogo pede Wake Lock (se https/localhost); senao toca `static/awake.webm|mp4` (16x16 preto,
+  audio mudo, 4 s, gerados com ffmpeg aqui) em loop num <video> de 2x2 px no canto. Reaquire ao voltar para a aba; solta ao sair do jogo.
+  Ajuste por aparelho `awake` (padrao ligado) em Ajustes e no menu Home. e2e: modo ativo no jogo, video mudo tocando quando nao ha
+  Wake Lock, desligar/religar no menu, solto ao sair. NAO verificado em celular real (so Chromium sem tela).

@@ -48,7 +48,7 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 |---|---|---|
 | Upload pela web, pasta monitorada, sem duplicatas | PARCIAL | sem duplicatas (hash) e botao "Atualizar biblioteca"; falta upload e monitoramento automatico |
 | Status do binario e limpar cache | FEITO | nao mostra a versao do PICO-8 |
-| Blindagem de toque e tela | PARCIAL | sem rolagem/zoom no jogo; falta manter a tela acesa (Wake Lock) |
+| Blindagem de toque e tela | FEITO | sem rolagem/zoom no jogo; tela acesa durante o jogo (Wake Lock em https, video mudo em http), ajuste por aparelho |
 | Tela de conflito de saves | FEITO | |
 
 ## Pendencias anotadas
