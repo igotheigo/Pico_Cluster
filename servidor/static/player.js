@@ -187,7 +187,39 @@
     w.pico8_buttons[0] = (cur & ~P.mask) | bits;
     P.mask = bits;
   }
-  function buzz() { if (P.dev.haptic && navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { /* ok */ } } }
+  /* vibracao curta ao tocar (checklist: 10-15 ms). Android: Vibration API. iPhone (Safari nao tem Vibration API): no iOS 18+ tocar
+     num <input type=checkbox switch> gera um toque haptico do sistema; usamos um escondido. Se o aparelho bloquear, avisa uma vez. */
+  var hapticWarned = false, iosSwitch = null;
+  function isIOS() { return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+  function warnHaptic(msg) { if (!hapticWarned) { hapticWarned = true; if (P.toast) P.toast(msg); } }
+  function iosTick() {
+    if (!iosSwitch) {
+      var l = document.createElement('label'), i = document.createElement('input');
+      l.setAttribute('aria-hidden', 'true'); l.className = 'ios-haptic';
+      i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1;
+      l.appendChild(i); document.body.appendChild(l); iosSwitch = l;
+    }
+    iosSwitch.click();
+  }
+  function buzz() {
+    if (!P.dev.haptic) return;
+    if (navigator.vibrate) {
+      var ok = false;
+      try { ok = navigator.vibrate(12); } catch (e) { ok = false; }
+      if (ok === false) warnHaptic('A vibração foi bloqueada pelo celular ou navegador (modo silencioso, economia de bateria ou "vibração ao tocar" desligada).');
+      return;
+    }
+    if (isIOS()) { iosTick(); return; }
+    warnHaptic('Este navegador não tem vibração.');
+  }
+  /* D-pad de verdade nao afunda inteiro: inclina so para o lado (ou canto) apertado, e esse braco escurece */
+  function tiltDpad(dp, dir) {
+    var core = dp.querySelector('.dp-core'), x = (dir & BTN.R ? 1 : 0) - (dir & BTN.L ? 1 : 0), y = (dir & BTN.D ? 1 : 0) - (dir & BTN.U ? 1 : 0);
+    core.style.transform = dir ? 'perspective(420px) rotateX(' + (-y * 11) + 'deg) rotateY(' + (x * 11) + 'deg)' : '';
+    dp.style.setProperty('--sx', (50 + x * 36) + '%'); dp.style.setProperty('--sy', (50 + y * 36) + '%');
+    dp.classList.toggle('pressed', !!dir);
+  }
+  P.tiltDpad = tiltDpad;
   function tap(bit) {
     var w = win(); if (!w || !w.pico8_buttons) return;
     w.pico8_buttons[0] |= bit;
@@ -215,11 +247,11 @@
     function dpMove(e) {
       if (!(e.pointerId in ptrs)) return;
       var nd = dirFromPoint(dp, e.clientX, e.clientY);
-      if (nd !== P.pad.dir) { if (nd) buzz(); P.pad.dir = nd; writeButtons(); }
+      if (nd !== P.pad.dir) { if (nd) buzz(); P.pad.dir = nd; writeButtons(); tiltDpad(dp, nd); }
     }
     dp.addEventListener('pointerdown', function (e) { e.preventDefault(); dp.setPointerCapture(e.pointerId); ptrs[e.pointerId] = 1; dp.classList.add('on'); dpMove(e); });
     dp.addEventListener('pointermove', dpMove);
-    function dpUp(e) { delete ptrs[e.pointerId]; dp.classList.remove('on'); P.pad.dir = 0; writeButtons(); }
+    function dpUp(e) { delete ptrs[e.pointerId]; dp.classList.remove('on'); P.pad.dir = 0; writeButtons(); tiltDpad(dp, 0); }
     dp.addEventListener('pointerup', dpUp); dp.addEventListener('pointercancel', dpUp);
     /* analogico: o botao segue o dedo 1:1 (limitado ao raio) e volta ao centro com mola ao soltar (APPLE.md 2, 3 e 4) */
     var st = root.querySelector('.stick'), knob = st.querySelector('.st-knob'), sp = null, back = null;

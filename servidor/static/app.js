@@ -412,7 +412,7 @@
   }
   function playerAct(a) {
     var P = window.PicoPlayer, m = $('#player .homemenu');
-    if (a === 'home') { fillMenu(); m.classList.add('on'); return; }
+    if (a === 'home') { if (m.classList.contains('on')) { m.classList.remove('on'); return; } fillMenu(); m.classList.add('on'); return; }  // Home abre e fecha
     if (a === 'resume') return m.classList.remove('on');
     if (a === 'pause') return P.pause();
     if (a === 'restart') { m.classList.remove('on'); return P.restart(); }

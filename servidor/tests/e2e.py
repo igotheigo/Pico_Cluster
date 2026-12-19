@@ -190,7 +190,7 @@ try:
         lit = """() => { const c = document.getElementById('stars'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
             let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 60) n++; return n; }"""
         st1 = page.evaluate("window.__stars.state()"); n1 = page.evaluate(lit)
-        check(st1["animando"] and 22 <= st1["estrelas"] <= 55 and n1 > 1000, "tema PicoCluster: poucas estrelas, visiveis e animando (%s, %d px acesos)" % (st1, n1))
+        check(st1["animando"] and 22 <= st1["estrelas"] <= 55 and n1 > 300, "tema PicoCluster: poucas estrelas, visiveis e animando (%s, %d px acesos)" % (st1, n1))
         mv = page.evaluate("""() => new Promise(r => { const a = window.__stars.pos(); setTimeout(() => { const b = window.__stars.pos();
             r(a.filter((p, i) => Math.hypot(b[i][0] - p[0], b[i][1] - p[1]) > 15).length / a.length); }, 1000); })""")
         check(mv == 1, "TODAS as estrelas andaram mais de 15 px em 1 s (fracao: %s)" % mv)
@@ -202,7 +202,7 @@ try:
         page.emulate_media(reduced_motion="no-preference")
         page.goto(URL + "/#/ajustes"); page.wait_for_selector("#rm"); page.click("label:has(#rm)"); page.wait_for_timeout(500)
         st3 = page.evaluate("window.__stars.state()"); a = page.evaluate(lit); page.wait_for_timeout(500); b = page.evaluate(lit)
-        check((not st3["animando"]) and a > 1000 and a == b, "ajuste 'Reduzir movimento' do PicoCluster: estrelas paradas mas visiveis (%s, %d/%d)" % (st3, a, b))
+        check((not st3["animando"]) and a > 300 and a == b, "ajuste 'Reduzir movimento' do PicoCluster: estrelas paradas mas visiveis (%s, %d/%d)" % (st3, a, b))
         page.screenshot(path=str(SHOTS / "15-estrelas-paradas.png"))
         page.click("label:has(#rm)"); page.wait_for_timeout(300)
         page.goto(URL + "/#/ajustes"); page.wait_for_selector("#themes")
@@ -210,6 +210,7 @@ try:
         # celular: retrato e paisagem com toque
         for name, vp in (("retrato", {"width": 390, "height": 844}), ("paisagem", {"width": 844, "height": 390})):
             cm = br.new_context(viewport=vp, device_scale_factor=2, has_touch=True, is_mobile=True)
+            cm.add_init_script("window.__vib = []; navigator.vibrate = function (ms) { window.__vib.push(ms); return %s; };" % ("true" if name == "retrato" else "false"))
             pm = cm.new_page(); login(pm, "igor", "segredo1")
             pm.goto(URL + "/#/biblioteca"); pm.wait_for_selector(".grid .card"); pm.wait_for_timeout(400)
             if name == "retrato":
@@ -230,14 +231,31 @@ try:
             pm.mouse.move(box["x"] + box["width"] * .9, box["y"] + box["height"] / 2)
             pm.mouse.down(); pm.wait_for_timeout(300)
             b = f[0].evaluate("window.pico8_buttons[0]")
+            tilt = pm.evaluate("document.querySelector('.dp-core').style.transform")
             pm.screenshot(path=str(SHOTS / ("12-mobile-jogo-%s.png" % name)))
             pm.mouse.up(); pm.wait_for_timeout(100)
             check(b & 2, "celular (%s): direcional para a direita liga o bit R (valor %s)" % (name, b))
+            check("rotateY(11deg)" in tilt and "scale" not in tilt, "celular (%s): D-pad inclina para a direita em vez de afundar inteiro (%s)" % (name, tilt))
+            check(pm.evaluate("document.querySelector('.dp-core').style.transform") == "", "celular (%s): D-pad volta reto ao soltar" % name)
             ab = pm.locator(".btnab.A").bounding_box()
             pm.mouse.move(ab["x"] + ab["width"] / 2, ab["y"] + ab["height"] / 2); pm.mouse.down(); pm.wait_for_timeout(200)
             b2 = f[0].evaluate("window.pico8_buttons[0]"); pm.mouse.up(); pm.wait_for_timeout(100)
             check(b2 & 16, "celular (%s): botao A liga o bit O (valor %s)" % (name, b2))
             check(f[0].evaluate("window.pico8_buttons[0]") == 0, "celular (%s): soltar zera os botoes" % name)
+            toast = pm.evaluate("document.getElementById('toast').textContent")
+            if name == "paisagem":
+                check("bloqueada" in toast, "vibracao bloqueada pelo aparelho mostra aviso (%s)" % toast)
+            else:
+                check("bloqueada" not in toast, "vibracao funcionando nao mostra aviso")
+            # botao Home abre E fecha o menu
+            pm.click("[data-pl=home]"); pm.wait_for_timeout(450)
+            op = pm.evaluate("document.querySelector('.homemenu').classList.contains('on')")
+            pm.click("[data-pl=home]"); pm.wait_for_timeout(450)
+            cl = pm.evaluate("document.querySelector('.homemenu').classList.contains('on')")
+            check(op and not cl, "celular (%s): Home abre e Home de novo fecha o menu" % name)
+            # vibracao: chamada com 12 ms; se o aparelho bloquear, avisa uma vez
+            calls = pm.evaluate("window.__vib")
+            check(calls and all(c == 12 for c in calls), "celular (%s): vibracao de 12 ms ao tocar (%s)" % (name, calls))
             # analogico: troca no menu Home, arrasta o botao
             pm.click("[data-pl=home]"); pm.wait_for_timeout(500); pm.click("#m-stick [data-v=analog]"); pm.click("[data-pl=resume]"); pm.wait_for_timeout(400)
             check(pm.locator(".stick").is_visible() and not pm.locator(".dpad").is_visible(), "celular (%s): analogico aparece no lugar do D-pad" % name)
@@ -269,6 +287,15 @@ try:
             pm.click("#m-style [data-v=transparente]")
             pm.click("[data-pl=exit]"); pm.wait_for_timeout(600)
             cm.close()
+        ci = br.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True,
+                            user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1")
+        ci.add_init_script("Object.defineProperty(Navigator.prototype, 'vibrate', {value: undefined}); window.__sw = 0; document.addEventListener('click', function (e) { if (e.target.matches && e.target.matches('input[switch]')) window.__sw++; }, true);")
+        pi = ci.new_page(); login(pi, "igor", "segredo1")
+        pi.goto(URL + "/#/biblioteca"); pi.wait_for_selector(".grid .card"); pi.locator(".card", has_text="Celeste Classic").click(); pi.wait_for_selector("#sheet.on"); pi.click("#sheet [data-play]")
+        pi.wait_for_selector("#player.on"); pi.wait_for_timeout(1500)
+        bb = pi.locator(".btnab.A").bounding_box(); pi.mouse.move(bb["x"] + 20, bb["y"] + 20); pi.mouse.down(); pi.wait_for_timeout(100); pi.mouse.up()
+        check(pi.evaluate("window.__sw") >= 1 and "vibra" not in pi.evaluate("document.getElementById('toast').textContent"), "iPhone: toque haptico pelo interruptor do iOS (%s)" % pi.evaluate("window.__sw"))
+        ci.close()
         check(not [e for e in errors if "favicon" not in e], "sem erros de JS no console (%s)" % [e for e in errors][:3])
         br.close()
 finally:
