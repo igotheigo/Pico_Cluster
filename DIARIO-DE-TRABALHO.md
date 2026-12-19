@@ -152,3 +152,6 @@ o que fez, como, problemas, próximo passo) e faça commit.
   desligados) que SUMIA com elas. Agora: ate 160 estrelas maiores com brilho (gradiente radial) e cintilar, luzes cruzando na
   diagonal a cada 2,5-6,5 s; com reduzir movimento (sistema ou ajuste) ficam PARADAS e visiveis. e2e mede pixels acesos no canvas,
   animacao ligada, e imagem identica com reduced_motion. Instalador fixado no novo commit.
+- 15:20 Igor: ainda sem movimento; quer MENOS estrelas e TODAS se movendo. Feito: 22-55 estrelas, velocidade 0,45-0,95 px/quadro
+  (~27-57 px/s), e o "reduzir movimento" do sistema NAO para mais as estrelas (decisao do Igor); so o ajuste "Reduzir movimento" do
+  PicoCluster para (ficam paradas e visiveis). e2e mede que 100% das estrelas andam > 15 px em 1 s.
