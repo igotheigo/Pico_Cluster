@@ -4,7 +4,7 @@
   'use strict';
   var BTN = { L: 1, R: 2, U: 4, D: 8, O: 16, X: 32, MENU: 64 };
   var DEV_KEY = 'pc.dev';
-  var DEFAULT_DEV = { ctl: 'auto', style: 'transparente', scale: 1, opacity: 0.9, swap: false, haptic: true, awake: true };
+  var DEFAULT_DEV = { ctl: 'auto', style: 'transparente', scale: 1, opacity: 0.9, swap: false, haptic: true, awake: true, stick: 'dpad' };
 
   function loadDev() {
     try { return Object.assign({}, DEFAULT_DEV, JSON.parse(localStorage.getItem(DEV_KEY) || '{}')); } catch (e) { return Object.assign({}, DEFAULT_DEV); }
@@ -165,6 +165,7 @@
     el.style.setProperty('--op', d.opacity);
     el.classList.remove('st-transparente', 'st-translucido');
     el.classList.add('st-' + d.style);
+    el.classList.toggle('pad-analog', d.stick === 'analog');
     var show = d.ctl === 'on' || (d.ctl === 'auto' && !P.padActive && (('ontouchstart' in window) || navigator.maxTouchPoints > 0));
     document.documentElement.classList.toggle('nopad', !show);
     var A = el.querySelector('.btnab.A'), B = el.querySelector('.btnab.B');
@@ -194,8 +195,12 @@
   }
 
   function dirFromPoint(el, x, y) {
-    var r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    var dx = x - cx, dy = y - cy, dist = Math.sqrt(dx * dx + dy * dy), dead = r.width * 0.12, bits = 0;
+    var r = el.getBoundingClientRect();
+    return dirFromVector(x - (r.left + r.width / 2), y - (r.top + r.height / 2), r.width * 0.12);
+  }
+  /* 8 direcoes a partir de um vetor (dx, dy), com zona morta; diagonais em faixas de 45 graus */
+  function dirFromVector(dx, dy, dead) {
+    var dist = Math.sqrt(dx * dx + dy * dy), bits = 0;
     if (dist < dead) return 0;
     var ang = Math.atan2(dy, dx) * 180 / Math.PI; // 0 = direita, 90 = baixo
     if (ang > -67.5 && ang < 67.5) bits |= BTN.R;
@@ -216,6 +221,36 @@
     dp.addEventListener('pointermove', dpMove);
     function dpUp(e) { delete ptrs[e.pointerId]; dp.classList.remove('on'); P.pad.dir = 0; writeButtons(); }
     dp.addEventListener('pointerup', dpUp); dp.addEventListener('pointercancel', dpUp);
+    /* analogico: o botao segue o dedo 1:1 (limitado ao raio) e volta ao centro com mola ao soltar (APPLE.md 2, 3 e 4) */
+    var st = root.querySelector('.stick'), knob = st.querySelector('.st-knob'), sp = null, back = null;
+    function stMove(e) {
+      if (!sp || e.pointerId !== sp.id) return;
+      var dx = e.clientX - sp.cx, dy = e.clientY - sp.cy, d = Math.sqrt(dx * dx + dy * dy), max = sp.r * 0.48;
+      if (d > max) { dx = dx * max / d; dy = dy * max / d; }
+      knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+      var nd = dirFromVector(dx, dy, max * 0.35);
+      if (nd !== P.pad.dir) { if (nd) buzz(); P.pad.dir = nd; writeButtons(); }
+    }
+    st.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); if (sp) return;
+      if (back) { back.cancel(); back = null; }
+      st.setPointerCapture(e.pointerId);
+      var r = st.getBoundingClientRect();
+      sp = { id: e.pointerId, cx: r.left + r.width / 2, cy: r.top + r.height / 2, r: r.width / 2 };
+      st.classList.add('on'); stMove(e);
+    });
+    st.addEventListener('pointermove', stMove);
+    function stUp(e) {
+      if (!sp || e.pointerId !== sp.id) return;
+      sp = null; st.classList.remove('on'); P.pad.dir = 0; writeButtons();
+      var from = knob.style.transform || 'translate(0px,0px)';
+      knob.style.transform = '';
+      if (knob.animate && !document.documentElement.classList.contains('rm')) {
+        back = knob.animate([{ transform: from }, { transform: 'translate(0px,0px)' }], { duration: 260, easing: 'cubic-bezier(.22,1,.36,1)' });
+        back.onfinish = function () { back = null; };
+      }
+    }
+    st.addEventListener('pointerup', stUp); st.addEventListener('pointercancel', stUp);
     ['A', 'B'].forEach(function (k) {
       var b = root.querySelector('.btnab.' + k);
       b.addEventListener('pointerdown', function (e) { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); buzz(); P.pad[k.toLowerCase()] = true; writeButtons(); });

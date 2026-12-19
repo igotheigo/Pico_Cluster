@@ -238,6 +238,28 @@ try:
             b2 = f[0].evaluate("window.pico8_buttons[0]"); pm.mouse.up(); pm.wait_for_timeout(100)
             check(b2 & 16, "celular (%s): botao A liga o bit O (valor %s)" % (name, b2))
             check(f[0].evaluate("window.pico8_buttons[0]") == 0, "celular (%s): soltar zera os botoes" % name)
+            # analogico: troca no menu Home, arrasta o botao
+            pm.click("[data-pl=home]"); pm.wait_for_timeout(500); pm.click("#m-stick [data-v=analog]"); pm.click("[data-pl=resume]"); pm.wait_for_timeout(400)
+            check(pm.locator(".stick").is_visible() and not pm.locator(".dpad").is_visible(), "celular (%s): analogico aparece no lugar do D-pad" % name)
+            sb = pm.locator(".stick").bounding_box(); cxs, cys = sb["x"] + sb["width"] / 2, sb["y"] + sb["height"] / 2
+            pm.mouse.move(cxs, cys); pm.mouse.down(); pm.mouse.move(cxs + 200, cys, steps=6); pm.wait_for_timeout(150)
+            r1 = f[0].evaluate("window.pico8_buttons[0]")
+            kb = pm.locator(".st-knob").bounding_box()
+            limited = (kb["x"] + kb["width"] / 2 - cxs) <= sb["width"] * 0.49
+            pm.mouse.move(cxs - 60, cys - 60, steps=6); pm.wait_for_timeout(150)
+            r2 = f[0].evaluate("window.pico8_buttons[0]")
+            pm.mouse.move(cxs + 6, cys + 4, steps=3); pm.wait_for_timeout(100)
+            r3 = f[0].evaluate("window.pico8_buttons[0]")
+            pm.screenshot(path=str(SHOTS / ("16-analogico-%s.png" % name)))
+            pm.mouse.up(); pm.wait_for_timeout(450)
+            r4 = f[0].evaluate("window.pico8_buttons[0]")
+            kb2 = pm.locator(".st-knob").bounding_box()
+            centered = abs(kb2["x"] + kb2["width"] / 2 - cxs) < 2 and abs(kb2["y"] + kb2["height"] / 2 - cys) < 2
+            check(r1 == 2 and r2 == 5 and r3 == 0 and r4 == 0, "celular (%s): analogico direita=R, diagonal=L+U, centro e soltar=nada (%s %s %s %s)" % (name, r1, r2, r3, r4))
+            check(limited and centered, "celular (%s): botao do analogico fica dentro da base e volta ao centro" % name)
+            pm.click("[data-pl=home]"); pm.wait_for_timeout(400); pm.click("#m-style [data-v=translucido]"); pm.click("[data-pl=resume]"); pm.wait_for_timeout(400)
+            pm.screenshot(path=str(SHOTS / ("16-analogico-translucido-%s.png" % name)))
+            pm.click("[data-pl=home]"); pm.wait_for_timeout(400); pm.click("#m-stick [data-v=dpad]"); pm.click("#m-style [data-v=transparente]"); pm.click("[data-pl=resume]"); pm.wait_for_timeout(300)
             # estilo 2
             pm.click("[data-pl=home]"); pm.wait_for_timeout(500)
             pm.click("#m-style [data-v=translucido]"); pm.click("[data-pl=resume]"); pm.wait_for_timeout(500)
