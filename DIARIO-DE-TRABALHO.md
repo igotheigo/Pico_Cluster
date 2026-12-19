@@ -262,8 +262,11 @@ o que fez, como, problemas, próximo passo) e faça commit.
   virtual; 2) remapear controle + 2 jogadores; 3) filtros CRT/suavizacao; 4) leitor de musicas no lobby; 5) Loja (Melhores/Novos,
   filtro Melhores, permissao por usuario); 6) PWA offline (melhor com https do Tailscale); 7) outros emuladores + save state.
 
-### 2026-12-19 16:51 - ITEM 9 (pendencia): cartucho substituido vira outro jogo - EM ANDAMENTO
+### 2026-12-19 16:51 - ITEM 9 (pendencia): cartucho substituido vira outro jogo - FEITO, aguardando teste do Igor
 - Plano: separar identidade (games.id, estavel) do conteudo (games.sha, novo). Na varredura casar arquivo -> jogo nesta ordem:
   mesmo caminho (conteudo pode ter mudado) > mesmo sha (arquivo movido) > mesmo titulo lido de dentro e o antigo sumiu (versao nova
   com outro nome; so se o casamento for unico) > jogo novo. Conteudo mudou: rele titulo/tags e APAGA o cache de exportacao daquele
   jogo. Capa com ?v=sha para o navegador nao mostrar a antiga. Duplicatas e envio passam a comparar sha. Migracao: sha = id.
+- Feito: coluna games.sha (migracao sha=id), _scan_library reescrito em 5 passos (1 registro por conteudo; caminho; sha; titulo unico
+  com arquivo antigo sumido, ignorando titulos que vieram do nome do arquivo e nomes manuais; novo). Conteudo mudou -> rele meta e apaga
+  exports/<id>. Id novo nunca reaproveita um id existente. Envio compara sha. Capas com ?v=sha. 8 testes novos + 7 mutacoes; e2e ok.

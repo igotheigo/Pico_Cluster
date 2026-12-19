@@ -57,6 +57,7 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Renomear jogo (admin) | FEITO | nome manual nao e sobrescrito |
 | Avaliacao de compatibilidade por emulador | FEITO | 🤔 Nao testado, 😵 Nao funciona, 😕 Funciona com falhas (+ observacao), 😄 Perfeito; selo, filtro |
 | Papel Curador | FEITO | avalia compatibilidade; sem poderes de admin |
+| Cartucho substituido continua o mesmo jogo | FEITO | mesmo caminho, arquivo movido ou versao nova com mesmo titulo; saves/favoritos/colecoes ficam |
 | Filtro "Melhores" e Loja com Melhores/Novos | FALTA | junto com a integracao da Lexaloffle |
 
 ## Pendencias anotadas
@@ -64,5 +65,4 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 |---|---|
 | Jogos de varios cartuchos (ex.: Into Ruins) | o 1o cartucho carrega o 2o (`load("#intoruins_main")`) -> "DOWNLOAD FAILED". Falta o 2o arquivo na pasta e falta exportar juntando cartuchos |
 | Vibracao nao funciona no celular do Igor | investigar aparelho/navegador (Brave?), aviso de bloqueio, iOS |
-| Arquivo de cartucho alterado vira outro jogo | o id e o hash do conteudo: substituir um .p8.png por versao nova perde saves/favoritos/colecoes do antigo |
 | Jogos feitos no PICO-8 mais novo | alguns abrem com erro de sintaxe na 0.2.5g; resolve atualizando para 0.2.7 |
