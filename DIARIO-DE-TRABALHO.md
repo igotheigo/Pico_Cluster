@@ -205,3 +205,9 @@ o que fez, como, problemas, próximo passo) e faça commit.
   (adicionado / ja estava na biblioteca / nao e cartucho); ao fechar a biblioteca atualiza.
 - Instalador: volume /carts sem :ro. Testes: 7 novos na API + mutacoes; e2e envia pelo navegador, repetido avisado, arquivo copiado
   direto na pasta aparece sozinho, usuario comum nao ve o botao.
+
+### 2026-12-19 16:03 - ITEM 6: Modo TV (navegar so com controle) - EM ANDAMENTO
+- Plano: fora do jogo, direcional/analogico move o foco por proximidade (navegacao espacial), A clica, B volta (janela/detalhe/menu),
+  LB/RB trocam de aba; foco bem visivel (classe html.padnav, some ao usar mouse/toque). No jogo: atalho configuravel por aparelho
+  (`menuKey`: Select+Start [padrao] / botao Home / segurar Select) abre o menu Home; com o menu aberto o iframe do jogo recebe
+  getGamepads() vazio (o jogo nao anda) e o controle navega no menu. Gamepad padrao W3C: 0=A 1=B 4=LB 5=RB 8=Select 9=Start 12-15=direcional 16=Home.
