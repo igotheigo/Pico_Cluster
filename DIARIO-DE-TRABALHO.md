@@ -219,3 +219,9 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - e2e com controle de mentira: foco anda, A abre, B fecha, RB/LB, mouse tira destaque, no jogo direcional/A vao para o jogo,
   Select+Start abre menu e bloqueia o jogo, B fecha e devolve, atalhos Home e segurar Select. Instalador fixado.
 - NAO testado com controle Bluetooth real (mapeamento pode variar por controle/navegador).
+
+### 2026-12-19 16:08 - ITEM 7: tags automaticas e colecoes - EM ANDAMENTO
+- Tags lidas do codigo (cartinfo.tags): mouse (0x5f2d / 24365 / stat(32..34)), 2 jogadores (btn/btnp com 2o argumento 1..7),
+  save (cartdata). Coluna games.tags; META_V sobe para 2 (rele tudo; nome manual continua, so as tags atualizam).
+- Colecoes por usuario: tabelas collections/collection_games; API CRUD; chips na tela do jogo para incluir/tirar; filtros na
+  biblioteca (tags + colecoes); gerenciar (renomear/apagar) em Ajustes.
