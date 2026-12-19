@@ -34,7 +34,7 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Botoes turbo | FEITO | Aᵗ verde, Bᵗ amarelo; desligado / A, B + turbo / so turbo (com aviso); ~10 Hz |
 | Filtros CRT / suavizacao | FEITO | WebGL: CRT (curvatura, scanlines, mascara RGB, vinheta) e Suave (Scale2x/EPX 2x = 4x) |
 | Save compativel entre nucleos | FALTA | depende dos outros emuladores |
-| Integracao com o BBS da Lexaloffle | FALTA | sera a aba "Loja", com permissao por usuario dada pelo admin (ver diario 15:53) |
+| Integracao com o BBS da Lexaloffle | FEITO | Loja dentro da aba Busca (Melhores/Novos/busca, Adicionar/Atualizar), permissao por usuario (diario 19:25) |
 | Nome real do jogo lido do cartucho | FEITO | titulo e autor das 2 primeiras linhas do codigo (.p8 e .p8.png, 3 formatos); sem titulo -> nome do arquivo; admin pode renomear (titulo e autor). Falta: ler o nome desenhado no rotulo / consultar o BBS |
 | Backup/exportacao de saves | FEITO | ZIP por usuario (sem WebDAV) |
 | Remapear controle / 2 jogadores locais | FALTA | o HTML do PICO-8 ja aceita varios controles fisicos; nao testado |
@@ -58,13 +58,13 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Avaliacao de compatibilidade por emulador | FEITO | 🤔 Nao testado, 😵 Nao funciona, 😕 Funciona com falhas (+ observacao), 😄 Perfeito; selo, filtro |
 | Papel Curador | FEITO | avalia compatibilidade; sem poderes de admin |
 | Cartucho substituido continua o mesmo jogo | FEITO | mesmo caminho, arquivo movido ou versao nova com mesmo titulo; saves/favoritos/colecoes ficam |
-| Filtro "Melhores" e Loja com Melhores/Novos | FALTA | junto com a integracao da Lexaloffle |
+| Filtro "Melhores" e Loja com Melhores/Novos | PARCIAL | Loja com Melhores/Novos FEITA; falta o filtro "Melhores" na biblioteca (parte 2) |
 | Filtros novos | FALTA | LCD, Game Boy verde, Brilho, So linhas; depois Suave HD (xBR), CRT arcade/NTSC |
 
 ## Pendencias anotadas
 | Problema | Observacao |
 |---|---|
-| Jogos de varios cartuchos (ex.: Into Ruins) | o 1o cartucho carrega o 2o (`load("#intoruins_main")`) -> "DOWNLOAD FAILED". Falta o 2o arquivo na pasta e falta exportar juntando cartuchos |
+| Jogos de varios cartuchos (ex.: Into Ruins) | FEITO, falta Igor testar: o pedido do 2o cartucho vai ao PicoCluster (pasta, cache ou Lexaloffle com Loja) |
 | COBRAR TESTE: toque como mouse e teclado virtual | Igor vai testar num jogo real depois (escala 0-127, teclas) |
 | Vibracao nao funciona no celular do Igor | investigar aparelho/navegador (Brave?), aviso de bloqueio, iOS |
 | Jogos feitos no PICO-8 mais novo | alguns abrem com erro de sintaxe na 0.2.5g; resolve atualizando para 0.2.7 |

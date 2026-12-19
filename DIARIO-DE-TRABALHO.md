@@ -322,7 +322,7 @@ o que fez, como, problemas, próximo passo) e faça commit.
   entao cartucho so com jingles nao entra no sorteio. /api/games/<id>/audio devolve "song"; o player toca dali; ate 6 tentativas.
   Testes: 3 novos no leitor, API com jingle x musica; e2e ok (teste de pausa ajustado: volume 0 ou contexto suspenso).
 
-### 2026-12-19 17:58 - LOJA parte 1 (Loja na aba Busca + permissao + jogos de varios cartuchos) - EM ANDAMENTO
+### 2026-12-19 17:58 - LOJA parte 1 (Loja na aba Busca + permissao + jogos de varios cartuchos) - FEITO (bloco 19:25)
 - Decisoes do Igor: dividir em 2 partes (1: Loja; 2: filtro "Melhores" na biblioteca). Loja DENTRO DA ABA BUSCA (busca vazia mostra
   Melhores e Novos; ao digitar: biblioteca + Loja). Abas ficam como estao (Favoritos continua aba).
 - Feito: permissao `users.store` (migracao), public_user.store/can_store (admin sempre), need_store(), Admin: pill "loja",
@@ -344,3 +344,24 @@ o que fez, como, problemas, próximo passo) e faça commit.
     "%s/bbs/get_cart.php?cat=7&play_src=%d&lid=%s" via XHR (emscripten_async_wget_data); guarda em /user_data/bbs/carts/%s.p8.png;
     checa versao com "/bbs/cpost_lister3.php?nfo=1&version=..&lid=..". Plano multi-cartucho: injetar no frame um interceptador de
     XMLHttpRequest.open que troca get_cart.php por /api/bbs/cart?lid= (servido da pasta ou baixado se o usuario tiver Loja).
+- 19:25 FEITO (commits f9c2ee5, e31ac33; instalador fixado em e31ac33):
+  * servidor/bbs.py: le o pdat do lister.php (Melhores=featured, Novos=ts, busca), cache 10 min, lid pela miniatura (inclusive id
+    numerico antigo pico15133.png), download (com versao: carts.lexaloffle.com; sem versao: get_cart.php = mais nova). Enderecos
+    trocaveis por PICO_BBS_SITE/PICO_BBS_CARTS (so nos testes).
+  * API: GET /api/store?kind=melhores|novos&page=&q= (status novo / na_biblioteca / atualizar comparando o nome do arquivo e a versao
+    "-N" com a pasta; 502 se a Lexaloffle cair), POST /api/store/install {lid} (baixa para a pasta; "Atualizar" tira a versao velha
+    para data/substituidos e o jogo continua o MESMO id = saves, tempo, favoritos), GET /api/bbs/cart?lid= (cartucho extra).
+  * Cartucho sem titulo dentro: usa titulo/autor da Lexaloffle (data/loja-nomes.json, lido no cart_meta).
+  * Jogos de varios cartuchos: script #pc-bbs injetado no frame antes do game.js troca o XHR .../bbs/get_cart.php?...&lid=X por
+    /api/bbs/cart?lid=X. O servidor entrega o arquivo da pasta (nome exato ou mesma base com a versao mais nova); senao do cache
+    data/bbscache; senao baixa da Lexaloffle SO se o usuario tiver Loja (cartucho extra nao vira jogo na biblioteca).
+  * Tela (aba Busca, so com permissao): busca vazia = "Loja - Lexaloffle" com fileiras Melhores e Novos (miniatura pixelada, titulo,
+    autor, botao Adicionar / Atualizar / Jogar, selo check ou seta, link para a pagina na Lexaloffle, "Ver mais" pagina 2...).
+    Digitando: jogos da biblioteca em cima e "Na Loja" embaixo (espera 450 ms). Sem permissao: Busca igual antes.
+  * Corrigido junto: fileiras que rolam de lado (lobby e Loja) mostravam faixa cinza = sombra do vidro cortada pela rolagem.
+    Agora sombra curta + respiro; a fileira vai ate a borda da tela no celular.
+  * Testes: test_bbs.py (6), API da Loja (5 novos, 104 no total), e2e com "Lexaloffle de mentira" local (Melhores/Novos, Adicionar,
+    Ver mais, busca, cartucho extra pelo get_cart.php, usuario sem Loja), temas Preto/Branco/PicoCluster, retrato e paisagem.
+    Instalador: 20 testes de colagem ok; tarball real do GitHub confere com o manifesto (13 arquivos).
+- PROXIMO: Igor testar no aparelho: Loja (Adicionar, Atualizar), e Into Ruins (deve baixar o intoruins_main sozinho, se o usuario tem
+  Loja). Depois: parte 2 = filtro "Melhores" na biblioteca.
