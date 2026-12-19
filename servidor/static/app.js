@@ -297,7 +297,8 @@
       '<div class="li"><span>Tamanho</span><input type="range" min="0.7" max="1.5" step="0.05" value="' + d.scale + '" data-range="scale" aria-label="Tamanho dos controles"></div>' +
       '<div class="li"><span>Opacidade</span><input type="range" min="0.3" max="1" step="0.05" value="' + d.opacity + '" data-range="opacity" aria-label="Opacidade dos controles"></div>' +
       '<div class="li"><span>Inverter A e B</span><label class="switch"><input type="checkbox" data-chk="swap"' + (d.swap ? ' checked' : '') + ' aria-label="Inverter A e B"></label></div>' +
-      '<div class="li"><span>Vibração ao tocar</span><label class="switch"><input type="checkbox" data-chk="haptic"' + (d.haptic ? ' checked' : '') + ' aria-label="Vibração ao tocar"></label></div></div></section>' +
+      '<div class="li"><span>Vibração ao tocar</span><label class="switch"><input type="checkbox" data-chk="haptic"' + (d.haptic ? ' checked' : '') + ' aria-label="Vibração ao tocar"></label></div>' +
+      '<div class="li"><div><span>Manter a tela acesa durante o jogo</span><div class="small">Útil jogando com controle, sem tocar na tela.</div></div><label class="switch"><input type="checkbox" data-chk="awake"' + (d.awake ? ' checked' : '') + ' aria-label="Manter a tela acesa durante o jogo"></label></div></div></section>' +
       '<section><h2 style="margin-bottom:.8rem">Conta</h2><form class="glass" id="pw" style="padding:16px;border-radius:var(--r-md)"><h3 style="margin-bottom:.7rem">Trocar senha</h3><div class="field"><label for="po">Senha atual</label><input id="po" type="password" autocomplete="current-password" required></div><div class="field"><label for="pn">Nova senha</label><input id="pn" type="password" autocomplete="new-password" required></div><div class="err" id="pe"></div><button class="btn primary" type="submit">Trocar senha</button></form>' +
       '<div class="actions" style="margin-top:12px"><a class="btn" href="/api/me/saves.zip">Baixar meus saves (ZIP)</a><button class="btn danger" id="out">Sair</button></div></section>';
   }
@@ -357,6 +358,7 @@
       '<div class="row"><span>Controles</span><div class="seg" data-dev="ctl" id="m-ctl"></div></div><div class="row"><span>Estilo</span><div class="seg" data-dev="style" id="m-style"></div></div>' +
       '<div class="row"><span>Tamanho</span><input type="range" min="0.7" max="1.5" step="0.05" data-range="scale" id="m-scale" aria-label="Tamanho"></div><div class="row"><span>Opacidade</span><input type="range" min="0.3" max="1" step="0.05" data-range="opacity" id="m-op" aria-label="Opacidade"></div>' +
       '<div class="row"><span>Inverter A e B</span><label class="switch"><input type="checkbox" data-chk="swap" id="m-swap" aria-label="Inverter A e B"></label></div><div class="row"><span>Vibração</span><label class="switch"><input type="checkbox" data-chk="haptic" id="m-hap" aria-label="Vibração"></label></div>' +
+      '<div class="row"><span>Tela sempre acesa</span><label class="switch"><input type="checkbox" data-chk="awake" id="m-awake" aria-label="Tela sempre acesa"></label></div>' +
       '<div class="row"><span class="small">Emulador: PICO-8 nativo. Save state existe só em núcleos alternativos (em breve).</span></div>' +
       '<div class="actions"><button class="btn danger" data-pl="exit">Sair para o PicoCluster</button></div></div>';
   }
@@ -364,7 +366,7 @@
     var d = window.PicoPlayer.dev, mk = function (opts, cur) { return opts.map(function (o) { return '<button data-v="' + o[0] + '" aria-pressed="' + (String(cur) === String(o[0])) + '">' + o[1] + '</button>'; }).join(''); };
     $('#m-ctl').innerHTML = mk([['auto', 'Auto'], ['on', 'Ligado'], ['off', 'Desligado']], d.ctl);
     $('#m-style').innerHTML = mk([['transparente', 'Transparente'], ['translucido', 'Translúcido']], d.style);
-    $('#m-scale').value = d.scale; $('#m-op').value = d.opacity; $('#m-swap').checked = d.swap; $('#m-hap').checked = d.haptic;
+    $('#m-scale').value = d.scale; $('#m-op').value = d.opacity; $('#m-swap').checked = d.swap; $('#m-hap').checked = d.haptic; $('#m-awake').checked = d.awake;
   }
   function playerAct(a) {
     var P = window.PicoPlayer, m = $('#player .homemenu');

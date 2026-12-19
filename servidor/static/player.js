@@ -4,7 +4,7 @@
   'use strict';
   var BTN = { L: 1, R: 2, U: 4, D: 8, O: 16, X: 32, MENU: 64 };
   var DEV_KEY = 'pc.dev';
-  var DEFAULT_DEV = { ctl: 'auto', style: 'transparente', scale: 1, opacity: 0.9, swap: false, haptic: true };
+  var DEFAULT_DEV = { ctl: 'auto', style: 'transparente', scale: 1, opacity: 0.9, swap: false, haptic: true, awake: true };
 
   function loadDev() {
     try { return Object.assign({}, DEFAULT_DEV, JSON.parse(localStorage.getItem(DEV_KEY) || '{}')); } catch (e) { return Object.assign({}, DEFAULT_DEV); }
@@ -113,6 +113,43 @@
     });
   }
 
+  /* ---------- tela sempre acesa durante o jogo ----------
+     Wake Lock (so em https/localhost). Em http (caso do PicoCluster no Tailscale) usa um video mudo de 2x2 px em loop,
+     a mesma tecnica do NoSleep.js: navegadores nao apagam a tela enquanto um video toca. */
+  var Awake = { want: false, lock: null, vid: null, mode: '' };
+  Awake.video = function () {
+    var el = document.getElementById('player');
+    if (!Awake.vid) {
+      var v = document.createElement('video');
+      v.muted = true; v.loop = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
+      v.setAttribute('aria-hidden', 'true'); v.className = 'awake';
+      v.innerHTML = '<source src="/static/awake.webm" type="video/webm"><source src="/static/awake.mp4" type="video/mp4">';
+      el.appendChild(v); Awake.vid = v;
+    }
+    var pr = Awake.vid.play();
+    if (pr && pr.then) pr.then(function () { if (Awake.want) Awake.mode = 'video'; }).catch(function () { Awake.mode = 'indisponivel'; });
+  };
+  Awake.acquire = function () {
+    if (!Awake.want || document.visibilityState !== 'visible') return;
+    if (navigator.wakeLock && window.isSecureContext) {
+      if (Awake.lock) return;
+      navigator.wakeLock.request('screen').then(function (l) {
+        if (!Awake.want) { l.release(); return; }
+        Awake.lock = l; Awake.mode = 'wakelock';
+        l.addEventListener('release', function () { Awake.lock = null; });
+      }).catch(function () { Awake.video(); });
+    } else {
+      Awake.video();
+    }
+  };
+  Awake.start = function () { Awake.want = !!P.dev.awake; if (Awake.want) Awake.acquire(); };
+  Awake.stop = function () {
+    Awake.want = false; Awake.mode = '';
+    if (Awake.lock) { try { Awake.lock.release(); } catch (e) { /* ok */ } Awake.lock = null; }
+    if (Awake.vid) { Awake.vid.pause(); Awake.vid.remove(); Awake.vid = null; }
+  };
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && P.on) Awake.acquire(); });
+
   /* ---------- o player ---------- */
   var P = {
     dev: loadDev(), game: null, api: null, frame: null, on: false, timers: [], lastHash: '', serverStamp: 0,
@@ -133,6 +170,7 @@
     var A = el.querySelector('.btnab.A'), B = el.querySelector('.btnab.B');
     if (A && B) { A.textContent = d.swap ? 'B' : 'A'; B.textContent = d.swap ? 'A' : 'B'; }
     saveDev(d);
+    if (P.on) { if (d.awake && !Awake.want) Awake.start(); else if (!d.awake && Awake.want) Awake.stop(); }
   };
 
   function win() { try { return P.frame && P.frame.contentWindow; } catch (e) { return null; } }
@@ -245,6 +283,7 @@
     el.classList.add('on');
     el.querySelector('.homemenu').classList.remove('on');
     P.applyDev();
+    Awake.start();
     status('Preparando o jogo…', true);
     var base = '/api/games/' + game.id;
     P.api(base).then(function (g) { return g.exported ? null : (status('Exportando pela primeira vez. Isso pode levar alguns segundos…', true), P.api(base + '/export', { method: 'POST' })); })
@@ -277,7 +316,7 @@
     P.timers.forEach(clearInterval); P.timers = [];
     return done.then(function () {
       if (g && secs > 3 && secs <= 600 && !skipSave) P.api('/api/games/' + g.id + '/playtime', { method: 'POST', body: { seconds: secs } }).catch(function () {});
-      P.on = false; P.game = null;
+      P.on = false; P.game = null; Awake.stop();
       var el = stage(); el.classList.remove('on');
       var f = el.querySelector('iframe'); f.onload = null; f.src = 'about:blank';
       document.documentElement.classList.remove('playing', 'nopad');
@@ -297,6 +336,7 @@
     if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(function () {});
   };
   P.wire = function () { wireControls(stage()); };
+  P.awakeMode = function () { return Awake.mode; };
   P.snapshotAll = snapshotAll; P.wipeAndRestore = wipeAndRestore; P.BTN = BTN;
   P.hidePageSave = function () { if (P.on) flushSave(false); };
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') P.hidePageSave(); });

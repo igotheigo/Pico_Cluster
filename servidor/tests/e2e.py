@@ -122,12 +122,17 @@ try:
         check(abs(geo["cw"] - min(geo["w"], geo["h"])) < 2, "tela do jogo ocupa todo o quadro (%s)" % geo)
         check(geo["menu"] == "hidden" and geo["bg"] == "rgb(0, 0, 0)", "moldura e botoes do PICO-8 escondidos (%s)" % geo)
         check(page.evaluate("document.documentElement.classList.contains('nopad')"), "no desktop (sem toque) controles somem no modo Automatico")
+        page.wait_for_timeout(600)
+        mode = page.evaluate("PicoPlayer.awakeMode()")
+        check(mode in ("wakelock", "video"), "tela acesa ligada durante o jogo (modo: %s)" % mode)
         # sair -> salva no servidor
         page.click("[data-pl=home]"); page.wait_for_timeout(600)
         page.screenshot(path=str(SHOTS / "06-menu-home.png"))
         page.click("[data-pl=exit]"); page.wait_for_selector("#sheet.on", timeout=8000)
+        check(page.evaluate("PicoPlayer.awakeMode() === '' && document.querySelector('video.awake') === null"), "ao sair do jogo a tela volta a poder apagar")
         # outro "aparelho": contexto novo, mesmo usuario -> contador continua no 2
         ctx2 = br.new_context(viewport={"width": 1280, "height": 800})
+        ctx2.add_init_script("Object.defineProperty(Navigator.prototype, 'wakeLock', {get: function () { return undefined; }})")  # como em http
         p2 = ctx2.new_page()
         login(p2, "igor", "segredo1")
         p2.goto(URL + "/#/biblioteca"); p2.wait_for_selector(".grid .card")
@@ -140,6 +145,14 @@ try:
                 break
             p2.wait_for_timeout(250)
         c2 = fr2[0].evaluate("window.__counter")
+        p2.wait_for_timeout(600)
+        vinfo = p2.evaluate("(() => { const v = document.querySelector('video.awake'); return {mode: PicoPlayer.awakeMode(), tocando: !!v && !v.paused, mudo: !!v && v.muted}; })()")
+        check(vinfo == {"mode": "video", "tocando": True, "mudo": True}, "sem Wake Lock (http): video mudo mantem a tela acesa (%s)" % vinfo)
+        p2.click("[data-pl=home]"); p2.wait_for_timeout(400); p2.click("#m-awake"); p2.wait_for_timeout(300)
+        check(p2.evaluate("PicoPlayer.awakeMode() === '' && document.querySelector('video.awake') === null"), "desligar 'Tela sempre acesa' no menu solta a tela na hora")
+        p2.click("#m-awake"); p2.wait_for_timeout(500)
+        check(p2.evaluate("PicoPlayer.awakeMode()") == "video", "religar no menu volta a segurar a tela")
+        p2.click("[data-pl=resume]")
         check(c2 == 2, "save sincronizado entre aparelhos: contador continuou em 2 (veio %s)" % c2)
         p2.close(); ctx2.close()
         # admin cria usuario; saves separados
