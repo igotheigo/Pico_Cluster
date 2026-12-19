@@ -124,8 +124,12 @@ o que fez, como, problemas, próximo passo) e faça commit.
   busca por autor. Pillow entrou no requirements. e2e e mutacoes passam.
 - Instalador: leva `cartinfo.py`, fixado em eaf98ab. Ao atualizar, a primeira varredura ja troca os titulos.
 
-### 2026-12-19 15:00 - ITEM 1b: renomear jogo (admin) - EM ANDAMENTO
+### 2026-12-19 15:00 - ITEM 1b: renomear jogo (admin) - FEITO, aguardando teste do Igor
 - Igor: varios nomes corrigidos, outros nao (cartuchos sem as 2 linhas de comentario; o nome esta so DESENHADO no rotulo do png).
   Pediu: funcao Renomear para ADM. Plano: coluna `title_manual`; PATCH /api/admin/games/<id> {title, author}; titulo vazio = volta ao
   automatico; varredura nao sobrescreve nome manual; botao Renomear na tela do jogo so para admin.
 - Ideia futura (item separado): ler o nome desenhado no rotulo comparando com a fonte do PICO-8.
+- Feito: coluna `title_manual` (migracao), PATCH /api/admin/games/<id> (so admin; titulo ate 80, autor ate 60; titulo vazio = volta ao
+  automatico), varredura nao mexe em nome manual. Tela do jogo: botao Renomear (so admin) abre formulario no lugar do titulo; cartao da
+  biblioteca atualiza na hora; selo "nome definido pelo admin"; "Usar nome automatico". Testes, mutacoes e e2e passam. Instalador fixado
+  no commit do renomear.
