@@ -186,3 +186,13 @@ o que fez, como, problemas, próximo passo) e faça commit.
   aviso ao escolher "So turbo"; turbo alterna 50 ms (setInterval) enquanto segura, respeita inverter A/B. Avisos (toast) vao para o topo
   durante o jogo. e2e: 4 botoes sem sobreposicao e dentro da tela (retrato e paisagem), turbo alterna 0/16 e solta limpo, so turbo esconde
   A/B e avisa. Instalador fixado no novo commit.
+
+### 2026-12-19 15:53 - DECISOES DO IGOR (item 5 e Loja)
+- LOJA (para DEPOIS, item separado): aba chamada "Loja" (Igor prefere a "Explorar": mais curto e facil de entender). Mostra as listas
+  publicas de cartuchos novos/em destaque do BBS da Lexaloffle (as mesmas do Splore) e baixa o .p8.png com um toque direto para a
+  biblioteca. Permissao POR USUARIO, dada pelo admin ("Pode usar a Loja"), sem precisar ser admin.
+- ITEM 5 agora: enviar cartuchos pelo navegador SO PARA ADMIN + biblioteca percebe arquivos novos sozinha.
+  Pasta: Igor nao escolheu; usei a MESMA pasta do RomM (/root/media/roms/roms/pico) -> o volume /carts deixa de ser :ro.
+  So o envio grava; nome limpo, sem sobrescrever, sem duplicata (hash).
+
+### 2026-12-19 15:53 - ITEM 5: envio pelo navegador (admin) + deteccao automatica - EM ANDAMENTO
