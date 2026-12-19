@@ -422,3 +422,15 @@ html.rt .sbadge { backdrop-filter: none; -webkit-backdrop-filter: none; backgrou
 .more:disabled { color: var(--text2); cursor: default; }
 .lib-none { margin: 0; }
 html.padnav .scard .btn:focus, html.padnav .more:focus { transform: scale(1.05); }
+
+/* Loja: lista de atualizacoes */
+.scard .thumb.lab { background-color: #000; background-repeat: no-repeat; background-size: 125% auto; background-position: 50% 31.17%; }  /* so o rotulo 128x128 do cartucho */
+.sec-head .upd-all { margin-left: auto; }
+.sec-head .upd-all + .row-nav { margin-left: 0; }
+.upd-progress { display: flex; align-items: center; gap: .7rem; padding: 14px 16px; border-radius: var(--r-md); color: var(--text2); font-size: .9rem; }
+.spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--text2) 30%, transparent); border-top-color: var(--accent); animation: spin .9s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+html.rm .spin { animation: none; border-top-color: var(--accent); }
+.upd-ok { margin: -6px 0 0; color: var(--text2); }
+.linkbtn { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); cursor: pointer; }
+.linkbtn:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 2px; border-radius: 4px; }

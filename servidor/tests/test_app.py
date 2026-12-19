@@ -966,3 +966,56 @@ def test_multicart_nfo_then_cart(env):
     n = len(calls)
     assert sem.get("/api/bbs/nfo?lid=outro_jogo").status_code == 404 and len(calls) == n   # sem Loja nao pergunta a Lexaloffle
     assert app.test_client().get("/api/bbs/nfo?lid=driftmania").status_code == 401
+
+
+def test_store_updates_list(env):
+    app, c, tmp = env
+    calls = []
+    nfo = {"driftmania": ("driftmania-6", "Driftmania"), "celeste_classic": ("celeste_classic-2", "Celeste Classic"),
+           "1234567": ("1234567-1", "Outro Jogo")}
+    carts = {"driftmania-6": png_cart((50, 1, 1)), "celeste_classic-2": png_cart((60, 1, 1)), "1234567-1": png_cart((70, 1, 1))}
+
+    def fake(url):
+        calls.append(url)
+        if "cpost_lister3.php" in url:
+            lid = url.rsplit("lid=", 1)[1]
+            if lid in nfo:
+                return ("lid:%s\nmid:%s\ntitle:%s\nauthor:a\nts:2026-12-01 10:00:00\ncatsub:1792\n" % (nfo[lid][0], lid, nfo[lid][1])).encode()
+            return b"<html></html>"
+        for k, v in carts.items():
+            if url.endswith("/" + k + ".p8.png") or url.endswith("lid=" + k):
+                return v
+        raise IOError("404")
+    app.config.update(BBS_FETCH=fake, UPDATES_SYNC=True, UPDATES_PAUSE=0)
+    setup_admin(c)
+    j = c.get("/api/store/updates").get_json()
+    assert not j["running"] and j["total"] == 3 and j["done"] == 3 and j["checked_at"] > 0
+    got = {x["lid_old"]: x["lid_new"] for x in j["items"]}
+    # versao no nome: numero maior = atualizacao; sem versao: titulo igual e conteudo diferente; titulo diferente = outro jogo
+    assert got == {"driftmania-5": "driftmania-6", "celeste_classic": "celeste_classic-2"}, got
+    n = len(calls)
+    c.get("/api/store/updates"); assert len(calls) == n                 # nao procura de novo antes de 6 h
+    gid_d = [x for x in j["items"] if x["lid_old"] == "driftmania-5"][0]["game_id"]
+    r = c.post("/api/store/install", json={"lid": "driftmania-6"}, headers=H).get_json()
+    assert r["game_id"] == gid_d
+    j2 = c.get("/api/store/updates").get_json()
+    assert [x["lid_old"] for x in j2["items"]] == ["celeste_classic"]   # o atualizado some da lista
+    nfo["celeste_classic"] = ("celeste_classic", "Celeste Classic")
+    assert c.get("/api/store/updates?force=1").get_json()["items"] == []   # procurar de novo
+    assert (tmp / "data" / "atualizacoes.json").is_file()
+    c.post("/api/admin/users", json={"username": "sem", "password": "senha123"}, headers=H)
+    sem, _ = login(app, "sem", "senha123")
+    assert sem.get("/api/store/updates").status_code == 403
+
+
+def test_store_updates_survive_restart(env):
+    app, c, tmp = env
+    app.config.update(BBS_FETCH=lambda u: (b"lid:driftmania-9\nmid:driftmania\ntitle:D\n" if "cpost" in u else b"<html></html>"),
+                      UPDATES_SYNC=True, UPDATES_PAUSE=0)
+    setup_admin(c)
+    assert [x["lid_new"] for x in c.get("/api/store/updates").get_json()["items"]] == ["driftmania-9"]
+    app2 = create_app({"DATA": str(tmp / "data"), "CARTS": str(tmp / "carts"), "BIN": str(tmp / "bin"), "TESTING": True,
+                       "BBS_FETCH": lambda u: 1 / 0, "UPDATES_SYNC": True})
+    c2 = app2.test_client()
+    c2.post("/api/login", json={"username": "igor", "password": "segredo1"}, headers=H)
+    assert [x["lid_new"] for x in c2.get("/api/store/updates").get_json()["items"]] == ["driftmania-9"]   # lido do arquivo, sem procurar

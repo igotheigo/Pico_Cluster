@@ -127,8 +127,9 @@ def fake_bbs(root: Path):
                 b = BytesIO(); Image.open(root / (lid + ".p8.png") if (root / (lid + ".p8.png")).is_file() else next(root.glob("*.png"))).crop((16, 16, 144, 144)).save(b, "PNG")
                 return self.send(200, b.getvalue(), "image/png")
             if u.path == "/bbs/cpost_lister3.php" and q.get("nfo") == "1":
-                ok = (root / (q.get("lid", "") + ".p8.png")).is_file()
-                return self.send(200, (("lid:%s\nmid:%s\ntitle:Parte Dois\nauthor:x\nts:2026-01-01 00:00:00\ncatsub:1792\n" % (q["lid"], q["lid"]))
+                lid = {"driftmania": "driftmania-6"}.get(q.get("lid", ""), q.get("lid", ""))     # Driftmania tem versao nova
+                ok = (root / (lid + ".p8.png")).is_file()
+                return self.send(200, (("lid:%s\nmid:%s\ntitle:Parte Dois\nauthor:x\nts:2026-01-01 00:00:00\ncatsub:1792\n" % (lid, q["lid"]))
                                        if ok else "<html>nada</html>").encode(), "text/plain")
             if u.path.startswith("/carts/") or u.path == "/bbs/get_cart.php":
                 lid = q.get("lid") or u.path[len("/carts/"):-len(".p8.png")]

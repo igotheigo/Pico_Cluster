@@ -254,7 +254,15 @@
   /* ---------- Loja (dentro da aba Busca): Melhores e Novos da Lexaloffle, so para quem tem a permissao ---------- */
   /* Busca vazia: duas fileiras (Melhores e Novos). Digitando: resultados da biblioteca e, abaixo, "Na Loja".
      Capas com image-rendering: pixelated (checklist); vidro, molas e "reduzir movimento" vem do app.css (APPLE.md). */
-  S.store = { melhores: null, novos: null, q: {} };
+  S.store = { melhores: null, novos: null, q: {}, upd: null };
+  function updCard(it) {
+    var vo = (it.lid_old.match(/-(\d+)$/) || [])[1], vn = (it.lid_new.match(/-(\d+)$/) || [])[1];
+    return '<div class="scard glass" data-upd="' + esc(it.game_id) + '">' +
+      '<div class="thumb lab" aria-hidden="true" style="background-image:url(\'/api/games/' + esc(it.game_id) + '/cover?v=' + esc(it.v) + '\')"></div>' +
+      '<span class="sbadge up" aria-hidden="true">↑</span><span class="t">' + esc(it.title) + '</span>' +
+      '<span class="a">' + (vo && vn ? 'versão ' + esc(vo) + ' → ' + esc(vn) : 'versão nova') + '</span>' +
+      '<div class="sact"><button class="btn sm primary" data-updone="' + esc(it.game_id) + '">Atualizar</button></div></div>';
+  }
   function storeCard(it) {
     var act = it.status === 'na_biblioteca'
       ? '<button class="btn sm" data-play="' + esc(it.game_id) + '">Jogar</button>'
@@ -274,9 +282,45 @@
       return '<section class="loja-sec" data-kind="' + kind + '"><div class="sec-head"><h2>' + label + '</h2></div>' + body + '</section>';
     }
     function storeErr(m) { return '<div class="empty glass small">' + esc(m) + '<div class="actions" style="justify-content:center;margin-top:.8rem"><button class="btn sm" data-storeretry="1">Tentar de novo</button></div></div>'; }
+    function updSec() {
+      var u = S.store.upd;
+      if (!u) return '';
+      if (u.running) return '<section class="loja-sec" data-kind="upd"><div class="sec-head"><h2>Atualizações</h2></div><div class="upd-progress glass" role="status">' +
+        '<span class="spin" aria-hidden="true"></span>Procurando versões novas dos seus jogos na Lexaloffle… ' + (u.total ? u.done + ' de ' + u.total : '') + '</div></section>';
+      if (u.error) return '<section class="loja-sec" data-kind="upd"><div class="sec-head"><h2>Atualizações</h2></div>' + storeErr(u.error) + '</section>';
+      if (!u.items.length) return '<p class="small upd-ok">✓ Seus jogos estão na versão mais nova' + (u.checked_at ? ' · conferido em ' + fmtDate(u.checked_at) : '') +
+        ' · <button type="button" class="linkbtn" data-updforce="1">Procurar de novo</button></p>';
+      return '<section class="loja-sec" data-kind="upd"><div class="sec-head"><h2>Atualizações</h2><span class="pill">' + u.items.length + '</span>' +
+        '<button type="button" class="btn sm primary upd-all" data-updall="1">Atualizar todos</button></div>' +
+        '<div class="row-scroll store-row">' + u.items.map(updCard).join('') + '</div></section>';
+    }
+    function loadUpd(force) {
+      return api('/api/store/updates' + (force ? '?force=1' : '')).then(function (r) { S.store.upd = r; })
+        .catch(function (e) { S.store.upd = { error: e.message, items: [] }; })
+        .then(function () {
+          if (shown === '' && box.isConnected && !updBusy) home();
+          if (S.store.upd.running && box.isConnected) setTimeout(function () { if (box.isConnected) loadUpd(false); }, 1500);
+        });
+    }
+    var updBusy = false;
+    function markInstalled(lid, gid) {
+      allItems().forEach(function (it) { if (it.lid === lid) { it.status = 'na_biblioteca'; it.game_id = gid; } });
+      $$('.scard[data-lid="' + lid + '"]', box).forEach(function (c) { var it = allItems().filter(function (x) { return x.lid === lid; })[0]; if (it) c.outerHTML = storeCard(it); });
+    }
+    function updateOne(gid) {
+      var u = S.store.upd, it = u && u.items.filter(function (x) { return x.game_id === gid; })[0];
+      if (!it) return Promise.resolve(false);
+      return api('/api/store/install', { method: 'POST', body: { lid: it.lid_new } }).then(function (r) {
+        u.items = u.items.filter(function (x) { return x !== it; });
+        var c = box.querySelector('[data-upd="' + gid + '"]'); if (c) c.remove();
+        var pill = box.querySelector('[data-kind=upd] .pill'); if (pill) pill.textContent = u.items.length;
+        markInstalled(it.lid_new, r.game_id);
+        return true;
+      });
+    }
     function home() {
       var keep = {}; $$('.loja-sec[data-kind]', box).forEach(function (sec) { var r = sec.querySelector('.row-scroll'); if (r) keep[sec.dataset.kind] = r.scrollLeft; });
-      box.innerHTML = '<div class="loja-head"><div class="eyebrow">Loja · Lexaloffle</div><p class="muted small">Jogos do site oficial do PICO-8. Toque em Adicionar e o jogo entra na biblioteca de todos.</p></div>' + row('melhores', 'Melhores') + row('novos', 'Novos');
+      box.innerHTML = '<div class="loja-head"><div class="eyebrow">Loja · Lexaloffle</div><p class="muted small">Jogos do site oficial do PICO-8. Toque em Adicionar e o jogo entra na biblioteca de todos.</p></div>' + updSec() + row('melhores', 'Melhores') + row('novos', 'Novos');
       Object.keys(keep).forEach(function (k) { var r = box.querySelector('[data-kind="' + k + '"] .row-scroll'); if (r) r.scrollLeft = keep[k]; });   // recarregar a outra fileira nao volta esta ao comeco
     }
     function load(kind, page) {
@@ -288,7 +332,8 @@
     }
     function showHome() {
       home();
-      ['melhores', 'novos'].forEach(function (k) { if (!S.store[k] || S.store[k].error) { S.store[k] = null; load(k, 1).then(function () { if (shown === '' && box.isConnected) home(); }); } });
+      ['melhores', 'novos'].forEach(function (k) { if (!S.store[k] || S.store[k].error) { S.store[k] = null; load(k, 1).then(function () { if (shown === '' && box.isConnected && !updBusy) home(); }); } });
+      if (!S.store.upd || S.store.upd.error || S.store.upd.running) loadUpd(false);
     }
     function search(term) {
       var my = ++ticket, cached = S.store.q[term];
@@ -312,8 +357,31 @@
       return out;
     }
     box.onclick = function (e) {
-      var t = e.target.closest('[data-install],[data-more],[data-storeretry]');
+      var t = e.target.closest('[data-install],[data-more],[data-storeretry],[data-updone],[data-updall],[data-updforce]');
       if (!t) return;
+      if (t.dataset.updforce) { S.store.upd = { running: true, done: 0, total: 0, items: [] }; home(); return loadUpd(true); }
+      if (t.dataset.updone) {
+        if (updBusy) return;
+        t.disabled = true; t.textContent = 'Baixando…';
+        return updateOne(t.dataset.updone).then(function () { toast('Atualizado. Saves e tempo de jogo continuam.'); if (!S.store.upd.items.length) home(); return loadGames(); })
+          .catch(function (x) { t.disabled = false; t.textContent = 'Atualizar'; toast(x.message); });
+      }
+      if (t.dataset.updall) {
+        if (updBusy) return;
+        updBusy = true; t.disabled = true;
+        var list = S.store.upd.items.map(function (x) { return x.game_id; }), ok = 0, bad = 0, i = 0;
+        $$('[data-updone]', box).forEach(function (b) { b.disabled = true; });
+        var next = function () {
+          if (i >= list.length) {
+            updBusy = false;
+            toast(ok + (ok === 1 ? ' jogo atualizado' : ' jogos atualizados') + (bad ? ', ' + bad + ' não deu (tente de novo)' : '') + '. Saves e tempo de jogo continuam.');
+            home(); return loadGames();
+          }
+          t.textContent = 'Atualizando ' + (i + 1) + ' de ' + list.length + '…';
+          return updateOne(list[i++]).then(function () { ok++; }, function () { bad++; }).then(next);
+        };
+        return next();
+      }
       if (t.dataset.storeretry) { var k = shown; shown = undefined; if (k) delete S.store.q[k]; else { S.store.melhores = S.store.novos = null; } return api_show(k); }
       if (t.dataset.more) {
         var kind = t.dataset.more, d = S.store[kind]; t.disabled = true; t.textContent = 'Carregando…';
@@ -327,8 +395,13 @@
       var lid = t.dataset.install, label = t.textContent;
       t.disabled = true; t.classList.add('busy'); t.textContent = 'Baixando…';
       api('/api/store/install', { method: 'POST', body: { lid: lid } }).then(function (r) {
-        allItems().forEach(function (it) { if (it.lid === lid) { it.status = 'na_biblioteca'; it.game_id = r.game_id; } });
-        $$('.scard[data-lid="' + lid + '"]', box).forEach(function (c) { var it = allItems().filter(function (x) { return x.lid === lid; })[0]; c.outerHTML = storeCard(it); });
+        markInstalled(lid, r.game_id);
+        if (S.store.upd && S.store.upd.items) {          // atualizou pela fileira Melhores/Novos: tira da lista de atualizacoes
+          var gone = S.store.upd.items.filter(function (x) { return x.lid_new === lid; });
+          S.store.upd.items = S.store.upd.items.filter(function (x) { return x.lid_new !== lid; });
+          gone.forEach(function (x) { var c = box.querySelector('[data-upd="' + x.game_id + '"]'); if (c) c.remove(); });
+          var pill = box.querySelector('[data-kind=upd] .pill'); if (pill) pill.textContent = S.store.upd.items.length;
+        }
         toast(r.status === 'repetido' ? '"' + r.title + '" já estava na biblioteca.' : label === 'Atualizar' ? '"' + r.title + '" foi atualizado. Saves e tempo de jogo continuam.' : '"' + r.title + '" entrou na biblioteca.');
         return loadGames();
       }).catch(function (x) { t.disabled = false; t.classList.remove('busy'); t.textContent = label; toast(x.message); });

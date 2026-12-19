@@ -87,6 +87,9 @@ def create_app(config=None):
         "EXPORT_TIMEOUT": 120,
         "SCAN_ON_START": True,
         "BBS_FETCH": None,                                       # testes trocam a funcao que busca na Lexaloffle
+        "UPDATES_SYNC": False,                                   # testes: procurar atualizacoes sem thread
+        "UPDATES_PAUSE": 0.3,                                    # pausa entre perguntas a Lexaloffle (gentileza com o site)
+        "UPDATES_MAX_AGE": 6 * 3600,                             # refaz a procura sozinho depois disso
         "WATCH": os.environ.get("PICO_WATCH", "0") == "1",       # vigia a pasta de cartuchos (ligado na imagem Docker)
         "WATCH_INTERVAL": float(os.environ.get("PICO_WATCH_INTERVAL", "30")),
     }
@@ -821,6 +824,104 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
         sha = hashlib.sha1(data_).hexdigest()[:12]
         row = db().execute("SELECT id, title FROM games WHERE present=1 AND (sha=? OR id=?)", (sha, sha)).fetchone()
         return jsonify({"ok": True, "status": st, "game_id": row["id"] if row else None, "title": row["title"] if row else lid})
+
+    # ---------------- Loja: jogos da biblioteca com versao nova na Lexaloffle ----------------
+    # Para cada jogo cujo arquivo tem cara de id da Lexaloffle (ex. driftmania-5.p8.png), pergunta a versao mais nova (o mesmo
+    # pedido "nfo" que o player faz). Arquivo com versao no nome: atualizacao se o numero da Lexaloffle for maior. Arquivo sem versao
+    # (celeste.p8.png, 15133.p8.png): so conta se o titulo bater E o conteudo for diferente (evita trocar por outro jogo de mesmo nome).
+    upd = {"running": False, "done": 0, "total": 0, "checked_at": 0, "items": {}}
+    upd_lock = threading.Lock()
+    upd_file = data / "atualizacoes.json"
+    try:
+        upd.update({k: v for k, v in json.loads(upd_file.read_text("utf-8")).items() if k in ("checked_at", "items")})
+    except Exception:
+        pass
+
+    def norm_title(t):
+        return re.sub(r"[^a-z0-9]+", "", (t or "").lower())
+
+    def check_updates(fetch):
+        c = sqlite3.connect(str(data / "picocluster.db"), timeout=15)
+        c.row_factory = sqlite3.Row
+        try:
+            newest = {}
+            for r in c.execute("SELECT id, relpath, title, sha FROM games WHERE present=1"):
+                stem = re.sub(r"\.p8(\.png)?$", "", Path(r["relpath"]).name, flags=re.I).lower()
+                if not bbs.LID_RE.match(stem):
+                    continue
+                base, v = bbs.base_lid(stem), lid_version(stem)
+                if base not in newest or v > newest[base][0]:
+                    newest[base] = (v, stem, r["id"], r["title"], r["sha"] or r["id"])
+        finally:
+            c.close()
+        with upd_lock:
+            upd.update(done=0, total=len(newest))
+        found = {}
+        for base, (v, stem, gid, title, sha) in sorted(newest.items()):
+            try:
+                d = bbs.fetch_nfo(base, fetch=fetch)
+                new = d["lid"]
+                if bbs.base_lid(new) == base and new != stem:
+                    ok = False
+                    if v >= 0:
+                        ok = lid_version(new) > v
+                    elif norm_title(d.get("title")) and norm_title(d.get("title")) == norm_title(title):
+                        ok = hashlib.sha1(bbs.download_cart(new, fetch=fetch)).hexdigest()[:12] != sha
+                    if ok:
+                        found[gid] = {"game_id": gid, "lid_old": stem, "lid_new": new, "title": d.get("title") or title,
+                                      "author": d.get("author", ""), "ts": d.get("ts", "")}
+            except Exception as e:
+                app.logger.info("atualizacoes: %s: %s", base, e)
+            with upd_lock:
+                upd["done"] += 1
+            if app.config["UPDATES_PAUSE"]:
+                time.sleep(app.config["UPDATES_PAUSE"])
+        with upd_lock:
+            upd.update(items=found, checked_at=int(time.time()), running=False)
+            try:
+                tmpu = data / ".atualizacoes.tmp"
+                tmpu.write_text(json.dumps({"checked_at": upd["checked_at"], "items": found}), "utf-8")
+                os.replace(tmpu, upd_file)
+            except Exception:
+                pass
+
+    def run_check(fetch):
+        try:
+            check_updates(fetch)
+        except Exception as e:
+            app.logger.warning("atualizacoes: %s", e)
+            with upd_lock:
+                upd["running"] = False
+
+    @app.get("/api/store/updates")
+    def store_updates():
+        need_store()
+        force = request.args.get("force") == "1"
+        start = False
+        with upd_lock:
+            if not upd["running"] and (force or time.time() - upd["checked_at"] > app.config["UPDATES_MAX_AGE"]):
+                upd.update(running=True, done=0, total=0)
+                start = True
+        if start:
+            if app.config["UPDATES_SYNC"]:
+                run_check(bbs_fetch())
+            else:
+                threading.Thread(target=run_check, args=(bbs_fetch(),), daemon=True).start()
+        by_stem, _ = lib_index()
+        rows = {r["id"]: r for r in db().execute("SELECT id, relpath, title, author, sha FROM games WHERE present=1")}
+        with upd_lock:
+            items = []
+            for it in upd["items"].values():
+                r = rows.get(it["game_id"])
+                if r is None or by_stem.get(it["lid_new"]):          # jogo saiu ou ja foi atualizado
+                    continue
+                stem = re.sub(r"\.p8(\.png)?$", "", Path(r["relpath"]).name, flags=re.I).lower()
+                if stem != it["lid_old"]:
+                    continue
+                items.append(dict(it, title=r["title"], author=r["author"] or it["author"], v=r["sha"] or r["id"]))
+            out = {"running": upd["running"], "done": upd["done"], "total": upd["total"], "checked_at": upd["checked_at"]}
+        items.sort(key=lambda x: x["title"].lower())
+        return jsonify(dict(out, items=items))
 
     @app.get("/api/bbs/cart")
     def bbs_cart():
