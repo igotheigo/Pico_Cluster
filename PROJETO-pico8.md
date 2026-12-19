@@ -1,5 +1,7 @@
 # PicoCluster — Documento do projeto (decisões)
 
+> **REGRA OBRIGATORIA:** tudo que for visual deve seguir `PICOCLUSTER_CHECKLIST.md` e `APPLE.md`. Ver `CLAUDE.md`.
+
 > Leia este arquivo primeiro. O andamento do trabalho está em `DIARIO-DE-TRABALHO.md`;
 > a lista completa de funcionalidades está em `PICOCLUSTER_CHECKLIST.md`;
 > o guia visual está em `APPLE.md`.

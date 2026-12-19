@@ -1,5 +1,7 @@
 # Diário de trabalho — PicoCluster
 
+> **REGRA OBRIGATORIA:** tudo que for visual deve seguir `PICOCLUSTER_CHECKLIST.md` e `APPLE.md`. Ver `CLAUDE.md`.
+
 **Para quem retomar (inclusive Claude sem memória):** leia nesta ordem `PROJETO-pico8.md`
 (decisões), este diário (onde parou), `PICOCLUSTER_CHECKLIST.md` (o que construir) e
 `APPLE.md` (estilo visual). Responda ao Igor em português. Nunca suba arquivos do PICO-8
@@ -49,3 +51,4 @@ o que fez, como, problemas, próximo passo) e faça commit.
   Saves por usuario+cartucho no servidor. Conflito: comparar timestamp (ver checklist, tela de conflito). A VERIFICAR: nome do banco e estrutura reais
   num navegador; como separar os arquivos de cada cartucho dentro de `/user_data` (cartdata id).
 - Como o HTML e a casca sao nossos, os botoes digitais e a deteccao de controle ficam sob nosso controle (checklist: Auto/Ligado/Desligado).
+- Igor pediu regra clara: tudo visual segue CHECKLIST e APPLE.md. Criado `CLAUDE.md` (carregado automaticamente) e aviso no topo dos documentos. Os dois arquivos foram lidos integralmente.
