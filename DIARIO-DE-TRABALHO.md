@@ -123,3 +123,9 @@ o que fez, como, problemas, próximo passo) e faça commit.
   quebrado nao derruba a varredura (volta ao nome do arquivo). Interface: autor no cartao (some no tamanho P), "por X" na tela do jogo,
   busca por autor. Pillow entrou no requirements. e2e e mutacoes passam.
 - Instalador: leva `cartinfo.py`, fixado em eaf98ab. Ao atualizar, a primeira varredura ja troca os titulos.
+
+### 2026-12-19 15:00 - ITEM 1b: renomear jogo (admin) - EM ANDAMENTO
+- Igor: varios nomes corrigidos, outros nao (cartuchos sem as 2 linhas de comentario; o nome esta so DESENHADO no rotulo do png).
+  Pediu: funcao Renomear para ADM. Plano: coluna `title_manual`; PATCH /api/admin/games/<id> {title, author}; titulo vazio = volta ao
+  automatico; varredura nao sobrescreve nome manual; botao Renomear na tela do jogo so para admin.
+- Ideia futura (item separado): ler o nome desenhado no rotulo comparando com a fonte do PICO-8.
