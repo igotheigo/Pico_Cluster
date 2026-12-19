@@ -107,3 +107,7 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - `instalacao/fixar_versao.py` fixa REV + manifesto a partir de um commit. Bloco novo aponta para c841cc1.
 - 14:44: Igor confirmou que rodou perfeitamente (atualizacao com accept_future e tela sem moldura OK). Criado `STATUS-CHECKLIST.md`
   com o que esta FEITO/PARCIAL/FALTA de cada item do checklist. Proximo: Igor escolhe as proximas prioridades.
+- REGRA DO IGOR (14:46): fazer UM item do checklist por vez (nao pegar 3 de uma vez). Ordem proposta:
+  1) nome real do jogo lido do cartucho; 2) manter a tela acesa (Wake Lock); 3) analogico no lugar do D-pad; 4) botoes turbo;
+  5) upload de cartuchos pelo navegador + deteccao automatica; 6) modo TV (navegacao so com controle); 7) tags automaticas e colecoes;
+  depois os secundarios. Aguardando o ok do Igor para o item 1.
