@@ -51,14 +51,15 @@
   /* ---------- estrelas do tema PicoCluster (pausam no jogo, com movimento reduzido e com a aba oculta) ---------- */
   var stars = (function () {
     /* Tema PicoCluster: estrelas azuis e vermelhas que brilham e descem devagar, e de vez em quando uma luz cruza o ceu.
-       Com "reduzir movimento" (do sistema ou do PicoCluster) as estrelas ficam PARADAS em vez de sumir (APPLE.md, secao 14).
+       Pedido do Igor: poucas estrelas e TODAS se movendo de forma visivel. Quem decide parar e o ajuste "Reduzir movimento"
+       do PicoCluster (nao o do sistema, que deixava as estrelas paradas sem ele querer); com ele ligado ficam paradas (APPLE.md, secao 14).
        Pausa durante o jogo e com a aba escondida, para nao gastar GPU. */
     var cv = $('#stars'), cx = cv.getContext('2d'), pts = [], lights = [], raf = 0, w = 0, h = 0, t0 = 0, next = 0;
     var COL = ['41,173,255', '255,0,77', '120,200,255', '255,90,130'];
     function size() { var d = Math.min(window.devicePixelRatio || 1, 2); w = innerWidth; h = innerHeight; cv.width = Math.round(w * d); cv.height = Math.round(h * d); cx.setTransform(d, 0, 0, d, 0, 0); }
     function seed() {
-      pts = []; var n = Math.round(Math.max(40, Math.min(160, w * h / 8000)));
-      for (var i = 0; i < n; i++) pts.push({ x: Math.random() * w, y: Math.random() * h, r: Math.random() * 1.5 + .7, v: Math.random() * .25 + .06,
+      pts = []; var n = Math.round(Math.max(22, Math.min(55, w * h / 24000)));
+      for (var i = 0; i < n; i++) pts.push({ x: Math.random() * w, y: Math.random() * h, r: Math.random() * 1.4 + 1, v: Math.random() * .5 + .45,
         c: COL[i % 4], a: Math.random() * .4 + .55, tw: Math.random() * 6.3, ts: Math.random() * .002 + .0008 });
     }
     function dot(x, y, r, c, a) {
@@ -95,14 +96,13 @@
       var el = document.documentElement;
       cancelAnimationFrame(raf); raf = 0;
       if (el.dataset.theme !== 'picocluster' || el.classList.contains('playing') || document.visibilityState !== 'visible') return;
-      var still = el.classList.contains('rm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var still = el.classList.contains('rm');
       size(); if (!pts.length) seed();
       if (still) { lights = []; draw(0, false); } else { t0 = performance.now(); next = 800; raf = requestAnimationFrame(loop); }
     }
     addEventListener('resize', function () { pts = []; sync(); });
     document.addEventListener('visibilitychange', sync);
-    try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', sync); } catch (e) { /* navegador antigo */ }
-    return { sync: sync, state: function () { return { animando: !!raf, estrelas: pts.length }; } };
+    return { sync: sync, state: function () { return { animando: !!raf, estrelas: pts.length }; }, pos: function () { return pts.map(function (q) { return [q.x, q.y]; }); } };
   })();
   window.__stars = stars;
 
