@@ -11,8 +11,8 @@ o que fez, como, problemas, próximo passo) e faça commit.
 
 ## Estado atual
 
-- Fase: exportação headless VALIDADA. Bloco de inspeção do HTML entregue; aguardando a saída.
-- Próximo passo: com a saída, descobrir como o HTML guarda o cartdata (IDBFS/localStorage) e desenhar a sincronização; depois montar o serviço.
+- Fase: exportação validada e armazenamento do save descoberto. Pronto para desenhar e construir o serviço.
+- Próximo passo: construir o servico (app, login/admin, biblioteca, player com sync de saves). Antes, confirmar no navegador o nome do banco IndexedDB (esperado `/user_data`, store `FILE_DATA`).
 - Pendências com Igor: caminho exato do zip do PICO-8 na VM (se não souber, o bloco procura).
 
 ## Registro
@@ -40,3 +40,12 @@ o que fez, como, problemas, próximo passo) e faça commit.
   Nenhuma lib faltando foi reportada. Exportacao no Docker e viavel.
 - Criado `testes/bloco-inspecao-html.txt` (somente leitura): lista trechos de storage (IDBFS, indexedDB, localStorage,
   /appdata, cartdata, syncfs) no game.html/game.js. Simulado com arquivos falsos; nao rodado no real ainda.
+- RESULTADO DA INSPECAO (Igor, 19/12): o game.js usa Emscripten IDBFS montado em `/user_data` (FS.mkdir + FS.mount(IDBFS,{},"/user_data"),
+  FS.syncfs(true) ao abrir, FS.syncfs(false) ao gravar). Nao usa localStorage. Ou seja: o save (cartdata) fica no IndexedDB do navegador.
+  O game.html expoe `pico8_buttons[8]` (8 jogadores, bitfield), `pico8_gamepads`, `pico8_mouse`, `pico8_state` (is_paused, sound_volume),
+  `pico8_gpio`, `pico8_audio_context`; toques e gamepad vao por `pico8_buttons_event` e polling de gamepad no html.
+- DECISAO DE DESENHO (sync de saves): a pagina-casca do PicoCluster le/escreve o IndexedDB `/user_data` (formato IDBFS: store `FILE_DATA`,
+  chave=caminho, valor={timestamp,mode,contents}) ANTES de iniciar o jogo (baixa do servidor) e depois periodicamente/ao sair (envia ao servidor).
+  Saves por usuario+cartucho no servidor. Conflito: comparar timestamp (ver checklist, tela de conflito). A VERIFICAR: nome do banco e estrutura reais
+  num navegador; como separar os arquivos de cada cartucho dentro de `/user_data` (cartdata id).
+- Como o HTML e a casca sao nossos, os botoes digitais e a deteccao de controle ficam sob nosso controle (checklist: Auto/Ligado/Desligado).
