@@ -65,3 +65,16 @@ def test_download_urls():
                     "https://www.lexaloffle.com/bbs/get_cart.php?cat=7&play_src=0&lid=15133"]
     with pytest.raises(ValueError):
         bbs.download_cart("../etc/passwd", fetch=lambda u: b"")
+
+
+def test_nfo_parse_and_make():
+    t = "lid:intoruins_main-7\nmid:intoruins_main\ntitle:Into Ruins\nauthor:ericb\nts:2024-05-07 15:08:25\ncatsub:1792\n"
+    d = bbs.parse_nfo(t)
+    assert d["lid"] == "intoruins_main-7" and d["title"] == "Into Ruins"
+    assert bbs.make_nfo(d) == t
+    assert bbs.parse_nfo("lid:../x\n") is None and bbs.parse_nfo("<html>erro</html>") is None
+    seen = []
+    assert bbs.fetch_nfo("intoruins_main", fetch=lambda u: seen.append(u) or t.encode())["lid"] == "intoruins_main-7"
+    assert seen == ["https://www.lexaloffle.com/bbs/cpost_lister3.php?nfo=1&version=000206bw&lid=intoruins_main"]
+    with pytest.raises(ValueError):
+        bbs.fetch_nfo("x", fetch=lambda u: b"<html>nada</html>")

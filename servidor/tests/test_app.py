@@ -835,10 +835,14 @@ def _store_env(env, monkeypatch=None):
                                       row("2", 11, "Driftmania Seis", "/bbs/thumbs/pico8_driftmania-6.png", "mot"),
                                       row("3", 12, "Jogo Novo", "/bbs/thumbs/pico8_jogo_novo-1.png", "ana")]),
              "ts": lister_html([row("4", 13, "Fresquinho", "/bbs/thumbs/pico8_fresco-0.png", "bia")])}
-    carts = {"jogo_novo-1": png(7), "intoruins_main": png(9), "fresco-0": png(11)}
+    carts = {"jogo_novo-1": png(7), "intoruins_main": png(9), "fresco-0": png(11), "intoruins_main-7": png(13)}
 
     def fake(url):
         calls.append(url)
+        if "cpost_lister3.php" in url:
+            if url.endswith("lid=intoruins_main"):
+                return b"lid:intoruins_main-7\nmid:intoruins_main\ntitle:Into Ruins\nauthor:ericb\nts:2024-05-07 15:08:25\ncatsub:1792\n"
+            return b"<html>nao achei</html>"
         if "lister.php" in url:
             return pages["ts" if "orderby=ts" in url else "featured"].encode()
         for k, v in carts.items():
@@ -941,3 +945,24 @@ def test_store_update_keeps_same_game(env):
     g = [x for x in c.get("/api/games").get_json()["games"] if x["id"] == old][0]
     assert g["favorite"] and len([x for x in c.get("/api/games").get_json()["games"] if "velho" in x["title"].lower()]) == 1
     assert c.get("/api/store").get_json()["items"][0]["status"] == "na_biblioteca"
+
+
+
+def test_multicart_nfo_then_cart(env):
+    """Fluxo real do player: pergunta a versao (nfo) e depois pede o cartucho com a versao."""
+    app, c, tmp, calls = _store_env(env)
+    setup_admin(c)
+    r = c.get("/api/bbs/nfo?lid=driftmania")                       # esta na pasta como driftmania-5
+    assert r.status_code == 200 and r.get_data(as_text=True).startswith("lid:driftmania-5\nmid:driftmania\n")
+    r = c.get("/api/bbs/nfo?lid=intoruins_main")                   # nao esta na pasta: pergunta a Lexaloffle (admin tem Loja)
+    assert r.get_data(as_text=True).startswith("lid:intoruins_main-7\n") and (tmp / "data" / "bbscache" / "intoruins_main.nfo").is_file()
+    n = len(calls); c.get("/api/bbs/nfo?lid=intoruins_main"); assert len(calls) == n   # 10 min de cache
+    r = c.get("/api/bbs/cart?lid=intoruins_main-7")
+    assert r.status_code == 200 and calls[-1].endswith("/intoruins_main-7.p8.png")
+    assert c.get("/api/bbs/nfo?lid=nao_existe").status_code == 404     # Lexaloffle respondeu sem lid
+    c.post("/api/admin/users", json={"username": "sem", "password": "senha123"}, headers=H)
+    sem, _ = login(app, "sem", "senha123")
+    assert sem.get("/api/bbs/nfo?lid=intoruins_main").get_data(as_text=True).startswith("lid:intoruins_main-7")  # do cache
+    n = len(calls)
+    assert sem.get("/api/bbs/nfo?lid=outro_jogo").status_code == 404 and len(calls) == n   # sem Loja nao pergunta a Lexaloffle
+    assert app.test_client().get("/api/bbs/nfo?lid=driftmania").status_code == 401

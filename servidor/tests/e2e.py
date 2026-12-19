@@ -556,6 +556,17 @@ try:
                 cl.close(); continue
             check(pl.locator("[data-kind=melhores] .scard").count() == 30 and pl.locator("[data-kind=novos] .scard").count() == 2, "Loja mostra Melhores e Novos na busca vazia")
             check(pl.evaluate("getComputedStyle(document.querySelector('.scard .thumb')).imageRendering") in ("pixelated", "crisp-edges"), "miniaturas da Loja nitidas (checklist)")
+            rowm = "document.querySelector('[data-kind=melhores] .row-scroll')"
+            check(pl.evaluate(rowm + ".offsetHeight - " + rowm + ".clientHeight") == 0, "fileira sem barra de rolagem")
+            check(pl.locator("[data-kind=melhores] .row-nav [data-rn=prev]").is_disabled() and pl.locator("[data-kind=melhores] .row-nav [data-rn=next]").is_enabled(),
+                  "setas no titulo: anterior apagada no comeco, proximo ativa")
+            check(pl.locator("[data-kind=novos] .row-nav").is_hidden(), "fileira que cabe inteira nao mostra setas")
+            pl.click("[data-kind=melhores] [data-rn=next]"); pl.wait_for_timeout(900)
+            sl = pl.evaluate(rowm + ".scrollLeft")
+            check(sl > 500 and pl.locator("[data-kind=melhores] [data-rn=prev]").is_enabled(), "seta Proximos anda uma pagina de cartoes (%s px)" % sl)
+            pl.screenshot(path=str(SHOTS / "33-loja-setas.png"))
+            pl.click("[data-kind=melhores] [data-rn=prev]"); pl.wait_for_timeout(900)
+            check(pl.evaluate(rowm + ".scrollLeft") < 5, "seta Anteriores volta")
             dm = pl.locator("[data-kind=melhores] .scard", has_text="Driftmania")
             check(dm.locator("[data-play]").count() == 1, "jogo que ja esta na pasta aparece com Jogar")
             check(pl.locator("[data-kind=melhores] .scard", has_text="Driftmania DX").locator("[data-install]").inner_text() == "Atualizar", "versao nova aparece com Atualizar")
@@ -575,9 +586,14 @@ try:
             gid_l = pl.evaluate("fetch('/api/games',{headers:{'X-PC':'1'}}).then(r=>r.json()).then(j=>j.games[0].id)")
             pl.goto(URL + "/#/jogar/" + gid_l); pl.wait_for_selector("#player.on"); pl.wait_for_timeout(1500)
             fr = [f for f in pl.frames if "/frame/" in f.url][0]
-            got = fr.evaluate("""() => { var x = new XMLHttpRequest(); x.open('GET', 'https://www.lexaloffle.com/bbs/get_cart.php?cat=7&play_src=2&lid=parte_dois', false);
-                                 x.overrideMimeType('text/plain; charset=x-user-defined'); x.send(); return [x.status, x.responseText.length, (window.__pcBbs || []).join()]; }""")
-            check(got[0] == 200 and got[1] > 1000 and got[2] == "parte_dois", "jogo de varios cartuchos: pedido ao get_cart.php vai ao PicoCluster e volta o cartucho (%s)" % got)
+            got = fr.evaluate("""() => { var n = new XMLHttpRequest(); n.open('GET', 'https://www.lexaloffle.com/bbs/cpost_lister3.php?nfo=1&version=000206bw&lid=parte_dois', false); n.send();
+                                 var x = new XMLHttpRequest(); x.open('GET', 'https://www.lexaloffle.com/bbs/get_cart.php?cat=7&play_src=2&lid=parte_dois', false);
+                                 x.overrideMimeType('text/plain; charset=x-user-defined'); x.send();
+                                 return [n.status, n.responseText.split('\\n')[0], x.status, x.responseText.length, (window.__pcBbs || []).join()]; }""")
+            check(got[0] == 200 and got[1] == "lid:parte_dois" and got[2] == 200 and got[3] > 1000 and got[4] == "nfo:parte_dois,cart:parte_dois",
+                  "jogo de varios cartuchos: pedidos de versao (nfo) e de cartucho (get_cart) vao ao PicoCluster (%s)" % got)
+            got2 = fr.evaluate("() => fetch('/bbs/get_cart.php?cat=7&play_src=0&lid=parte_dois').then(r => r.status)")
+            check(got2 == 200, "fetch tambem e desviado (%s)" % got2)
             cl.close()
         cs = br.new_context(viewport={"width": 1280, "height": 800}); ps = cs.new_page(); login(ps, "ana", "senha123")
         ps.goto(URL + "/#/busca"); ps.wait_for_selector("#gal .empty")

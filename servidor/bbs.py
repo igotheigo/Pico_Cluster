@@ -6,6 +6,8 @@ Formato observado em 19/12/2026 (ver DIARIO-DE-TRABALHO.md):
      [tags], ...], ... ]   (30 por pagina). O id do cartucho (lid) sai do nome da miniatura.
 - cartucho: https://carts.lexaloffle.com/<lid>.p8.png   (PNG 160x205)
 - o player do PICO-8 pede cartuchos extras em  .../bbs/get_cart.php?cat=7&play_src=N&lid=<lid ou nome sem versao>
+- antes disso, para load("#nome"), pergunta qual e a versao mais nova:  /bbs/cpost_lister3.php?nfo=1&version=000206bw&lid=<nome>
+  -> texto "lid:intoruins_main-7\nmid:intoruins_main\ntitle:Into Ruins\nauthor:ericb\nts:2024-05-07 15:08:25\ncatsub:1792\n"
 """
 import html
 import os
@@ -107,3 +109,32 @@ def download_cart(lid, fetch=None):
     if re.search(r"-\d+$", lid):
         return f(CARTS + "/" + lid + ".p8.png")
     return f(BBS + "/bbs/get_cart.php?cat=7&play_src=0&lid=" + urllib.parse.quote(lid))
+
+
+def parse_nfo(text):
+    """'chave:valor' por linha -> dict. So aceita se tiver um lid valido."""
+    out = {}
+    for line in (text or "").splitlines():
+        k, sep, v = line.partition(":")
+        if sep and k.strip() in ("lid", "mid", "title", "author", "ts", "catsub"):
+            out[k.strip()] = v.strip()
+    if not LID_RE.match(out.get("lid", "").lower()):
+        return None
+    out["lid"] = out["lid"].lower()
+    return out
+
+
+def make_nfo(d):
+    return "".join("%s:%s\n" % (k, str(d.get(k, "")).replace("\n", " ")) for k in ("lid", "mid", "title", "author", "ts", "catsub"))
+
+
+def fetch_nfo(lid, fetch=None):
+    """Pergunta a Lexaloffle qual e a versao mais nova de um cartucho (o mesmo pedido que o player faz)."""
+    lid = (lid or "").lower()
+    if not LID_RE.match(lid):
+        raise ValueError("id de cartucho invalido")
+    url = BBS + "/bbs/cpost_lister3.php?nfo=1&version=000206bw&lid=" + urllib.parse.quote(lid)
+    d = parse_nfo((fetch or (lambda u: _get(u, limit=64 * 1024)))(url).decode("utf-8", "replace"))
+    if d is None:
+        raise ValueError("resposta sem lid")
+    return d

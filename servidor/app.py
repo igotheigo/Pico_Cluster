@@ -37,13 +37,17 @@ USER_RE = re.compile(r"^[a-z0-9_.-]{3,32}$")
 MAX_SAVE_BYTES = 4 * 1024 * 1024
 KEEP_BACKUPS = 5
 META_V = 4  # versao da leitura de titulo/autor/tags; subir para reler todos os cartuchos (2 = tags, 3 = tag musica, 4 = so musica longa)
-# Jogos de varios cartuchos: o player do PICO-8 pede o cartucho extra a Lexaloffle (.../bbs/get_cart.php?...&lid=X), o que falha no
-# navegador. Este script, posto antes do game.js, desvia esse pedido para o PicoCluster (/api/bbs/cart), que entrega o arquivo da
-# pasta ou baixa da Lexaloffle (se o usuario tiver a permissao da Loja).
-FRAME_JS = ("<script id=\"pc-bbs\">(function(){var o=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){"
-            "try{var s=String(u);if(s.indexOf('/bbs/get_cart.php')>=0){var l=(s.match(/[?&]lid=([^&#]*)/)||[])[1]||'';"
-            "arguments[1]='/api/bbs/cart?lid='+l;window.__pcBbs=(window.__pcBbs||[]).concat([l]);}}catch(e){}"
-            "return o.apply(this,arguments);};})();</script>")
+# Jogos de varios cartuchos: para load("#nome") o player do PICO-8 pergunta a Lexaloffle a versao mais nova
+# (.../bbs/cpost_lister3.php?nfo=1&...&lid=nome) e depois baixa (.../bbs/get_cart.php?...&lid=nome-7). No navegador isso falha
+# ("DOWNLOAD FAILED"). Este script, posto antes do game.js, desvia os dois pedidos (XHR e fetch) para o PicoCluster
+# (/api/bbs/nfo e /api/bbs/cart), que responde com o arquivo da pasta ou baixa da Lexaloffle (se o usuario tiver a Loja).
+FRAME_JS = ("<script id=\"pc-bbs\">(function(){function m(u){try{var s=String(u),l=(s.match(/[?&]lid=([^&#]*)/)||[])[1]||'';"
+            "if(s.indexOf('/bbs/get_cart.php')>=0){window.__pcBbs=(window.__pcBbs||[]).concat(['cart:'+l]);return '/api/bbs/cart?lid='+l;}"
+            "if(s.indexOf('/bbs/cpost_lister3.php')>=0&&/[?&]nfo=1/.test(s)){window.__pcBbs=(window.__pcBbs||[]).concat(['nfo:'+l]);"
+            "return '/api/bbs/nfo?lid='+l;}}catch(e){}return null;}"
+            "var o=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(a,u){var n=m(u);if(n)arguments[1]=n;"
+            "return o.apply(this,arguments);};if(window.fetch){var f=window.fetch;window.fetch=function(r,i){var n=m(typeof r==='string'?r:"
+            "(r&&r.url));return f.call(this,n||r,i);};}})();</script>")
 FRAME_CSS = ("<style id=\"pc-frame\">html,body{margin:0 !important;padding:0 !important;width:100%;height:100%;overflow:hidden !important;"
              "background:#000 !important}body *{visibility:hidden !important}"
              "#canvas{visibility:visible !important;position:fixed !important;inset:0 !important;margin:auto !important;"
@@ -832,10 +836,12 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
             gid = sorted(by_base[bbs.base_lid(lid)])[-1][2]     # sem versao: a mais nova da pasta
         if gid is not None:
             r = game_row(gid)
+            app.logger.info("bbs cart %s -> pasta %s", lid, r["relpath"])
             return send_file(root / r["relpath"], mimetype="image/png" if r["kind"] == "png" else "text/plain", max_age=0)
         cache = data / "bbscache"
         cache.mkdir(exist_ok=True)
         f = cache / (lid + ".p8.png")
+        app.logger.info("bbs cart %s -> %s", lid, "cache" if f.is_file() else "baixar da lexaloffle")
         if not f.is_file():
             if not (u["is_admin"] or u["store"]):
                 abort(404, "Cartucho extra nao esta na pasta.")
@@ -849,6 +855,42 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
             tmpf.write_bytes(data_)
             os.replace(tmpf, f)
         return send_file(f, mimetype="image/png", max_age=0)
+
+    @app.get("/api/bbs/nfo")
+    def bbs_nfo():
+        """'Qual a versao mais nova de <lid>?' (pedido do player antes do get_cart.php). Pasta > Lexaloffle (com Loja) > cache."""
+        u = need_user()
+        lid = (request.args.get("lid") or "").lower()
+        if not bbs.LID_RE.match(lid):
+            abort(404)
+        by_stem, by_base = lib_index()
+        gid = by_stem.get(lid)
+        if gid is None and bbs.base_lid(lid) in by_base:
+            gid = sorted(by_base[bbs.base_lid(lid)])[-1][2]
+        if gid is not None:
+            r = game_row(gid)
+            stem = re.sub(r"\.p8(\.png)?$", "", Path(r["relpath"]).name, flags=re.I).lower()
+            if bbs.LID_RE.match(stem):
+                d = {"lid": stem, "mid": bbs.base_lid(stem), "title": r["title"], "author": r["author"] or "",
+                     "ts": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(r["mtime"] or 0)), "catsub": "1792"}
+                app.logger.info("bbs nfo %s -> pasta %s", lid, stem)
+                return Response(bbs.make_nfo(d), mimetype="text/plain")
+        cache = data / "bbscache"
+        cache.mkdir(exist_ok=True)
+        f = cache / (lid + ".nfo")
+        if (u["is_admin"] or u["store"]) and not (f.is_file() and time.time() - f.stat().st_mtime < 600):
+            try:
+                d = bbs.fetch_nfo(lid, fetch=bbs_fetch())
+                tmpf = cache / (".tmp-" + secrets.token_hex(4))
+                tmpf.write_text(bbs.make_nfo(d), "utf-8")
+                os.replace(tmpf, f)
+            except Exception as e:
+                app.logger.warning("bbs nfo %s: %s", lid, e)
+        if f.is_file():
+            app.logger.info("bbs nfo %s -> lexaloffle/cache", lid)
+            return Response(f.read_text("utf-8"), mimetype="text/plain")
+        app.logger.info("bbs nfo %s -> nao achei", lid)
+        abort(404, "Cartucho extra nao esta na pasta.")
 
     # ---------------- musicas dos cartuchos (mini-player do lobby) ----------------
     audio_cache = {}
@@ -1293,6 +1335,8 @@ def get_app():
     global app
     if app is None:
         app = create_app()
+        import logging
+        app.logger.setLevel(logging.INFO)   # "docker logs picocluster" mostra os pedidos de cartuchos extras (diagnostico)
     return app
 
 

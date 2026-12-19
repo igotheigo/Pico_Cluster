@@ -275,7 +275,9 @@
     }
     function storeErr(m) { return '<div class="empty glass small">' + esc(m) + '<div class="actions" style="justify-content:center;margin-top:.8rem"><button class="btn sm" data-storeretry="1">Tentar de novo</button></div></div>'; }
     function home() {
+      var keep = {}; $$('.loja-sec[data-kind]', box).forEach(function (sec) { var r = sec.querySelector('.row-scroll'); if (r) keep[sec.dataset.kind] = r.scrollLeft; });
       box.innerHTML = '<div class="loja-head"><div class="eyebrow">Loja · Lexaloffle</div><p class="muted small">Jogos do site oficial do PICO-8. Toque em Adicionar e o jogo entra na biblioteca de todos.</p></div>' + row('melhores', 'Melhores') + row('novos', 'Novos');
+      Object.keys(keep).forEach(function (k) { var r = box.querySelector('[data-kind="' + k + '"] .row-scroll'); if (r) r.scrollLeft = keep[k]; });   // recarregar a outra fileira nao volta esta ao comeco
     }
     function load(kind, page) {
       return api('/api/store?kind=' + kind + '&page=' + page).then(function (r) {
@@ -769,6 +771,55 @@
   window.__nav = { start: navStart };
 
   /* ---------- inicio ---------- */
+  /* ---------- fileiras que rolam de lado: setas no titulo, sem barra de rolagem (pedido do Igor) ----------
+     Cada .row-scroll ganha dois botoes redondos de vidro (anterior/proximo) ao lado do titulo. Cada toque anda uma "pagina" de
+     cartoes inteiros, com rolagem suave (instantanea com Reduzir movimento). Seta apagada no comeco/fim; sem setas se tudo cabe.
+     No celular o dedo continua arrastando a fileira normalmente. */
+  var CHEV = { prev: '<path d="M14.5 5.5L8 12l6.5 6.5"/>', next: '<path d="M9.5 5.5L16 12l-6.5 6.5"/>' };
+  function rowNav(row) {
+    var head = row.previousElementSibling;
+    if (!head) return;
+    if (head.tagName === 'H2') {
+      var w = document.createElement('div'); w.className = 'sec-head';
+      head.parentNode.insertBefore(w, head); w.appendChild(head); head.style.marginBottom = '0'; head = w;
+    }
+    if (!head.classList.contains('sec-head')) return;
+    var nav = head.querySelector('.row-nav');
+    if (!nav) {
+      nav = document.createElement('div'); nav.className = 'row-nav'; nav.setAttribute('role', 'group');
+      nav.setAttribute('aria-label', 'Rolar ' + ((head.querySelector('h2') || {}).textContent || 'fileira'));
+      nav.innerHTML = ['prev', 'next'].map(function (k) {
+        return '<button type="button" class="rn glass" data-rn="' + k + '" aria-label="' + (k === 'prev' ? 'Anteriores' : 'Próximos') + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + CHEV[k] + '</svg></button>';
+      }).join('');
+      head.appendChild(nav);
+    }
+    row.__nav = nav;
+    nav.onclick = function (e) {
+      var b = e.target.closest('[data-rn]'); if (!b || b.disabled) return;
+      var c = row.querySelector('.card, .scard, .more'), gap = parseFloat(getComputedStyle(row).columnGap) || 14;
+      var step = c ? c.getBoundingClientRect().width + gap : 160, pad = parseFloat(getComputedStyle(row).paddingLeft) || 0;
+      var n = Math.max(1, Math.floor((row.clientWidth - 2 * pad + gap) / step));
+      row.scrollBy({ left: (b.dataset.rn === 'next' ? 1 : -1) * n * step, behavior: document.documentElement.classList.contains('rm') ? 'auto' : 'smooth' });
+    };
+    if (!row.__wired) { row.__wired = true; row.addEventListener('scroll', function () { rowState(row); }, { passive: true }); }
+    rowState(row);
+  }
+  function rowState(row) {
+    var nav = row.__nav; if (!nav) return;
+    var max = row.scrollWidth - row.clientWidth;
+    nav.hidden = max <= 2;
+    nav.querySelector('[data-rn=prev]').disabled = row.scrollLeft <= 2;
+    nav.querySelector('[data-rn=next]').disabled = row.scrollLeft >= max - 2;
+  }
+  var rowsQueued = false;
+  function rowsSoon() {
+    if (rowsQueued) return; rowsQueued = true;
+    requestAnimationFrame(function () { rowsQueued = false; $$('.row-scroll').forEach(function (r) { if (r.__nav && r.__nav.isConnected) rowState(r); else rowNav(r); }); });
+  }
+  new MutationObserver(rowsSoon).observe(document.body, { childList: true, subtree: true });
+  window.addEventListener('resize', rowsSoon);
+  document.addEventListener('load', function (e) { if (e.target.tagName === 'IMG') rowsSoon(); }, true);
+
   function boot() {
     return api('/api/state').then(function (st) {
       S.setup = st.setup_needed; S.signup = st.signup_open; S.user = st.user;
