@@ -8,7 +8,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 rev = subprocess.check_output(["git", "-C", str(HERE), "rev-parse", sys.argv[1] if len(sys.argv) > 1 else "HEAD"], text=True).strip()
 names = subprocess.check_output(["git", "-C", str(HERE.parent), "ls-tree", "-r", "--name-only", rev, "--",
-                                 "servidor/app.py", "servidor/requirements.txt", "servidor/Dockerfile", "servidor/static"], text=True).split()
+                                 "servidor/app.py", "servidor/cartinfo.py", "servidor/requirements.txt", "servidor/Dockerfile", "servidor/static"], text=True).split()
 lines = []
 for n in sorted(names):
     data = subprocess.check_output(["git", "-C", str(HERE.parent), "show", "%s:%s" % (rev, n)])

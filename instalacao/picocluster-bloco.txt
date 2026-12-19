@@ -1,7 +1,7 @@
 # PicoCluster - instala o servico na VM (porta 8097 no Tailscale). Cole tudo e de Enter.
 bash <<'INSTALAR'
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=c841cc11624e79514b4e1a820a9eb0b8a7b822f9
+REV=eaf98ab7267b77cfbc621cdea42c52e28dc01062
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
@@ -32,14 +32,15 @@ echo "-- 1/5 baixando o codigo (versao ${REV:0:7}) do GitHub"
 if curl -fsSL --max-time 180 -o "$TMP/src.tgz" "https://codeload.github.com/$REPO/tar.gz/$REV"; then :; else
   echo "ERRO: nao consegui baixar do GitHub. Nada foi alterado."; exit 1; fi
 mkdir -p "$TMP/src"
-tar -xzf "$TMP/src.tgz" -C "$TMP/src" --strip-components=2 --wildcards '*/servidor/app.py' '*/servidor/requirements.txt' \
+tar -xzf "$TMP/src.tgz" -C "$TMP/src" --strip-components=2 --wildcards '*/servidor/app.py' '*/servidor/cartinfo.py' '*/servidor/requirements.txt' \
   '*/servidor/Dockerfile' '*/servidor/static/*' 2>/dev/null
 cat > "$TMP/manifest" <<'MANIFESTO'
-6a3449e6e3bde6b18ff7dbb3c4d22c544e54bebd0196698a2233432b61e8787c  Dockerfile
-05ef9f6d1df3bd044190f72ab4dd70f5c48805f38d86c59eccdc76d744b08a23  app.py
-8a0b8c6a95406e7ebde41ee70788bdef4fae4ab2c79a0b98155361d85130f8cc  requirements.txt
-d6358c3aec163322f4e6200c2b9ed9d3434803ba9b09b32059cc91bb5bce7233  static/app.css
-4ab967b40810afadce86e89d6c5de4515d8ce6157d2d4f50b1c483e82aa74a6e  static/app.js
+1986924eb96ca12e934a6c8f4d3d59ccbb0339c9a5af9c3f0c12e2cab448a8a4  Dockerfile
+dc2520311b2996f04b039bb0873e83be794f07fddfc6926d064ff90671440056  app.py
+3ae83204b4209a2d0cd4e3874e0c9ea4d66ec8b37652b6e880c0bb5ed3401215  cartinfo.py
+b9b4d56308f91387a86f28d4cac4369c1425423aa7383bcc1f6bfa7308dd9871  requirements.txt
+a7c1e91f669a3583fc8b8b4b217b534fefa9d037cad110c678119edfc34f8be8  static/app.css
+8dafd01be2fd9bbc8ca788d7c92f00a422ad2c6682bd50b87591d255586f9603  static/app.js
 a0e77ff6e9935d0429e9350fa926813accb14ce3f3146b59a0aca7f4dbc0eb78  static/index.html
 d2d2770156e4498ee8987d5260e464a3238c1c9ff09b75a712853eedf8be562b  static/player.js
 MANIFESTO

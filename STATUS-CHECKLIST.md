@@ -35,7 +35,7 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Filtros CRT / suavizacao | FALTA | |
 | Save compativel entre nucleos | FALTA | depende dos outros emuladores |
 | Integracao com o BBS da Lexaloffle | FALTA | |
-| Nome real do jogo lido do cartucho | FALTA | hoje o titulo vem do nome do arquivo |
+| Nome real do jogo lido do cartucho | FEITO | titulo e autor das 2 primeiras linhas do codigo (.p8 e .p8.png, 3 formatos); sem titulo -> nome do arquivo. Falta: consultar o BBS quando vazio |
 | Backup/exportacao de saves | FEITO | ZIP por usuario (sem WebDAV) |
 | Remapear controle / 2 jogadores locais | FALTA | o HTML do PICO-8 ja aceita varios controles fisicos; nao testado |
 | Toque como mouse / teclado virtual | FALTA | |

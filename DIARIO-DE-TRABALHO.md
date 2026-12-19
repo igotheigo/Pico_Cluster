@@ -111,3 +111,15 @@ o que fez, como, problemas, próximo passo) e faça commit.
   1) nome real do jogo lido do cartucho; 2) manter a tela acesa (Wake Lock); 3) analogico no lugar do D-pad; 4) botoes turbo;
   5) upload de cartuchos pelo navegador + deteccao automatica; 6) modo TV (navegacao so com controle); 7) tags automaticas e colecoes;
   depois os secundarios. Aguardando o ok do Igor para o item 1.
+
+### 2026-12-19 - ITEM 1: nome real do jogo (feito, aguardando teste do Igor)
+- `servidor/cartinfo.py`: le o codigo do .p8 (secao __lua__) e do .p8.png (2 bits baixos de A R G B por pixel, codigo em 0x4300) nos 3
+  formatos: sem compressao, antigo ":c:\0" e novo "\0pxa" (bits LSB primeiro, move-to-front, copias com 5/10/15 bits, bloco cru).
+  Titulo/autor = 2 primeiras linhas `--` (tira "by"/"por", glifos P8SCII, minusculas viram Title Case como o PICO-8 mostra).
+- Conferido UMA vez (fora do repositorio, so lendo arquivos) contra os dados de teste do shrinko8 (MIT): formatos pxa, antigo e cru batem.
+  O modo automatico bloqueou rodar o shrinko8 (codigo baixado) e copiar os cartuchos dele para o repo com outro nome (contornaria o
+  .gitignore) -> os testes geram os proprios cartuchos com um codificador escrito no teste (`tests/test_cartinfo.py`, 18 testes).
+- App: colunas `author` e `meta_v` (migracao automatica); a varredura rele cartuchos antigos (meta_v < META_V) e os alterados; cartucho
+  quebrado nao derruba a varredura (volta ao nome do arquivo). Interface: autor no cartao (some no tamanho P), "por X" na tela do jogo,
+  busca por autor. Pillow entrou no requirements. e2e e mutacoes passam.
+- Instalador: leva `cartinfo.py`, fixado em eaf98ab. Ao atualizar, a primeira varredura ja troca os titulos.
