@@ -4,7 +4,7 @@
   'use strict';
   var BTN = { L: 1, R: 2, U: 4, D: 8, O: 16, X: 32, MENU: 64 };
   var DEV_KEY = 'pc.dev';
-  var DEFAULT_DEV = { ctl: 'auto', style: 'transparente', scale: 1, opacity: 0.9, swap: false, haptic: true, awake: true, stick: 'dpad', turbo: 'off', menuKey: 'select_start' };
+  var DEFAULT_DEV = { ctl: 'auto', style: 'transparente', scale: 1, opacity: 0.9, swap: false, haptic: true, awake: true, stick: 'dpad', turbo: 'off', menuKey: 'select_start', filter: 'none' };
 
   function loadDev() {
     try { return Object.assign({}, DEFAULT_DEV, JSON.parse(localStorage.getItem(DEV_KEY) || '{}')); } catch (e) { return Object.assign({}, DEFAULT_DEV); }
@@ -176,6 +176,7 @@
     el.classList.toggle('turbo-only', d.turbo === 'only');
     saveDev(d);
     if (P.on) { if (d.awake && !Awake.want) Awake.start(); else if (!d.awake && Awake.want) Awake.stop(); }
+    if (P.on && window.PicoFilters && window.PicoFilters.mode() !== d.filter) P.applyFilter();
   };
 
   function win() { try { return P.frame && P.frame.contentWindow; } catch (e) { return null; } }
@@ -386,7 +387,7 @@
       .then(function () {
         var f = el.querySelector('iframe'); P.frame = f;
         f.allow = 'autoplay; gamepad; fullscreen';
-        f.onload = function () { if (!P.on) return; status(''); setTimeout(kick, 400); };
+        f.onload = function () { if (!P.on) return; status(''); setTimeout(kick, 400); P.applyFilter(); };
         f.src = '/frame/game.html?g=' + encodeURIComponent(game.id);
         P.timers.push(setInterval(function () { if (document.visibilityState === 'visible') flushSave(false); }, 15000));
         P.timers.push(setInterval(function () { if (document.visibilityState === 'visible') P.api(base + '/playtime', { method: 'POST', body: { seconds: 30 } }).catch(function () {}); P.lastSeen = Date.now(); }, 30000));
@@ -407,7 +408,7 @@
     P.timers.forEach(clearInterval); P.timers = [];
     return done.then(function () {
       if (g && secs > 3 && secs <= 600 && !skipSave) P.api('/api/games/' + g.id + '/playtime', { method: 'POST', body: { seconds: secs } }).catch(function () {});
-      P.on = false; P.game = null; Awake.stop();
+      P.on = false; P.game = null; Awake.stop(); P.applyFilter();
       var el = stage(); el.classList.remove('on');
       var f = el.querySelector('iframe'); f.onload = null; f.src = 'about:blank';
       document.documentElement.classList.remove('playing', 'nopad');
@@ -519,6 +520,12 @@
   P.closeKeyboard = function () { var inp = stage().querySelector('.kb-input'); inp.blur(); };
   P.sendKey = sendKey;
 
+  /* filtros de imagem (filters.js) */
+  P.applyFilter = function () {
+    var el = stage(); if (!window.PicoFilters) return;
+    var got = window.PicoFilters.set(P.on ? P.dev.filter : 'none', el.querySelector('canvas.fx'), function (msg) { if (P.toast) P.toast(msg); });
+    if (P.on && got !== P.dev.filter) { P.dev.filter = got; saveDev(P.dev); }
+  };
   P.fullscreen = function () {
     var el = stage();
     if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(function () {});

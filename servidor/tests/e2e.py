@@ -185,6 +185,26 @@ try:
         page.wait_for_timeout(600)
         mode = page.evaluate("PicoPlayer.awakeMode()")
         check(mode in ("wakelock", "video"), "tela acesa ligada durante o jogo (modo: %s)" % mode)
+        # filtros de imagem: CRT e Suave (WebGL por cima do jogo)
+        read_fx = """() => { const c = document.querySelector('canvas.fx'); const t = document.createElement('canvas'); t.width = 128; t.height = 128;
+            const x = t.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(c, 0, 0, 128, 128); const d = x.getImageData(0, 0, 128, 128).data;
+            let lit = 0, white = 0; for (let i = 0; i < d.length; i += 4) { const s = d[i] + d[i+1] + d[i+2]; if (s > 30) lit++; if (s > 600) white++; }
+            const corner = d[0] + d[1] + d[2]; return {lit, white, corner, w: c.width, vis: getComputedStyle(c).display}; }"""
+        page.click("[data-pl=home]"); page.wait_for_timeout(300); page.click("#m-filter [data-v=crt]"); page.click("[data-pl=resume]"); page.wait_for_timeout(700)
+        crt = page.evaluate(read_fx)
+        check(crt["vis"] == "block" and crt["lit"] > 4000 and crt["corner"] < 20, "filtro CRT desenha por cima do jogo, com cantos curvos escuros (%s)" % crt)
+        page.screenshot(path=str(SHOTS / "23-filtro-crt.png"))
+        fr[0].evaluate("""() => { window.__freeze = true; const c = document.getElementById('canvas').getContext('2d');
+            c.fillStyle = '#000'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#fff'; for (let i = 20; i < 100; i++) c.fillRect(i, i, 1, 1); }""")
+        page.click("[data-pl=home]"); page.wait_for_timeout(300); page.click("#m-filter [data-v=smooth]"); page.click("[data-pl=resume]"); page.wait_for_timeout(700)
+        sm = page.evaluate("""() => { const c = document.querySelector('canvas.fx'); const t = document.createElement('canvas'); t.width = 512; t.height = 512;
+            const x = t.getContext('2d'); x.drawImage(c, 0, 0); const d = x.getImageData(0, 0, 512, 512).data; let white = 0;
+            for (let i = 0; i < d.length; i += 4) if (d[i] > 200) white++; return {white, w: c.width}; }""")
+        check(sm["w"] == 512 and sm["white"] > 80 * 16 * 1.3, "filtro Suave (Scale4x) arredonda a diagonal: mais pixels que a ampliacao simples (%s vs %d)" % (sm, 80 * 16))
+        page.screenshot(path=str(SHOTS / "23-filtro-suave.png"))
+        fr[0].evaluate("window.__freeze = false")
+        page.click("[data-pl=home]"); page.wait_for_timeout(300); page.click("#m-filter [data-v=none]"); page.click("[data-pl=resume]"); page.wait_for_timeout(300)
+        check(page.evaluate("getComputedStyle(document.querySelector('canvas.fx')).display") == "none", "filtro Nenhum tira a camada")
         # sair -> salva no servidor
         page.click("[data-pl=home]"); page.wait_for_timeout(600)
         page.screenshot(path=str(SHOTS / "06-menu-home.png"))

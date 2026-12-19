@@ -353,3 +353,8 @@ html.padnav .switch input:focus { outline-offset: 4px; }
 .kb-close { position: absolute; z-index: 6; left: 50%; bottom: 10px; transform: translateX(-50%); display: none; border: 1px solid rgba(255,255,255,.3);
   background: rgba(28,28,32,.6); backdrop-filter: blur(16px); color: #fff; border-radius: 999px; min-height: 36px; padding: 0 1rem; font-weight: 600; cursor: pointer; }
 #player.kbopen .kb-close { display: block; }
+
+/* ---------- filtros de imagem: canvas WebGL por cima do jogo (nao recebe toques) ---------- */
+.stage canvas.fx { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; display: none; pointer-events: none; image-rendering: pixelated; background: #000; }
+.stage canvas.fx.on { display: block; }
+.stage canvas.fx.smooth { image-rendering: auto; }

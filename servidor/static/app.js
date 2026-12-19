@@ -441,6 +441,7 @@
       '<div class="li"><span>Mostrar controles</span>' + seg('ctl', [['auto', 'Automático'], ['on', 'Ligado'], ['off', 'Desligado']], d.ctl) + '</div>' +
       '<div class="li"><span>Direcional</span>' + seg('stick', [['dpad', 'D-pad'], ['analog', 'Analógico']], d.stick) + '</div>' +
       '<div class="li"><div><span>Botões turbo</span><div class="small">Aᵗ e Bᵗ apertam sozinhos ~10 vezes por segundo enquanto você segura.</div></div>' + seg('turbo', [['off', 'Desligado'], ['add', 'A, B + turbo'], ['only', 'Só turbo']], d.turbo) + '</div>' +
+      '<div class="li"><div><span>Filtro de imagem</span><div class="small">CRT imita TV antiga; Suave arredonda os pixels.</div></div>' + seg('filter', [['none', 'Nenhum'], ['crt', 'CRT'], ['smooth', 'Suave']], d.filter) + '</div>' +
       '<div class="li"><span>Estilo</span>' + seg('style', [['transparente', 'Vidro transparente'], ['translucido', 'Vidro translúcido']], d.style) + '</div>' +
       '<div class="li"><span>Tamanho</span><input type="range" min="0.7" max="1.5" step="0.05" value="' + d.scale + '" data-range="scale" aria-label="Tamanho dos controles"></div>' +
       '<div class="li"><span>Opacidade</span><input type="range" min="0.3" max="1" step="0.05" value="' + d.opacity + '" data-range="opacity" aria-label="Opacidade dos controles"></div>' +
@@ -521,7 +522,7 @@
   /* ---------- player: HTML e menus ---------- */
   function playerHtml() {
     return '<div class="stage"><div class="mouse-layer" aria-label="Toque como mouse"></div><input class="kb-input" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Teclado do jogo">' +
-      '<button class="kb-close" data-pl="kbclose">Fechar teclado</button><iframe title="Jogo" allow="autoplay; gamepad; fullscreen"></iframe><div class="loading"></div></div>' +
+      '<button class="kb-close" data-pl="kbclose">Fechar teclado</button><canvas class="fx" aria-hidden="true"></canvas><iframe title="Jogo" allow="autoplay; gamepad; fullscreen"></iframe><div class="loading"></div></div>' +
       '<div class="hud l"><button class="hbtn" data-pl="home" aria-label="Menu Home">⌂</button></div>' +
       '<div class="hud r"><button class="hbtn" data-pl="pause" aria-label="Pausar (menu do PICO-8)">❚❚</button></div>' +
       '<div class="pad"><div class="ctl dpad" aria-label="Direcional"><div class="dp-core"><svg viewBox="0 0 100 100"><path class="dp-shape" stroke-linejoin="round" d="M35 4h30a3 3 0 0 1 3 3v28h28a3 3 0 0 1 3 3v24a3 3 0 0 1-3 3H68v28a3 3 0 0 1-3 3H35a3 3 0 0 1-3-3V65H4a3 3 0 0 1-3-3V38a3 3 0 0 1 3-3h28V7a3 3 0 0 1 3-3z"/></svg>' +
@@ -534,6 +535,7 @@
       '<div class="row"><span>Controles</span><div class="seg" data-dev="ctl" id="m-ctl"></div></div><div class="row"><span>Estilo</span><div class="seg" data-dev="style" id="m-style"></div></div>' +
       '<div class="row"><span>Direcional</span><div class="seg" data-dev="stick" id="m-stick"></div></div>' +
       '<div class="row"><span>Turbo</span><div class="seg" data-dev="turbo" id="m-turbo"></div></div>' +
+      '<div class="row"><span>Filtro</span><div class="seg" data-dev="filter" id="m-filter"></div></div>' +
       '<div class="row"><span>Tamanho</span><input type="range" min="0.7" max="1.5" step="0.05" data-range="scale" id="m-scale" aria-label="Tamanho"></div><div class="row"><span>Opacidade</span><input type="range" min="0.3" max="1" step="0.05" data-range="opacity" id="m-op" aria-label="Opacidade"></div>' +
       '<div class="row"><span>Inverter A e B</span><label class="switch"><input type="checkbox" data-chk="swap" id="m-swap" aria-label="Inverter A e B"></label></div><div class="row"><span>Vibração</span><label class="switch"><input type="checkbox" data-chk="haptic" id="m-hap" aria-label="Vibração"></label></div>' +
       '<div class="row"><div><span>Toque como mouse</span><div class="small">Tocar clica; arrastar segura; segurar o dedo = clique direito.</div></div><label class="switch"><input type="checkbox" id="m-mouse" aria-label="Toque como mouse"></label></div>' +
@@ -547,6 +549,7 @@
     $('#m-ctl').innerHTML = mk([['auto', 'Auto'], ['on', 'Ligado'], ['off', 'Desligado']], d.ctl);
     $('#m-style').innerHTML = mk([['transparente', 'Transparente'], ['translucido', 'Translúcido']], d.style);
     $('#m-stick').innerHTML = mk([['dpad', 'D-pad'], ['analog', 'Analógico']], d.stick);
+    $('#m-filter').innerHTML = mk([['none', 'Nenhum'], ['crt', 'CRT'], ['smooth', 'Suave']], d.filter);
     $('#m-turbo').innerHTML = mk([['off', 'Desligado'], ['add', 'A, B + turbo'], ['only', 'Só turbo']], d.turbo);
     $('#m-scale').value = d.scale; $('#m-op').value = d.opacity; $('#m-swap').checked = d.swap; $('#m-hap').checked = d.haptic; $('#m-awake').checked = d.awake; $('#m-mouse').checked = window.PicoPlayer.mouseOn();
   }
