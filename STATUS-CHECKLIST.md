@@ -64,5 +64,6 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Problema | Observacao |
 |---|---|
 | Jogos de varios cartuchos (ex.: Into Ruins) | o 1o cartucho carrega o 2o (`load("#intoruins_main")`) -> "DOWNLOAD FAILED". Falta o 2o arquivo na pasta e falta exportar juntando cartuchos |
+| COBRAR TESTE: toque como mouse e teclado virtual | Igor vai testar num jogo real depois (escala 0-127, teclas) |
 | Vibracao nao funciona no celular do Igor | investigar aparelho/navegador (Brave?), aviso de bloqueio, iOS |
 | Jogos feitos no PICO-8 mais novo | alguns abrem com erro de sintaxe na 0.2.5g; resolve atualizando para 0.2.7 |
