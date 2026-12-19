@@ -75,6 +75,13 @@ try:
         page.locator(".card", has_text="Star Harvest").click(); page.wait_for_selector("#sheet.on"); page.wait_for_timeout(600)
         check("por Nova Team" in page.inner_text("#sheet"), "tela do jogo mostra o autor")
         page.screenshot(path=str(SHOTS / "04b-detalhe-autor.png"))
+        page.click("[data-rename]"); page.fill("#ren-t", "Star Harvest DX"); page.fill("#ren-a", "Nova Team & Amigos"); page.wait_for_timeout(200)
+        page.screenshot(path=str(SHOTS / "04c-renomear.png"))
+        page.click("#ren button[type=submit]"); page.wait_for_timeout(500)
+        check("Star Harvest DX" in page.inner_text("#sheet") and "definido pelo admin" in page.inner_text("#sheet").lower(), "admin renomeia na tela do jogo")
+        check(page.locator(".grid .card", has_text="Star Harvest DX").count() == 1, "cartao da biblioteca atualiza na hora")
+        page.click("[data-rename]"); page.click("[data-renauto]"); page.wait_for_timeout(500)
+        check("Star Harvest DX" not in page.inner_text("#sheet") and "por Nova Team" in page.inner_text("#sheet"), "usar nome automatico volta ao do cartucho")
         page.keyboard.press("Escape"); page.wait_for_timeout(500)
         for sz in "PG":
             page.click("[data-size=%s]" % sz); page.wait_for_timeout(250)
@@ -143,7 +150,9 @@ try:
         ctx3 = br.new_context(viewport={"width": 1280, "height": 800})
         p3 = ctx3.new_page(); login(p3, "ana", "senha123")
         p3.goto(URL + "/#/biblioteca"); p3.wait_for_selector(".grid .card")
-        p3.locator(".card", has_text="Celeste Classic").click(); p3.wait_for_selector("#sheet.on"); p3.click("#sheet [data-play]")
+        p3.locator(".card", has_text="Celeste Classic").click(); p3.wait_for_selector("#sheet.on")
+        check(p3.locator("[data-rename]").count() == 0, "usuario comum nao ve o botao Renomear")
+        p3.click("#sheet [data-play]")
         fr3 = None
         for _ in range(60):
             fr3 = [f for f in p3.frames if "/frame/game.html" in f.url]

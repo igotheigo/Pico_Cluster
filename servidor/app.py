@@ -111,6 +111,8 @@ def create_app(config=None):
             c0.execute("ALTER TABLE games ADD COLUMN author TEXT NOT NULL DEFAULT ''")
         if "meta_v" not in cols:
             c0.execute("ALTER TABLE games ADD COLUMN meta_v INTEGER NOT NULL DEFAULT 0")
+        if "title_manual" not in cols:  # 1 = nome dado pelo admin; a varredura nao sobrescreve
+            c0.execute("ALTER TABLE games ADD COLUMN title_manual INTEGER NOT NULL DEFAULT 0")
 
     def setting(key, default=""):
         r = db().execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
@@ -393,11 +395,11 @@ def create_app(config=None):
                 seen_ids.add(gid)
                 seen_paths.add(rel)
                 kind = "png" if p.name.lower().endswith(".png") else "p8"
-                row = c.execute("SELECT meta_v FROM games WHERE id=?", (gid,)).fetchone()
+                row = c.execute("SELECT meta_v, title_manual FROM games WHERE id=?", (gid,)).fetchone()
                 if row is not None:
                     c.execute("UPDATE games SET relpath=?, kind=?, size=?, mtime=?, present=1 WHERE id=?",
                               (rel, kind, st.st_size, st.st_mtime, gid))
-                    if row["meta_v"] < META_V or not same:
+                    if (row["meta_v"] < META_V or not same) and not row["title_manual"]:
                         title, author = cart_meta(p)
                         c.execute("UPDATE games SET title=?, author=?, meta_v=? WHERE id=?", (title, author, META_V, gid))
                 else:
@@ -427,7 +429,7 @@ def create_app(config=None):
 
     def game_json(r, ug=None):
         ug = ug or {}
-        return {"id": r["id"], "title": r["title"], "author": r["author"], "kind": r["kind"], "favorite": bool(ug.get("favorite")),
+        return {"id": r["id"], "title": r["title"], "author": r["author"], "manual": bool(r["title_manual"]), "kind": r["kind"], "favorite": bool(ug.get("favorite")),
                 "status": ug.get("status") or "", "seconds": ug.get("seconds") or 0,
                 "last_played": ug.get("last_played") or 0, "notes": ug.get("notes") or "",
                 "added_at": r["added_at"]}
@@ -450,6 +452,25 @@ def create_app(config=None):
         j = game_json(r, ug)
         j["exported"] = export_ready(gid)
         return jsonify(j)
+
+    @app.patch("/api/admin/games/<gid>")
+    def admin_rename(gid):
+        """Renomeia (titulo e autor). Titulo vazio = volta ao nome automatico (lido do cartucho ou do arquivo)."""
+        need_admin()
+        r = game_row(gid)
+        j = body()
+        title = re.sub(r"\s+", " ", str(j.get("title") or "")).strip()
+        author = re.sub(r"\s+", " ", str(j.get("author") or "")).strip()
+        if len(title) > 80 or len(author) > 60:
+            abort(400, "Nome grande demais (titulo ate 80, autor ate 60 caracteres).")
+        if title:
+            db().execute("UPDATE games SET title=?, author=?, title_manual=1 WHERE id=?", (title, author, gid))
+        else:
+            t, a = cart_meta(Path(app.config["CARTS"]) / r["relpath"])
+            db().execute("UPDATE games SET title=?, author=?, title_manual=0, meta_v=? WHERE id=?", (t, a, META_V, gid))
+        db().commit()
+        g2 = db().execute("SELECT * FROM games WHERE id=?", (gid,)).fetchone()
+        return jsonify({"ok": True, "title": g2["title"], "author": g2["author"], "manual": bool(g2["title_manual"])})
 
     @app.get("/api/games/<gid>/cover")
     def game_cover(gid):

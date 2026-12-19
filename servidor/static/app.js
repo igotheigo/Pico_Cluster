@@ -170,13 +170,32 @@
 
   /* ---------- detalhe do jogo (sheet, arrastavel) ---------- */
   function sheetHtml(g) {
-    return '<div class="grab" aria-hidden="true"></div><div class="sheet-head"><img class="cover" alt="" src="/api/games/' + g.id + '/cover"><div class="stack"><div><div class="eyebrow">Cartucho PICO-8</div><h2 id="sh-t">' + esc(g.title) + '</h2>' + (g.author ? '<div class="byline">por ' + esc(g.author) + '</div>' : '') + '</div>' +
+    return '<div class="grab" aria-hidden="true"></div><div class="sheet-head"><img class="cover" alt="" src="/api/games/' + g.id + '/cover"><div class="stack"><div id="sh-name">' + nameHtml(g) + '</div>' +
       '<div class="muted small">Tempo jogado: <b>' + fmtTime(g.seconds) + '</b>' + (g.last_played ? ' · último: ' + fmtDate(g.last_played) : '') + '</div>' +
-      '<div class="actions"><button class="btn primary" data-play="' + g.id + '">Jogar</button><button class="btn" data-fav="' + g.id + '" aria-pressed="' + g.favorite + '">' + (g.favorite ? '★ Favorito' : '☆ Favoritar') + '</button><a class="btn" href="/api/games/' + g.id + '/download">Baixar</a></div></div></div>' +
+      '<div class="actions"><button class="btn primary" data-play="' + g.id + '">Jogar</button><button class="btn" data-fav="' + g.id + '" aria-pressed="' + g.favorite + '">' + (g.favorite ? '★ Favorito' : '☆ Favoritar') + '</button><a class="btn" href="/api/games/' + g.id + '/download">Baixar</a>' + (S.user.is_admin ? '<button class="btn" data-rename="' + g.id + '">Renomear</button>' : '') + '</div></div></div>' +
       '<div class="stack" style="margin-top:1.2rem"><div><div class="eyebrow" style="margin-bottom:.4rem">Status</div><div class="seg" data-statusseg>' + STATUS.map(function (s) { return '<button data-status="' + s[0] + '" aria-pressed="' + (g.status === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div></div>' +
       '<div class="field"><label for="core">Núcleo / emulador</label><select id="core"><option>PICO-8 nativo (oficial)</option><option disabled>Retro8 — em breve</option><option disabled>Fake-08 — em breve</option><option disabled>Open8 — em breve</option></select></div>' +
       '<div class="field"><label for="notes">Anotações pessoais</label><textarea id="notes" placeholder="Senhas, controles, onde parou…" maxlength="2000">' + esc(g.notes) + '</textarea></div>' +
       '<div class="actions"><button class="btn sm" data-backups="' + g.id + '">Backups do save</button></div><div id="bk"></div></div>';
+  }
+  function nameHtml(g) {
+    return '<div class="eyebrow">Cartucho PICO-8' + (g.manual ? ' · nome definido pelo admin' : '') + '</div><h2 id="sh-t">' + esc(g.title) + '</h2>' +
+      (g.author ? '<div class="byline">por ' + esc(g.author) + '</div>' : '');
+  }
+  function renameForm(g) {
+    return '<form id="ren" class="stack" style="gap:.55rem"><div class="eyebrow">Renomear cartucho</div>' +
+      '<div class="field" style="margin:0"><label for="ren-t">Título</label><input id="ren-t" type="text" maxlength="80" value="' + esc(g.title) + '" required></div>' +
+      '<div class="field" style="margin:0"><label for="ren-a">Autor</label><input id="ren-a" type="text" maxlength="60" value="' + esc(g.author || '') + '" placeholder="Opcional"></div>' +
+      '<div class="err" id="ren-e" role="alert" style="margin:0;min-height:0"></div><div class="actions"><button class="btn primary sm" type="submit">Salvar</button>' +
+      '<button class="btn sm" type="button" data-rencancel="' + g.id + '">Cancelar</button>' +
+      (g.manual ? '<button class="btn ghost sm" type="button" data-renauto="' + g.id + '">Usar nome automático</button>' : '') + '</div></form>';
+  }
+  function applyRename(g, r) {
+    g.title = r.title; g.author = r.author; g.manual = r.manual;
+    $('#sh-name').innerHTML = nameHtml(g);
+    var c = document.querySelector('.card[data-game="' + g.id + '"]');
+    if (c) c.outerHTML = card(g);
+    toast(r.manual ? 'Nome salvo.' : 'Voltou ao nome automático.');
   }
   function openSheet(id) {
     var g = gameById(id);
@@ -285,7 +304,7 @@
 
   /* ---------- cliques (delegacao) ---------- */
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-go],[data-game],[data-play],[data-fav],[data-status],[data-backups],[data-restore],[data-pick],[data-dev] button,[data-uadmin],[data-uactive],[data-upass],#scan,#clear,#out,[data-pl]');
+    var t = e.target.closest('[data-go],[data-game],[data-play],[data-fav],[data-status],[data-backups],[data-restore],[data-rename],[data-rencancel],[data-renauto],[data-pick],[data-dev] button,[data-uadmin],[data-uactive],[data-upass],#scan,#clear,#out,[data-pl]');
     if (!t) return;
     var D = t.dataset, P = window.PicoPlayer;
     if (D.go) return go('#/' + D.go);
@@ -293,6 +312,9 @@
     if (D.play) return go('#/jogar/' + D.play);
     if (D.fav) { var g = gameById(D.fav); api('/api/games/' + g.id + '/state', { method: 'PUT', body: { favorite: !g.favorite } }).then(function () { g.favorite = !g.favorite; $('#sheet').innerHTML = sheetHtml(g); attachDrag($('#sheet')); }).catch(function (x) { toast(x.message); }); return; }
     if (D.status !== undefined && t.closest('[data-statusseg]')) { var g2 = gameById(S.sheetId), nv = g2.status === D.status ? '' : D.status; api('/api/games/' + g2.id + '/state', { method: 'PUT', body: { status: nv } }).then(function () { g2.status = nv; $$('[data-statusseg] button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.status === nv); }); }).catch(function (x) { toast(x.message); }); return; }
+    if (D.rename) { var gr = gameById(D.rename); $('#sh-name').innerHTML = renameForm(gr); var it = $('#ren-t'); it.focus(); it.select(); return; }
+    if (D.rencancel) { $('#sh-name').innerHTML = nameHtml(gameById(D.rencancel)); return; }
+    if (D.renauto) { var ga = gameById(D.renauto); api('/api/admin/games/' + ga.id, { method: 'PATCH', body: { title: '' } }).then(function (r) { applyRename(ga, r); }).catch(function (x) { toast(x.message); }); return; }
     if (D.backups) { api('/api/games/' + D.backups + '/save/backups').then(function (r) { $('#bk').innerHTML = r.backups.length ? '<div class="list glass" style="margin-top:10px">' + r.backups.map(function (b) { return '<div class="li"><span>' + fmtDate(b.updated_at) + '</span><button class="btn sm" data-restore="' + b.id + '" data-g="' + D.backups + '">Restaurar</button></div>'; }).join('') + '</div>' : '<p class="muted small">Ainda não há backups antigos.</p>'; }); return; }
     if (D.restore) { api('/api/games/' + D.g + '/save/restore/' + D.restore, { method: 'POST' }).then(function () { toast('Save restaurado.'); }).catch(function (x) { toast(x.message); }); return; }
     if (D.pick) { $$('#themes .swatch').forEach(function (b) { b.setAttribute('aria-pressed', b === t); }); return savePref('theme', D.pick); }
@@ -309,6 +331,7 @@
   document.addEventListener('submit', function (e) {
     var f = e.target;
     if (f.id === 'newu') { e.preventDefault(); api('/api/admin/users', { method: 'POST', body: { username: $('#nu').value, password: $('#np').value, is_admin: $('#na').checked } }).then(function () { toast('Usuário criado.'); onRoute(); }).catch(function (x) { $('#nerr').textContent = x.message; }); }
+    if (f.id === 'ren') { e.preventDefault(); var gn = gameById(S.sheetId); api('/api/admin/games/' + gn.id, { method: 'PATCH', body: { title: $('#ren-t').value, author: $('#ren-a').value } }).then(function (r) { applyRename(gn, r); }).catch(function (x) { $('#ren-e').textContent = x.message; }); return; }
     if (f.id === 'pw') { e.preventDefault(); api('/api/me/password', { method: 'POST', body: { old: $('#po').value, new: $('#pn').value } }).then(function () { toast('Senha alterada.'); f.reset(); $('#pe').textContent = ''; }).catch(function (x) { $('#pe').textContent = x.message; }); }
   });
   document.addEventListener('input', function (e) {

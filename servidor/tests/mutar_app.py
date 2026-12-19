@@ -7,8 +7,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "app.py"
 MUTS = [
+    ('and not row["title_manual"]:', ':'),
+    ('db().execute("UPDATE games SET title=?, author=?, title_manual=1 WHERE id=?"', 'db().execute("UPDATE games SET title=?, author=?, title_manual=0 WHERE id=?"'),
+    ('if len(title) > 80 or len(author) > 60:', 'if False:'),
+    ('        need_admin()\n        r = game_row(gid)\n        j = body()\n        title', '        need_user()\n        r = game_row(gid)\n        j = body()\n        title'),
     ('return (t or pretty_title(p.name)), a', 'return pretty_title(p.name), a'),
-    ('if row["meta_v"] < META_V or not same:', 'if not same:'),
+    ('if (row["meta_v"] < META_V or not same) and not', 'if (not same) and not'),
     ('"author": r["author"], ', ''),
     ('        if "author" not in cols:', '        if False:'),
     ('fut = ["-accept_future", "1"]', 'fut = []'),

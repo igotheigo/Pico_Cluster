@@ -387,3 +387,32 @@ def test_old_database_is_migrated(tmp_path):
     create_app({"DATA": str(d), "CARTS": str(tmp_path / "nada"), "BIN": str(tmp_path), "SCAN_ON_START": False})
     cols = {r[1] for r in sqlite3.connect(str(d / "picocluster.db")).execute("PRAGMA table_info(games)")}
     assert {"author", "meta_v"} <= cols
+
+
+def test_admin_rename_survives_rescan_and_can_reset(env):
+    import sqlite3
+    app, c, tmp = env
+    setup_admin(c)
+    g = [x for x in c.get("/api/games").get_json()["games"] if x["title"] == "Pico Racer"][0]["id"]
+    r = c.patch("/api/admin/games/" + g, json={"title": "  Pico   Racer DX ", "author": "zep & cia"}, headers=H)
+    assert r.status_code == 200 and r.get_json()["title"] == "Pico Racer DX" and r.get_json()["manual"]
+    db = sqlite3.connect(str(tmp / "data" / "picocluster.db"))
+    db.execute("UPDATE games SET meta_v=0"); db.commit()          # forca releitura de todos
+    os.utime(tmp / "carts" / "1234567.p8", (5, 5))              # e o arquivo "mudou"
+    c.post("/api/admin/scan", headers=H)
+    got = [x for x in c.get("/api/games").get_json()["games"] if x["id"] == g][0]
+    assert got["title"] == "Pico Racer DX" and got["author"] == "zep & cia" and got["manual"]
+    r = c.patch("/api/admin/games/" + g, json={"title": ""}, headers=H)  # volta ao automatico
+    assert r.get_json() == {"ok": True, "title": "Pico Racer", "author": "Zep", "manual": False}
+
+
+def test_rename_only_admin_and_limits(env):
+    app, c, _ = env
+    setup_admin(c)
+    g = gid(c)
+    c.post("/api/admin/users", json={"username": "ana", "password": "senha123"}, headers=H)
+    ana, _ = login(app, "ana", "senha123")
+    assert ana.patch("/api/admin/games/" + g, json={"title": "Hack"}, headers=H).status_code == 403
+    assert c.patch("/api/admin/games/" + g, json={"title": "x" * 81}, headers=H).status_code == 400
+    assert c.patch("/api/admin/games/nao-existe", json={"title": "x"}, headers=H).status_code == 404
+    assert c.patch("/api/admin/games/" + g, json={"title": "<b>Oi</b>"}, headers=H).get_json()["title"] == "<b>Oi</b>"  # guardado cru; a tela escapa
