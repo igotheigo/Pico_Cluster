@@ -395,13 +395,14 @@
       var ok = function (b) { return '<span class="pill ' + (b ? 'ok' : 'bad') + '">' + (b ? 'ok' : 'faltando') + '</span>'; };
       page.innerHTML = '<div class="page-head"><div><div class="eyebrow">Administração</div><h1>Admin</h1></div></div>' +
         '<section><h2 style="margin-bottom:.8rem">Usuários</h2><div class="list glass">' + U.users.map(function (u) {
-          return '<div class="li"><div><b>' + esc(u.username) + '</b> ' + (u.is_admin ? '<span class="pill">admin</span> ' : '') + (u.curator ? '<span class="pill">curador</span> ' : '') + (u.active ? '' : '<span class="pill bad">inativo</span>') + '</div><div class="actions">' +
+          return '<div class="li"><div><b>' + esc(u.username) + '</b> ' + (u.is_admin ? '<span class="pill">admin</span> ' : '') + (u.curator ? '<span class="pill">curador</span> ' : '') + (u.store && !u.is_admin ? '<span class="pill">loja</span> ' : '') + (u.active ? '' : '<span class="pill bad">inativo</span>') + '</div><div class="actions">' +
             '<button class="btn sm" data-uadmin="' + u.id + '" data-v="' + (u.is_admin ? 0 : 1) + '">' + (u.is_admin ? 'Remover admin' : 'Tornar admin') + '</button>' +
+            (u.is_admin ? '' : '<button class="btn sm" data-ustore="' + u.id + '" data-v="' + (u.store ? 0 : 1) + '">' + (u.store ? 'Tirar Loja' : 'Liberar Loja') + '</button>') +
             (u.is_admin ? '' : '<button class="btn sm" data-ucur="' + u.id + '" data-v="' + (u.curator ? 0 : 1) + '">' + (u.curator ? 'Remover curador' : 'Tornar curador') + '</button>') +
             '<button class="btn sm" data-uactive="' + u.id + '" data-v="' + (u.active ? 0 : 1) + '">' + (u.active ? 'Inativar' : 'Ativar') + '</button>' +
             '<button class="btn sm" data-upass="' + u.id + '" data-n="' + esc(u.username) + '">Nova senha</button></div></div>';
         }).join('') + '</div>' +
-        '<form class="glass" id="newu" style="margin-top:14px;padding:16px;border-radius:var(--r-md)"><h3 style="margin-bottom:.7rem">Criar usuário</h3><div class="field"><label for="nu">Usuário</label><input id="nu" type="text" autocapitalize="none" required></div><div class="field"><label for="np">Senha inicial</label><input id="np" type="password" autocomplete="new-password" required></div><label class="switch" style="margin-bottom:.6rem"><input type="checkbox" id="na"><span>Administrador</span></label><label class="switch" style="margin-bottom:.9rem"><input type="checkbox" id="nc"><span>Curador <span class="small">(avalia a compatibilidade dos jogos; não mexe em usuários nem senhas)</span></span></label><div class="err" id="nerr"></div><button class="btn primary" type="submit">Criar</button></form></section>' +
+        '<form class="glass" id="newu" style="margin-top:14px;padding:16px;border-radius:var(--r-md)"><h3 style="margin-bottom:.7rem">Criar usuário</h3><div class="field"><label for="nu">Usuário</label><input id="nu" type="text" autocapitalize="none" required></div><div class="field"><label for="np">Senha inicial</label><input id="np" type="password" autocomplete="new-password" required></div><label class="switch" style="margin-bottom:.6rem"><input type="checkbox" id="na"><span>Administrador</span></label><label class="switch" style="margin-bottom:.6rem"><input type="checkbox" id="ns"><span>Loja <span class="small">(pode baixar cartuchos da Lexaloffle)</span></span></label><label class="switch" style="margin-bottom:.9rem"><input type="checkbox" id="nc"><span>Curador <span class="small">(avalia a compatibilidade dos jogos; não mexe em usuários nem senhas)</span></span></label><div class="err" id="nerr"></div><button class="btn primary" type="submit">Criar</button></form></section>' +
         '<section><h2 style="margin-bottom:.8rem">Cadastro</h2><div class="list glass"><div class="li"><div><b>Cadastro aberto</b><div class="small">Quando ligado, qualquer pessoa com acesso ao serviço pode criar a própria conta na tela de login.</div></div><label class="switch"><input type="checkbox" id="so"' + (U.signup_open ? ' checked' : '') + ' aria-label="Cadastro aberto"></label></div></div></section>' +
         '<section><h2 style="margin-bottom:.8rem">Biblioteca e PICO-8</h2><div class="list glass">' +
         '<div class="li"><span>Binário <code>pico8</code></span>' + ok(st.pico8) + '</div><div class="li"><span><code>pico8.dat</code></span>' + ok(st.pico8_dat) + '</div>' +
@@ -461,7 +462,7 @@
 
   /* ---------- cliques (delegacao) ---------- */
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-go],[data-game],[data-play],[data-fav],[data-status],[data-backups],[data-restore],[data-rename],[data-rencancel],[data-renauto],[data-upload],[data-coltoggle],[data-newcollfor],[data-colren],[data-coldel],[data-compat],[data-ucur],[data-pick],[data-dev] button,[data-uadmin],[data-uactive],[data-upass],#scan,#clear,#out,[data-pl]');
+    var t = e.target.closest('[data-go],[data-game],[data-play],[data-fav],[data-status],[data-backups],[data-restore],[data-rename],[data-rencancel],[data-renauto],[data-upload],[data-coltoggle],[data-newcollfor],[data-colren],[data-coldel],[data-compat],[data-ucur],[data-ustore],[data-pick],[data-dev] button,[data-uadmin],[data-uactive],[data-upass],#scan,#clear,#out,[data-pl]');
     if (!t) return;
     var D = t.dataset, P = window.PicoPlayer;
     if (D.go) return go('#/' + D.go);
@@ -471,6 +472,7 @@
     if (D.status !== undefined && t.closest('[data-statusseg]')) { var g2 = gameById(S.sheetId), nv = g2.status === D.status ? '' : D.status; api('/api/games/' + g2.id + '/state', { method: 'PUT', body: { status: nv } }).then(function () { g2.status = nv; $$('[data-statusseg] button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.status === nv); }); }).catch(function (x) { toast(x.message); }); return; }
     if (D.upload) return openUpload();
     if (D.compat) { var gq = gameById(S.sheetId), nt = $('#compat-note'); return saveCompat(gq, D.compat, D.compat === 'nao_testado' ? '' : (nt ? nt.value : '')).then(function () { toast(COMPAT[D.compat][0] + ' ' + COMPAT[D.compat][1]); }); }
+    if (D.ustore) return api('/api/admin/users/' + D.ustore, { method: 'PATCH', body: { store: D.v === '1' } }).then(function () { onRoute(); }).catch(function (x) { toast(x.message); });
     if (D.ucur) return api('/api/admin/users/' + D.ucur, { method: 'PATCH', body: { curator: D.v === '1' } }).then(function () { onRoute(); }).catch(function (x) { toast(x.message); });
     if (D.coltoggle) {
       var gc = gameById(S.sheetId), cc = S.colls.filter(function (c) { return String(c.id) === D.coltoggle; })[0], on = cc.games.indexOf(gc.id) >= 0;
@@ -503,7 +505,7 @@
   });
   document.addEventListener('submit', function (e) {
     var f = e.target;
-    if (f.id === 'newu') { e.preventDefault(); api('/api/admin/users', { method: 'POST', body: { username: $('#nu').value, password: $('#np').value, is_admin: $('#na').checked, curator: $('#nc').checked } }).then(function () { toast('Usuário criado.'); onRoute(); }).catch(function (x) { $('#nerr').textContent = x.message; }); }
+    if (f.id === 'newu') { e.preventDefault(); api('/api/admin/users', { method: 'POST', body: { username: $('#nu').value, password: $('#np').value, is_admin: $('#na').checked, curator: $('#nc').checked, store: $('#ns').checked } }).then(function () { toast('Usuário criado.'); onRoute(); }).catch(function (x) { $('#nerr').textContent = x.message; }); }
     if (f.id === 'ren') { e.preventDefault(); var gn = gameById(S.sheetId); api('/api/admin/games/' + gn.id, { method: 'PATCH', body: { title: $('#ren-t').value, author: $('#ren-a').value } }).then(function (r) { applyRename(gn, r); }).catch(function (x) { $('#ren-e').textContent = x.message; }); return; }
     if (f.id === 'pw') { e.preventDefault(); api('/api/me/password', { method: 'POST', body: { old: $('#po').value, new: $('#pn').value } }).then(function () { toast('Senha alterada.'); f.reset(); $('#pe').textContent = ''; }).catch(function (x) { $('#pe').textContent = x.message; }); }
   });

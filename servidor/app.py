@@ -125,6 +125,8 @@ def create_app(config=None):
         ucols = {r[1] for r in c0.execute("PRAGMA table_info(users)")}
         if "curator" not in ucols:      # Curador: avalia compatibilidade, sem poderes de admin
             c0.execute("ALTER TABLE users ADD COLUMN curator INTEGER NOT NULL DEFAULT 0")
+        if "store" not in ucols:        # Loja: pode baixar cartuchos da Lexaloffle (dada pelo admin; admin sempre pode)
+            c0.execute("ALTER TABLE users ADD COLUMN store INTEGER NOT NULL DEFAULT 0")
         c0.executescript("""
 CREATE TABLE IF NOT EXISTS compat(game_id TEXT NOT NULL, core TEXT NOT NULL, level TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
   updated_by INTEGER, updated_at REAL NOT NULL, PRIMARY KEY(game_id, core));
@@ -154,12 +156,20 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
 
     def public_user(u):
         return {"id": u["id"], "username": u["username"], "is_admin": bool(u["is_admin"]), "curator": bool(u["curator"]),
-                "can_rate": bool(u["is_admin"] or u["curator"]), "active": bool(u["active"]), "prefs": json.loads(u["prefs"] or "{}")}
+                "can_rate": bool(u["is_admin"] or u["curator"]), "store": bool(u["store"]), "can_store": bool(u["is_admin"] or u["store"]),
+                "active": bool(u["active"]), "prefs": json.loads(u["prefs"] or "{}")}
 
     def need_user():
         u = current_user()
         if u is None:
             abort(401)
+        return u
+
+    def need_store():
+        """Admin ou usuario com a permissao da Loja."""
+        u = need_user()
+        if not (u["is_admin"] or u["store"]):
+            abort(403, "Voce nao tem permissao para usar a Loja.")
         return u
 
     def need_rater():
@@ -333,6 +343,8 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
         uid = make_user(j.get("username"), j.get("password"), admin=bool(j.get("is_admin")))
         if j.get("curator"):
             db().execute("UPDATE users SET curator=1 WHERE id=?", (uid,)); db().commit()
+        if j.get("store"):
+            db().execute("UPDATE users SET store=1 WHERE id=?", (uid,)); db().commit()
         return jsonify({"ok": True, "id": uid})
 
     @app.patch("/api/admin/users/<int:uid>")
@@ -347,7 +359,9 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
         if (not (new_admin and new_active)) and u["is_admin"] and u["active"] and admins_left(excluding=uid) == 0:
             abort(409, "Precisa sobrar pelo menos um administrador ativo.")
         new_cur = bool(j["curator"]) if "curator" in j else bool(u["curator"])
-        db().execute("UPDATE users SET is_admin=?, active=?, curator=? WHERE id=?", (int(new_admin), int(new_active), int(new_cur), uid))
+        new_store = bool(j["store"]) if "store" in j else bool(u["store"])
+        db().execute("UPDATE users SET is_admin=?, active=?, curator=?, store=? WHERE id=?",
+                     (int(new_admin), int(new_active), int(new_cur), int(new_store), uid))
         if j.get("password"):
             db().execute("UPDATE users SET pw_hash=? WHERE id=?", (generate_password_hash(clean_pw(j["password"])), uid))
         db().commit()

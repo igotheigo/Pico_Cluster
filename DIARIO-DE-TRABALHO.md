@@ -321,3 +321,17 @@ o que fez, como, problemas, próximo passo) e faça commit.
   loop/parada; escolhe a mais longa; minimo 10 s sem loop e 6 s com loop (MIN_SONG/MIN_LOOP). has_music usa isso (META_V=4 rele tudo),
   entao cartucho so com jingles nao entra no sorteio. /api/games/<id>/audio devolve "song"; o player toca dali; ate 6 tentativas.
   Testes: 3 novos no leitor, API com jingle x musica; e2e ok (teste de pausa ajustado: volume 0 ou contexto suspenso).
+
+### 2026-12-19 17:58 - LOJA parte 1 (Loja na aba Busca + permissao + jogos de varios cartuchos) - EM ANDAMENTO
+- Decisoes do Igor: dividir em 2 partes (1: Loja; 2: filtro "Melhores" na biblioteca). Loja DENTRO DA ABA BUSCA (busca vazia mostra
+  Melhores e Novos; ao digitar: biblioteca + Loja). Abas ficam como estao (Favoritos continua aba).
+- Feito: permissao `users.store` (migracao), public_user.store/can_store (admin sempre), need_store(), Admin: pill "loja",
+  Liberar/Tirar Loja, checkbox Loja ao criar. Teste da API. (Ainda sem bloco: so sai junto com a Loja.)
+- BLOQUEIO: o sandbox desta sessao nao acessa www.lexaloffle.com (proxy 403). Pedido ao Igor: liberar lexaloffle.com e
+  carts.lexaloffle.com em claude.ai > Configuracoes > Capacidades (plano pago), OU mandar a saida de um comando de diagnostico.
+  Conhecido: download do cartucho = https://carts.lexaloffle.com/<id>.p8.png (PR do ZyperOS); listagem do Splore =
+  http://www.lexaloffle.com/bbs/cpost_lister3.php?... (formato ainda desconhecido); lister.php?...mode=carts&orderby=featured tem
+  titulos e tids (lister.php?tid=N).
+- Jogos de varios cartuchos: ideia = injetar no /frame/game.html um interceptador de fetch/XHR que manda os pedidos de cartucho da
+  Lexaloffle para o nosso servidor (que serve o arquivo local, ou baixa da Lexaloffle se o usuario tiver Loja). Precisa saber qual
+  URL o player exportado chama -> ver strings "lexaloffle" dentro do game.js exportado.

@@ -804,3 +804,18 @@ def test_music_tag_audio_api_and_pick(env):
     assert c.get("/api/music/pick").get_json()["game"]["id"] == g["id"]
     assert c.get("/api/music/pick?not=" + g["id"]).get_json()["game"] is None
     assert app.test_client().get("/api/music/pick").status_code == 401
+
+
+def test_store_permission_flag(env):
+    app, c, _ = env
+    setup_admin(c)
+    assert c.get("/api/state").get_json()["user"]["can_store"]          # admin sempre pode
+    uid = c.post("/api/admin/users", json={"username": "loj", "password": "senha123", "store": True}, headers=H).get_json()["id"]
+    c.post("/api/admin/users", json={"username": "sem", "password": "senha123"}, headers=H)
+    lj, _ = login(app, "loj", "senha123"); sm, _ = login(app, "sem", "senha123")
+    me = lj.get("/api/state").get_json()["user"]
+    assert me["store"] and me["can_store"] and not me["is_admin"]
+    assert not sm.get("/api/state").get_json()["user"]["can_store"]
+    assert lj.get("/api/admin/users").status_code == 403                 # loja nao da poderes de admin
+    c.patch("/api/admin/users/%d" % uid, json={"store": False}, headers=H)
+    assert not lj.get("/api/state").get_json()["user"]["can_store"]
