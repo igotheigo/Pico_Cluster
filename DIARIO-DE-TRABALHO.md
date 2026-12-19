@@ -81,3 +81,16 @@ o que fez, como, problemas, próximo passo) e faça commit.
   volumes data, pico8:ro, cartuchos:ro) e `servidor/README.md`. Docker nao roda nesta sessao (sem daemon); conferido o gunicorn
   com `app:get_app()` respondendo /healthz e /api/state.
 - e2e passou inteiro de novo depois das correcoes.
+
+### 2026-12-19 - instalacao na VM (Igor pediu)
+- Criado `instalacao/`: `instalar.sh` (corpo), `make_block.py` (gera `picocluster-bloco.txt` e confere as regras: ASCII, sem `!`, sem TAB/CR,
+  linhas <= 200, < 25 KB), testes `tests/test_instalar.py` (14 cenarios com docker/curl/ss falsos), `tests/test_colagem.py` (colagem em bash
+  interativo via pty: digitado e bracketed paste, LF e CR), `tests/mutar_instalar.py` (14 mutacoes, todas pegas).
+- O codigo nao cabe embutido (xz+base64 ~38 KB > 25 KB), entao o bloco baixa do GitHub o commit FIXO 88043c2 e confere sha256 de cada arquivo
+  e a quantidade de arquivos antes de gravar qualquer coisa.
+- O que o bloco faz: confere docker/compose/curl, pasta de cartuchos, zip; recusa porta 8097 ocupada; descompacta o PICO-8 em container
+  (python:3.13-alpine) para `/root/picocluster/pico8`; codigo em `/root/picocluster/app`; dados em `/root/picocluster/data` (nunca apagado
+  em atualizacao); compose com porta so em 100.80.17.50:8097; sobe com `docker compose -p picocluster up -d --build`; espera /healthz;
+  testa exportacao real dentro do container. Erro = desfaz tudo (instalacao nova: remove /root/picocluster; atualizacao: volta app/pico8
+  antigos e religa). 2a rodada igual = "Nada a fazer". Atualizacao guarda `app.bak-DATA` / `pico8.bak-DATA`.
+- Proximo: Igor cola o bloco e manda o fim da saida. Depois: cartao no Homer (so se ele pedir) e conferir no PICO-8 real os itens pendentes.
