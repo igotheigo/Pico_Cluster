@@ -28,6 +28,8 @@ from werkzeug.security import check_password_hash, generate_password_hash
 import cartinfo
 
 HERE = Path(__file__).resolve().parent
+COMPAT_LEVELS = ("nao_funciona", "falhas", "perfeito")   # "nao testado" = sem registro
+CORES = ("nativo",)                                         # emuladores alternativos entram aqui depois
 STATUSES = ("jogando", "concluido", "quero_jogar")
 THEMES = ("branco", "preto", "picocluster")
 USER_RE = re.compile(r"^[a-z0-9_.-]{3,32}$")
@@ -117,7 +119,12 @@ def create_app(config=None):
             c0.execute("ALTER TABLE games ADD COLUMN title_manual INTEGER NOT NULL DEFAULT 0")
         if "tags" not in cols:          # tags automaticas lidas do codigo: "mouse,2p,save"
             c0.execute("ALTER TABLE games ADD COLUMN tags TEXT NOT NULL DEFAULT ''")
+        ucols = {r[1] for r in c0.execute("PRAGMA table_info(users)")}
+        if "curator" not in ucols:      # Curador: avalia compatibilidade, sem poderes de admin
+            c0.execute("ALTER TABLE users ADD COLUMN curator INTEGER NOT NULL DEFAULT 0")
         c0.executescript("""
+CREATE TABLE IF NOT EXISTS compat(game_id TEXT NOT NULL, core TEXT NOT NULL, level TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
+  updated_by INTEGER, updated_at REAL NOT NULL, PRIMARY KEY(game_id, core));
 CREATE TABLE IF NOT EXISTS collections(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, name TEXT NOT NULL, created_at REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game_id TEXT NOT NULL, added_at REAL NOT NULL,
   PRIMARY KEY(collection_id, game_id));""")
@@ -143,13 +150,20 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
         return u
 
     def public_user(u):
-        return {"id": u["id"], "username": u["username"], "is_admin": bool(u["is_admin"]),
-                "active": bool(u["active"]), "prefs": json.loads(u["prefs"] or "{}")}
+        return {"id": u["id"], "username": u["username"], "is_admin": bool(u["is_admin"]), "curator": bool(u["curator"]),
+                "can_rate": bool(u["is_admin"] or u["curator"]), "active": bool(u["active"]), "prefs": json.loads(u["prefs"] or "{}")}
 
     def need_user():
         u = current_user()
         if u is None:
             abort(401)
+        return u
+
+    def need_rater():
+        """Admin ou Curador (avaliar compatibilidade)."""
+        u = need_user()
+        if not (u["is_admin"] or u["curator"]):
+            abort(403)
         return u
 
     def need_admin():
@@ -314,6 +328,8 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
         need_admin()
         j = body()
         uid = make_user(j.get("username"), j.get("password"), admin=bool(j.get("is_admin")))
+        if j.get("curator"):
+            db().execute("UPDATE users SET curator=1 WHERE id=?", (uid,)); db().commit()
         return jsonify({"ok": True, "id": uid})
 
     @app.patch("/api/admin/users/<int:uid>")
@@ -327,7 +343,8 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
         new_active = bool(j["active"]) if "active" in j else bool(u["active"])
         if (not (new_admin and new_active)) and u["is_admin"] and u["active"] and admins_left(excluding=uid) == 0:
             abort(409, "Precisa sobrar pelo menos um administrador ativo.")
-        db().execute("UPDATE users SET is_admin=?, active=? WHERE id=?", (int(new_admin), int(new_active), uid))
+        new_cur = bool(j["curator"]) if "curator" in j else bool(u["curator"])
+        db().execute("UPDATE users SET is_admin=?, active=?, curator=? WHERE id=?", (int(new_admin), int(new_active), int(new_cur), uid))
         if j.get("password"):
             db().execute("UPDATE users SET pw_hash=? WHERE id=?", (generate_password_hash(clean_pw(j["password"])), uid))
         db().commit()
@@ -562,10 +579,17 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
             abort(404, "Jogo nao encontrado.")
         return r
 
-    def game_json(r, ug=None):
+    def compat_map():
+        out = {}
+        for c in db().execute("SELECT c.*, u.username FROM compat c LEFT JOIN users u ON u.id=c.updated_by"):
+            out.setdefault(c["game_id"], {})[c["core"]] = {"level": c["level"], "note": c["note"], "by": c["username"] or "", "at": c["updated_at"]}
+        return out
+
+    def game_json(r, ug=None, cm=None):
         ug = ug or {}
         return {"id": r["id"], "title": r["title"], "author": r["author"], "manual": bool(r["title_manual"]), "kind": r["kind"],
-                "tags": [t for t in (r["tags"] or "").split(",") if t], "favorite": bool(ug.get("favorite")),
+                "tags": [t for t in (r["tags"] or "").split(",") if t],
+                "compat": (cm or {}).get(r["id"], {}), "favorite": bool(ug.get("favorite")),
                 "status": ug.get("status") or "", "seconds": ug.get("seconds") or 0,
                 "last_played": ug.get("last_played") or 0, "notes": ug.get("notes") or "",
                 "added_at": r["added_at"]}
@@ -578,14 +602,15 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
         u = need_user()
         ug = user_games_map(u["id"])
         rows = db().execute("SELECT * FROM games WHERE present=1 ORDER BY title COLLATE NOCASE").fetchall()
-        return jsonify({"games": [game_json(r, ug.get(r["id"])) for r in rows]})
+        cm = compat_map()
+        return jsonify({"games": [game_json(r, ug.get(r["id"]), cm) for r in rows]})
 
     @app.get("/api/games/<gid>")
     def game_get(gid):
         u = need_user()
         r = game_row(gid)
         ug = user_games_map(u["id"]).get(gid)
-        j = game_json(r, ug)
+        j = game_json(r, ug, compat_map())
         j["exported"] = export_ready(gid)
         return jsonify(j)
 
@@ -607,6 +632,28 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
         db().commit()
         g2 = db().execute("SELECT * FROM games WHERE id=?", (gid,)).fetchone()
         return jsonify({"ok": True, "title": g2["title"], "author": g2["author"], "manual": bool(g2["title_manual"])})
+
+    # ---------------- compatibilidade (admin ou curador avalia; todos veem) ----------------
+    @app.put("/api/games/<gid>/compat")
+    def game_compat(gid):
+        u = need_rater()
+        game_row(gid)
+        j = body()
+        core = j.get("core", "nativo")
+        if core not in CORES:
+            abort(400, "Emulador desconhecido.")
+        level = j.get("level")
+        note = re.sub(r"\s+", " ", str(j.get("note") or "")).strip()[:200]
+        if level == "nao_testado":
+            db().execute("DELETE FROM compat WHERE game_id=? AND core=?", (gid, core))
+        elif level in COMPAT_LEVELS:
+            db().execute("INSERT INTO compat(game_id,core,level,note,updated_by,updated_at) VALUES(?,?,?,?,?,?) "
+                         "ON CONFLICT(game_id,core) DO UPDATE SET level=excluded.level,note=excluded.note,updated_by=excluded.updated_by,"
+                         "updated_at=excluded.updated_at", (gid, core, level, note, u["id"], time.time()))
+        else:
+            abort(400, "Avaliacao invalida.")
+        db().commit()
+        return jsonify({"ok": True, "compat": compat_map().get(gid, {})})
 
     # ---------------- colecoes do usuario ----------------
     def coll_row(cid, uid):

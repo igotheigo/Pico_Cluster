@@ -335,3 +335,9 @@ html.padnav .switch input:focus { outline-offset: 4px; }
 .chips.static .chip { cursor: default; min-height: 28px; font-size: .8rem; }
 /* tags automaticas sao etiquetas (informacao), nao botoes selecionados */
 .chips.static .chip.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+
+/* ---------- compatibilidade ---------- */
+.cbadge { position: absolute; top: 14px; left: 14px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: .95rem; background: rgba(0,0,0,.55); backdrop-filter: blur(8px); }
+.grid[data-size=P] .cbadge { width: 22px; height: 22px; font-size: .75rem; top: 12px; left: 12px; }
+.compat-now { display: flex; align-items: center; gap: .75rem; }
+.compat-now .face { font-size: 2rem; line-height: 1; }

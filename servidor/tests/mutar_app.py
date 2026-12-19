@@ -7,6 +7,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "app.py"
 MUTS = [
+    ('        if not (u["is_admin"] or u["curator"]):\n            abort(403)', '        if False:\n            abort(403)'),
+    ('        u = need_rater()\n        game_row(gid)', '        u = need_user()\n        game_row(gid)'),
+    ('        if level == "nao_testado":\n            db().execute("DELETE FROM compat', '        if False:\n            db().execute("DELETE FROM compat'),
+    ('        if core not in CORES:', '        if False:'),
+    ('.strip()[:200]', '.strip()'),
+    ('new_cur = bool(j["curator"]) if "curator" in j else bool(u["curator"])', 'new_cur = bool(u["curator"])'),
     ('"tags": [t for t in (r["tags"] or "").split(",") if t],', '"tags": [],'),
     ('r = db().execute("SELECT * FROM collections WHERE id=? AND user_id=?", (cid, uid)).fetchone()', 'r = db().execute("SELECT * FROM collections WHERE id=?", (cid,)).fetchone()'),
     ('INSERT OR IGNORE INTO collection_games', 'INSERT OR REPLACE INTO collection_games'),

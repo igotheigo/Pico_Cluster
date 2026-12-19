@@ -112,6 +112,19 @@ try:
         check(page.locator(".grid .card").count() == 2 and "Dank Tomb" in names and "Star Harvest" in names, "filtro da colecao mostra os jogos dela")
         page.screenshot(path=str(SHOTS / "20-colecoes-filtro.png"))
         page.locator("[data-filt^='col:']").click(); page.wait_for_timeout(200)
+        # compatibilidade: admin avalia
+        page.locator(".card", has_text="Freecell").click(); page.wait_for_selector("#sheet.on"); page.wait_for_timeout(400)
+        check("🤔" in page.inner_text("#sh-compat") and "Não testado" in page.inner_text("#sh-compat"), "jogo sem avaliacao mostra 🤔 Nao testado")
+        page.fill("#compat-note", "audio estala na fase 2"); page.click("[data-compat=falhas]"); page.wait_for_timeout(500)
+        txt = page.inner_text("#sh-compat")
+        check("😕" in txt and "Funciona com falhas" in txt and "audio estala" in txt and "avaliado por igor" in txt, "admin avalia com observacao (%s)" % txt.replace("\n", " | "))
+        page.screenshot(path=str(SHOTS / "21-compat-detalhe.png"))
+        page.keyboard.press("Escape"); page.wait_for_timeout(500)
+        check(page.locator(".card", has_text="Freecell").locator(".cbadge").inner_text() == "😕", "cartao ganha o selo 😕")
+        page.click("[data-filt='cmp:falhas']"); page.wait_for_timeout(200)
+        check(page.locator(".grid .card").count() == 1, "filtro de compatibilidade funciona")
+        page.screenshot(path=str(SHOTS / "21-compat-filtro.png"))
+        page.click("[data-filt='cmp:falhas']"); page.wait_for_timeout(200)
         # adicionar cartuchos (admin): envia um .p8 novo e um repetido
         up_dir = base / "envio"; up_dir.mkdir(exist_ok=True)
         (up_dir / "lunar_lander.p8").write_text("pico-8 cartridge // http://www.pico-8.com\nversion 42\n__lua__\n-- lunar lander\n-- by igor\n")
@@ -213,6 +226,7 @@ try:
         p3.locator(".card", has_text="Celeste Classic").click(); p3.wait_for_selector("#sheet.on")
         check(p3.locator("[data-rename]").count() == 0, "usuario comum nao ve o botao Renomear")
         check(p3.locator("[data-upload]").count() == 0, "usuario comum nao ve Adicionar cartuchos")
+        check(p3.locator("[data-compat]").count() == 0 and "compatibilidade" in p3.inner_text("#sheet").lower(), "usuario comum ve a compatibilidade mas nao avalia")
         p3.click("#sheet [data-play]")
         fr3 = None
         for _ in range(60):
@@ -363,6 +377,19 @@ try:
             pm.click("#m-style [data-v=transparente]")
             pm.click("[data-pl=exit]"); pm.wait_for_timeout(600)
             cm.close()
+        # ---- Curador: admin cria, curador avalia, nao ve Admin ----
+        page.goto(URL + "/#/admin"); page.wait_for_selector("#newu")
+        page.fill("#nu", "cura"); page.fill("#np", "senha123"); page.click("label:has(#nc)"); page.click("#newu button[type=submit]")
+        page.wait_for_selector(".pill:has-text('curador')", timeout=5000)
+        check(page.locator("[data-ucur]").count() >= 1, "admin ve Tornar/Remover curador")
+        page.screenshot(path=str(SHOTS / "21-admin-curador.png"))
+        cc = br.new_context(viewport={"width": 1280, "height": 800}); pc = cc.new_page(); login(pc, "cura", "senha123")
+        check(pc.locator("[data-go=admin]").count() == 0, "curador nao ve a aba Admin")
+        pc.goto(URL + "/#/biblioteca"); pc.wait_for_selector(".grid .card"); pc.locator(".card", has_text="Pico Hero").click(); pc.wait_for_selector("#sheet.on")
+        check(pc.locator("[data-rename]").count() == 0, "curador nao ve Renomear")
+        pc.click("[data-compat=perfeito]"); pc.wait_for_timeout(500)
+        check("😄" in pc.inner_text("#sh-compat") and "avaliado por cura" in pc.inner_text("#sh-compat"), "curador avalia 😄 Perfeito")
+        cc.close()
         # ---- Modo TV: controle de mentira (Gamepad padrao W3C) ----
         ct = br.new_context(viewport={"width": 1280, "height": 720})
         ct.add_init_script("""window.__gp = {b: Array(17).fill(false), ax: [0, 0, 0, 0]};

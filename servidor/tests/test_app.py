@@ -605,3 +605,47 @@ def test_collections_crud_and_isolation(env):
     assert c.get("/api/collections").get_json()["collections"][0] == {"id": cid, "name": "Sofa", "games": []}
     assert c.delete("/api/collections/%d" % cid, headers=H).status_code == 200
     assert c.get("/api/collections").get_json()["collections"] == []
+
+
+def test_curator_role_can_rate_but_not_admin(env):
+    app, c, _ = env
+    setup_admin(c)
+    g = gid(c)
+    uid = c.post("/api/admin/users", json={"username": "cura", "password": "senha123", "curator": True}, headers=H).get_json()["id"]
+    c.post("/api/admin/users", json={"username": "comum", "password": "senha123"}, headers=H)
+    cur, _ = login(app, "cura", "senha123")
+    me = cur.get("/api/state").get_json()["user"]
+    assert me["curator"] and me["can_rate"] and not me["is_admin"]
+    # curador avalia
+    r = cur.put("/api/games/%s/compat" % g, json={"core": "nativo", "level": "falhas", "note": "  audio   estala "}, headers=H)
+    assert r.status_code == 200 and r.get_json()["compat"]["nativo"]["level"] == "falhas"
+    got = [x for x in c.get("/api/games").get_json()["games"] if x["id"] == g][0]["compat"]["nativo"]
+    assert got["note"] == "audio estala" and got["by"] == "cura"
+    # curador NAO tem poderes de admin
+    for call in (lambda: cur.get("/api/admin/users"), lambda: cur.patch("/api/admin/users/1", json={"password": "hackhack"}, headers=H),
+                 lambda: cur.post("/api/admin/users", json={"username": "x1x", "password": "senha123"}, headers=H),
+                 lambda: cur.put("/api/admin/settings", json={"signup_open": True}, headers=H),
+                 lambda: cur.patch("/api/admin/games/" + g, json={"title": "x"}, headers=H)):
+        assert call().status_code == 403
+    # usuario comum nao avalia, mas ve
+    com, _ = login(app, "comum", "senha123")
+    assert com.put("/api/games/%s/compat" % g, json={"level": "perfeito"}, headers=H).status_code == 403
+    assert [x for x in com.get("/api/games").get_json()["games"] if x["id"] == g][0]["compat"]["nativo"]["level"] == "falhas"
+    assert not com.get("/api/state").get_json()["user"]["can_rate"]
+    # admin tira o papel
+    c.patch("/api/admin/users/%d" % uid, json={"curator": False}, headers=H)
+    assert cur.put("/api/games/%s/compat" % g, json={"level": "perfeito"}, headers=H).status_code == 403
+
+
+def test_compat_levels_reset_and_validation(env):
+    app, c, _ = env
+    setup_admin(c)
+    g = gid(c)
+    assert c.put("/api/games/%s/compat" % g, json={"level": "perfeito"}, headers=H).get_json()["compat"]["nativo"]["level"] == "perfeito"
+    assert c.put("/api/games/%s/compat" % g, json={"level": "otimo"}, headers=H).status_code == 400
+    assert c.put("/api/games/%s/compat" % g, json={"level": "perfeito", "core": "fake08"}, headers=H).status_code == 400
+    assert c.put("/api/games/%s/compat" % g, json={"level": "x", "note": "y" * 500}, headers=H).status_code == 400
+    c.put("/api/games/%s/compat" % g, json={"level": "nao_funciona", "note": "z" * 500}, headers=H)
+    assert len([x for x in c.get("/api/games").get_json()["games"] if x["id"] == g][0]["compat"]["nativo"]["note"]) == 200
+    assert c.put("/api/games/%s/compat" % g, json={"level": "nao_testado"}, headers=H).get_json()["compat"] == {}
+    assert c.put("/api/games/naoexiste/compat", json={"level": "perfeito"}, headers=H).status_code == 404

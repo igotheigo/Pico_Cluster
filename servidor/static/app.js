@@ -164,6 +164,8 @@
   function loadGames() { return Promise.all([api('/api/games'), api('/api/collections')]).then(function (r) { S.games = r[0].games; S.colls = r[1].collections; }); }
   function loadColls() { return api('/api/collections').then(function (r) { S.colls = r.collections; }); }
   var TAGS = { mouse: 'Mouse', '2p': '2 jogadores', save: 'Save' };
+  var COMPAT = { perfeito: ['😄', 'Perfeito'], falhas: ['😕', 'Funciona com falhas'], nao_funciona: ['😵', 'Não funciona'], nao_testado: ['🤔', 'Não testado'] };
+  function compatOf(g) { return (g.compat && g.compat.nativo) || { level: 'nao_testado', note: '' }; }
   function newCollection(thenAdd) {
     return askText('Nome da nova coleção', 'text', 'Criar').then(function (v) {
       if (!v) return null;
@@ -175,7 +177,8 @@
   function gameById(id) { for (var i = 0; i < S.games.length; i++) if (S.games[i].id === id) return S.games[i]; return null; }
   function card(g) {
     return '<button class="card glass" data-game="' + g.id + '" aria-label="' + esc(g.title) + '"><img class="cover" loading="lazy" decoding="async" alt="" src="/api/games/' + g.id + '/cover">' +
-      (g.favorite ? '<span class="badge" aria-hidden="true">★</span>' : '') + '<span class="t">' + esc(g.title) + '</span>' + (g.author ? '<span class="a">' + esc(g.author) + '</span>' : '') + '</button>';
+      (g.favorite ? '<span class="badge" aria-hidden="true">★</span>' : '') +
+      (compatOf(g).level !== 'nao_testado' ? '<span class="cbadge" title="' + COMPAT[compatOf(g).level][1] + '" aria-label="' + COMPAT[compatOf(g).level][1] + '">' + COMPAT[compatOf(g).level][0] + '</span>' : '') + '<span class="t">' + esc(g.title) + '</span>' + (g.author ? '<span class="a">' + esc(g.author) + '</span>' : '') + '</button>';
   }
   function emptyMsg(t) { return '<div class="empty glass">' + t + '</div>'; }
 
@@ -212,7 +215,7 @@
       drawChips(f);
       var term = (S.qs[mode] || '').trim().toLowerCase(), list = S.games.filter(function (g) {
         return (mode !== 'fav' || g.favorite) && (!term || (g.title + ' ' + (g.author || '')).toLowerCase().indexOf(term) >= 0) &&
-          (!f || (inCol ? inCol[g.id] : g.tags.indexOf(f.slice(4)) >= 0));
+          (!f || (inCol ? inCol[g.id] : f.indexOf('cmp:') === 0 ? compatOf(g).level === f.slice(4) : g.tags.indexOf(f.slice(4)) >= 0));
       });
       if (mode === 'search' && !term && !f) { $('#gal').innerHTML = emptyMsg('Digite o nome de um jogo ou escolha um filtro.'); return; }
       var cur = (S.prefs && S.prefs.library_size) || 'M';
@@ -223,6 +226,10 @@
       var counts = {}; S.games.forEach(function (g) { g.tags.forEach(function (t) { counts[t] = (counts[t] || 0) + 1; }); });
       var h = Object.keys(TAGS).filter(function (t) { return counts[t]; }).map(function (t) {
         return '<button class="chip" data-filt="tag:' + t + '" aria-pressed="' + (f === 'tag:' + t) + '">' + TAGS[t] + ' <span>' + counts[t] + '</span></button>';
+      }).join('');
+      var cc = {}; S.games.forEach(function (g) { var l = compatOf(g).level; cc[l] = (cc[l] || 0) + 1; });
+      if (Object.keys(cc).some(function (l) { return l !== 'nao_testado'; })) h += '<span class="chip-sep" aria-hidden="true"></span>' + Object.keys(COMPAT).filter(function (l) { return cc[l]; }).map(function (l) {
+        return '<button class="chip" data-filt="cmp:' + l + '" aria-pressed="' + (f === 'cmp:' + l) + '" title="' + COMPAT[l][1] + '">' + COMPAT[l][0] + ' ' + COMPAT[l][1] + ' <span>' + cc[l] + '</span></button>';
       }).join('');
       if (S.colls.length) h += '<span class="chip-sep" aria-hidden="true"></span>' + S.colls.map(function (c) {
         return '<button class="chip col" data-filt="col:' + c.id + '" aria-pressed="' + (f === 'col:' + c.id) + '">' + esc(c.name) + ' <span>' + c.games.length + '</span></button>';
@@ -249,8 +256,25 @@
       '<div class="field"><label for="core">Núcleo / emulador</label><select id="core"><option>PICO-8 nativo (oficial)</option><option disabled>Retro8 — em breve</option><option disabled>Fake-08 — em breve</option><option disabled>Open8 — em breve</option></select></div>' +
       '<div class="field"><label for="notes">Anotações pessoais</label><textarea id="notes" placeholder="Senhas, controles, onde parou…" maxlength="2000">' + esc(g.notes) + '</textarea></div>' +
       (g.tags.length ? '<div><div class="eyebrow" style="margin-bottom:.4rem">Tags automáticas</div><div class="chips static">' + g.tags.map(function (t) { return '<span class="chip on">' + (TAGS[t] || t) + '</span>'; }).join('') + '</div></div>' : '') +
+      '<div id="sh-compat">' + compatHtml(g) + '</div>' +
       '<div><div class="eyebrow" style="margin-bottom:.4rem">Coleções</div><div class="chips" id="sh-cols">' + sheetColls(g) + '</div></div>' +
       '<div class="actions"><button class="btn sm" data-backups="' + g.id + '">Backups do save</button></div><div id="bk"></div></div>';
+  }
+  function compatHtml(g) {
+    var c = compatOf(g), L = COMPAT[c.level];
+    var h = '<div class="eyebrow" style="margin-bottom:.4rem">Compatibilidade · PICO-8 nativo</div><div class="compat-now"><span class="face" aria-hidden="true">' + L[0] + '</span><div><b>' + L[1] + '</b>' +
+      (c.note ? '<div class="small">' + esc(c.note) + '</div>' : '') + (c.by ? '<div class="small">avaliado por ' + esc(c.by) + ' em ' + fmtDate(c.at) + '</div>' : '') + '</div></div>';
+    if (S.user.can_rate) {
+      h += '<div class="chips" style="margin-top:.6rem" role="group" aria-label="Avaliar compatibilidade">' + ['perfeito', 'falhas', 'nao_funciona', 'nao_testado'].map(function (l) {
+        return '<button class="chip" data-compat="' + l + '" aria-pressed="' + (c.level === l) + '">' + COMPAT[l][0] + ' ' + COMPAT[l][1] + '</button>';
+      }).join('') + '</div><input type="text" id="compat-note" maxlength="200" placeholder="Observação (opcional): ex. áudio estala, tela pisca" value="' + esc(c.note || '') + '" style="margin-top:.5rem">';
+    }
+    return h;
+  }
+  function saveCompat(g, level, note) {
+    return api('/api/games/' + g.id + '/compat', { method: 'PUT', body: { core: 'nativo', level: level, note: note } })
+      .then(function (r) { g.compat = r.compat; var box = $('#sh-compat'); if (box) { box.innerHTML = compatHtml(g); } var cd = document.querySelector('.card[data-game="' + g.id + '"]'); if (cd) cd.outerHTML = card(g); })
+      .catch(function (x) { toast(x.message); });
   }
   function sheetColls(g) {
     return S.colls.map(function (c) { var on = c.games.indexOf(g.id) >= 0; return '<button class="chip col" data-coltoggle="' + c.id + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '') + esc(c.name) + '</button>'; }).join('') +
@@ -370,12 +394,13 @@
       var ok = function (b) { return '<span class="pill ' + (b ? 'ok' : 'bad') + '">' + (b ? 'ok' : 'faltando') + '</span>'; };
       page.innerHTML = '<div class="page-head"><div><div class="eyebrow">Administração</div><h1>Admin</h1></div></div>' +
         '<section><h2 style="margin-bottom:.8rem">Usuários</h2><div class="list glass">' + U.users.map(function (u) {
-          return '<div class="li"><div><b>' + esc(u.username) + '</b> ' + (u.is_admin ? '<span class="pill">admin</span> ' : '') + (u.active ? '' : '<span class="pill bad">inativo</span>') + '</div><div class="actions">' +
+          return '<div class="li"><div><b>' + esc(u.username) + '</b> ' + (u.is_admin ? '<span class="pill">admin</span> ' : '') + (u.curator ? '<span class="pill">curador</span> ' : '') + (u.active ? '' : '<span class="pill bad">inativo</span>') + '</div><div class="actions">' +
             '<button class="btn sm" data-uadmin="' + u.id + '" data-v="' + (u.is_admin ? 0 : 1) + '">' + (u.is_admin ? 'Remover admin' : 'Tornar admin') + '</button>' +
+            (u.is_admin ? '' : '<button class="btn sm" data-ucur="' + u.id + '" data-v="' + (u.curator ? 0 : 1) + '">' + (u.curator ? 'Remover curador' : 'Tornar curador') + '</button>') +
             '<button class="btn sm" data-uactive="' + u.id + '" data-v="' + (u.active ? 0 : 1) + '">' + (u.active ? 'Inativar' : 'Ativar') + '</button>' +
             '<button class="btn sm" data-upass="' + u.id + '" data-n="' + esc(u.username) + '">Nova senha</button></div></div>';
         }).join('') + '</div>' +
-        '<form class="glass" id="newu" style="margin-top:14px;padding:16px;border-radius:var(--r-md)"><h3 style="margin-bottom:.7rem">Criar usuário</h3><div class="field"><label for="nu">Usuário</label><input id="nu" type="text" autocapitalize="none" required></div><div class="field"><label for="np">Senha inicial</label><input id="np" type="password" autocomplete="new-password" required></div><label class="switch" style="margin-bottom:.9rem"><input type="checkbox" id="na"><span>Administrador</span></label><div class="err" id="nerr"></div><button class="btn primary" type="submit">Criar</button></form></section>' +
+        '<form class="glass" id="newu" style="margin-top:14px;padding:16px;border-radius:var(--r-md)"><h3 style="margin-bottom:.7rem">Criar usuário</h3><div class="field"><label for="nu">Usuário</label><input id="nu" type="text" autocapitalize="none" required></div><div class="field"><label for="np">Senha inicial</label><input id="np" type="password" autocomplete="new-password" required></div><label class="switch" style="margin-bottom:.6rem"><input type="checkbox" id="na"><span>Administrador</span></label><label class="switch" style="margin-bottom:.9rem"><input type="checkbox" id="nc"><span>Curador <span class="small">(avalia a compatibilidade dos jogos; não mexe em usuários nem senhas)</span></span></label><div class="err" id="nerr"></div><button class="btn primary" type="submit">Criar</button></form></section>' +
         '<section><h2 style="margin-bottom:.8rem">Cadastro</h2><div class="list glass"><div class="li"><div><b>Cadastro aberto</b><div class="small">Quando ligado, qualquer pessoa com acesso ao serviço pode criar a própria conta na tela de login.</div></div><label class="switch"><input type="checkbox" id="so"' + (U.signup_open ? ' checked' : '') + ' aria-label="Cadastro aberto"></label></div></div></section>' +
         '<section><h2 style="margin-bottom:.8rem">Biblioteca e PICO-8</h2><div class="list glass">' +
         '<div class="li"><span>Binário <code>pico8</code></span>' + ok(st.pico8) + '</div><div class="li"><span><code>pico8.dat</code></span>' + ok(st.pico8_dat) + '</div>' +
@@ -433,7 +458,7 @@
 
   /* ---------- cliques (delegacao) ---------- */
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-go],[data-game],[data-play],[data-fav],[data-status],[data-backups],[data-restore],[data-rename],[data-rencancel],[data-renauto],[data-upload],[data-coltoggle],[data-newcollfor],[data-colren],[data-coldel],[data-pick],[data-dev] button,[data-uadmin],[data-uactive],[data-upass],#scan,#clear,#out,[data-pl]');
+    var t = e.target.closest('[data-go],[data-game],[data-play],[data-fav],[data-status],[data-backups],[data-restore],[data-rename],[data-rencancel],[data-renauto],[data-upload],[data-coltoggle],[data-newcollfor],[data-colren],[data-coldel],[data-compat],[data-ucur],[data-pick],[data-dev] button,[data-uadmin],[data-uactive],[data-upass],#scan,#clear,#out,[data-pl]');
     if (!t) return;
     var D = t.dataset, P = window.PicoPlayer;
     if (D.go) return go('#/' + D.go);
@@ -442,6 +467,8 @@
     if (D.fav) { var g = gameById(D.fav); api('/api/games/' + g.id + '/state', { method: 'PUT', body: { favorite: !g.favorite } }).then(function () { g.favorite = !g.favorite; $('#sheet').innerHTML = sheetHtml(g); attachDrag($('#sheet')); }).catch(function (x) { toast(x.message); }); return; }
     if (D.status !== undefined && t.closest('[data-statusseg]')) { var g2 = gameById(S.sheetId), nv = g2.status === D.status ? '' : D.status; api('/api/games/' + g2.id + '/state', { method: 'PUT', body: { status: nv } }).then(function () { g2.status = nv; $$('[data-statusseg] button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.status === nv); }); }).catch(function (x) { toast(x.message); }); return; }
     if (D.upload) return openUpload();
+    if (D.compat) { var gq = gameById(S.sheetId), nt = $('#compat-note'); return saveCompat(gq, D.compat, D.compat === 'nao_testado' ? '' : (nt ? nt.value : '')).then(function () { toast(COMPAT[D.compat][0] + ' ' + COMPAT[D.compat][1]); }); }
+    if (D.ucur) return api('/api/admin/users/' + D.ucur, { method: 'PATCH', body: { curator: D.v === '1' } }).then(function () { onRoute(); }).catch(function (x) { toast(x.message); });
     if (D.coltoggle) {
       var gc = gameById(S.sheetId), cc = S.colls.filter(function (c) { return String(c.id) === D.coltoggle; })[0], on = cc.games.indexOf(gc.id) >= 0;
       return api('/api/collections/' + cc.id + '/games/' + gc.id, { method: on ? 'DELETE' : 'PUT' }).then(loadColls).then(function () { $('#sh-cols').innerHTML = sheetColls(gc); }).catch(function (x) { toast(x.message); });
@@ -473,7 +500,7 @@
   });
   document.addEventListener('submit', function (e) {
     var f = e.target;
-    if (f.id === 'newu') { e.preventDefault(); api('/api/admin/users', { method: 'POST', body: { username: $('#nu').value, password: $('#np').value, is_admin: $('#na').checked } }).then(function () { toast('Usuário criado.'); onRoute(); }).catch(function (x) { $('#nerr').textContent = x.message; }); }
+    if (f.id === 'newu') { e.preventDefault(); api('/api/admin/users', { method: 'POST', body: { username: $('#nu').value, password: $('#np').value, is_admin: $('#na').checked, curator: $('#nc').checked } }).then(function () { toast('Usuário criado.'); onRoute(); }).catch(function (x) { $('#nerr').textContent = x.message; }); }
     if (f.id === 'ren') { e.preventDefault(); var gn = gameById(S.sheetId); api('/api/admin/games/' + gn.id, { method: 'PATCH', body: { title: $('#ren-t').value, author: $('#ren-a').value } }).then(function (r) { applyRename(gn, r); }).catch(function (x) { $('#ren-e').textContent = x.message; }); return; }
     if (f.id === 'pw') { e.preventDefault(); api('/api/me/password', { method: 'POST', body: { old: $('#po').value, new: $('#pn').value } }).then(function () { toast('Senha alterada.'); f.reset(); $('#pe').textContent = ''; }).catch(function (x) { $('#pe').textContent = x.message; }); }
   });
@@ -484,6 +511,9 @@
     if (t.id === 'rt') savePref('reduce_transparency', t.checked);
     if (t.id === 'rm') savePref('reduce_motion', t.checked);
     if (t.id === 'so') api('/api/admin/settings', { method: 'PUT', body: { signup_open: t.checked } }).catch(function (x) { toast(x.message); });
+  });
+  document.addEventListener('change', function (e) {
+    if (e.target.id === 'compat-note') { var g = gameById(S.sheetId), c = compatOf(g); if (c.level !== 'nao_testado' && e.target.value.trim() !== (c.note || '')) saveCompat(g, c.level, e.target.value).then(function () { toast('Observação salva.'); }); }
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if ($('#upm')) return closeUpload(); if (S.sheetId) dismissSheet(); } });
 
