@@ -271,9 +271,14 @@ o que fez, como, problemas, próximo passo) e faça commit.
   com arquivo antigo sumido, ignorando titulos que vieram do nome do arquivo e nomes manuais; novo). Conteudo mudou -> rele meta e apaga
   exports/<id>. Id novo nunca reaproveita um id existente. Envio compara sha. Capas com ?v=sha. 8 testes novos + 7 mutacoes; e2e ok.
 
-### 2026-12-19 17:03 - ITEM 10: toque como mouse e teclado virtual - EM ANDAMENTO
+### 2026-12-19 17:03 - ITEM 10: toque como mouse e teclado virtual - FEITO, aguardando teste do Igor
 - Plano: camada transparente sobre a tela do jogo (no pai) captura o toque e escreve `pico8_mouse = [x, y, botoes]` no iframe
   (x,y em 0..127 - SUPOSICAO a confirmar com jogo real; o comentario do HTML exportado diz "X, Y e bitfield de botoes").
   Toque = clique esquerdo, arrastar = segurando, segurar parado 500 ms = clique direito. Liga sozinho em jogo com tag Mouse em
   aparelho de toque; interruptor no menu Home. Teclado: input escondido no pai, abre o teclado do celular; cada caractere vira
   keydown/keypress/keyup sinteticos (keyCode/charCode) no documento do iframe; Enter/Backspace/setas via keydown.
+- Feito (player.js: Mouse, sendKey/wireKeyboard; app.js: camada .mouse-layer, input .kb-input, botao "Fechar teclado", itens no menu Home).
+  e2e no celular: liga sozinho no jogo de mouse; centro = [64,64,1]; arrastar segura; soltar = botao 0; segurar 700 ms (toque real via
+  CDP) = botao 2; interruptor desliga a camada; teclado manda keydown/keypress/keyup (a=65/97, Z=90, 1=49, Enter=13).
+- A CONFIRMAR com jogo real: escala do pico8_mouse (0-127) e se o PICO-8 le o teclado sintetico (stat(31)). Se falhar, pedir ao Igor o
+  game.html exportado (/root/pico8-teste/game.html) para ler o trecho do mouse/teclado (so ler, nunca subir para o GitHub).
