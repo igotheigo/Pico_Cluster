@@ -7,6 +7,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "app.py"
 MUTS = [
+    ('                if r is not None and r["id"] not in claimed:\n                    e["row"] = r; claimed.add(r["id"])\n            # 3)', '                if False:\n                    e["row"] = r; claimed.add(r["id"])\n            # 3)'),
+    ('                if len(cands) == 1 and len(twins) == 1:', '                if len(cands) >= 1:'),
+    ('                if not t or t == key(pretty_title(e["p"].name)):', '                if not t:'),
+    ('                    if changed:   # conteudo novo', '                    if False:   # conteudo novo'),
+    ('                    while gid in used_ids:', '                    while False:'),
+    ('        known = {r["sha"] or r["id"] for r in', '        known = {r["id"] for r in'),
+    ('                if sha in seen_sha:\n                    continue', '                if False:\n                    continue'),
     ('        if not (u["is_admin"] or u["curator"]):\n            abort(403)', '        if False:\n            abort(403)'),
     ('        u = need_rater()\n        game_row(gid)', '        u = need_user()\n        game_row(gid)'),
     ('        if level == "nao_testado":\n            db().execute("DELETE FROM compat', '        if False:\n            db().execute("DELETE FROM compat'),
@@ -25,12 +32,12 @@ MUTS = [
     ('        need_admin()\n        root = Path(app.config["CARTS"])\n        if not root.is_dir() or not os.access', '        need_user()\n        root = Path(app.config["CARTS"])\n        if not root.is_dir() or not os.access'),
     ('        if sig == watch_state["sig"]:\n            return False', '        if True:\n            return False'),
     # (o teste do tamanho declarado no zip e so protecao contra zip-bomba; o store_cart ja recusa > 1 MB: mutacao equivalente)
-    ('                        if row["title_manual"]:   # nome', '                        if False:   # nome'),
+    ('                        if r["title_manual"]:   # nome', '                        if False:   # nome'),
     ('db().execute("UPDATE games SET title=?, author=?, title_manual=1 WHERE id=?"', 'db().execute("UPDATE games SET title=?, author=?, title_manual=0 WHERE id=?"'),
     ('if len(title) > 80 or len(author) > 60:', 'if False:'),
     ('        need_admin()\n        r = game_row(gid)\n        j = body()\n        title', '        need_user()\n        r = game_row(gid)\n        j = body()\n        title'),
     ('return (t or pretty_title(p.name)), a', 'return pretty_title(p.name), a'),
-    ('if row["meta_v"] < META_V or not same:', 'if not same:'),
+    ('                    if r["meta_v"] < META_V or changed:', '                    if changed:'),
     ('"author": r["author"], ', ''),
     ('        if "author" not in cols:', '        if False:'),
     ('fut = ["-accept_future", "1"]', 'fut = []'),
@@ -41,7 +48,6 @@ MUTS = [
     ('and admins_left(excluding=uid) == 0', 'and False'),
     ('if not u["active"]:\n            abort(403, "Conta inativa', 'if False:\n            abort(403, "Conta inativa'),
     ('if u is None or not u["active"]:', 'if u is None:'),
-    ('if gid in seen_ids:', 'if False:'),
     ('and not j.get("force")', 'and False'),
     ('LIMIT ?)",', 'LIMIT 99)",'),
     ('sec = max(0, min(sec, 600))', 'sec = max(0, sec)'),

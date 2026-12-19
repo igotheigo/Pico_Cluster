@@ -176,7 +176,7 @@
   }
   function gameById(id) { for (var i = 0; i < S.games.length; i++) if (S.games[i].id === id) return S.games[i]; return null; }
   function card(g) {
-    return '<button class="card glass" data-game="' + g.id + '" aria-label="' + esc(g.title) + '"><img class="cover" loading="lazy" decoding="async" alt="" src="/api/games/' + g.id + '/cover">' +
+    return '<button class="card glass" data-game="' + g.id + '" aria-label="' + esc(g.title) + '"><img class="cover" loading="lazy" decoding="async" alt="" src="/api/games/' + g.id + '/cover?v=' + (g.v || '') + '">' +
       (g.favorite ? '<span class="badge" aria-hidden="true">★</span>' : '') +
       (compatOf(g).level !== 'nao_testado' ? '<span class="cbadge" title="' + COMPAT[compatOf(g).level][1] + '" aria-label="' + COMPAT[compatOf(g).level][1] + '">' + COMPAT[compatOf(g).level][0] + '</span>' : '') + '<span class="t">' + esc(g.title) + '</span>' + (g.author ? '<span class="a">' + esc(g.author) + '</span>' : '') + '</button>';
   }
@@ -189,7 +189,7 @@
       if (route().name !== 'lobby') return;
       var L = r[0], st = L.stats;
       var html = '<div class="page-head"><div><div class="eyebrow">Lobby</div><h1>Olá, ' + esc(S.user.username) + '</h1></div></div>';
-      if (L.daily_pick) html += '<section><div class="hero glass"><img class="cover" alt="" src="/api/games/' + L.daily_pick.id + '/cover"><div class="meta"><div class="eyebrow">Escolha do dia</div><h2>' + esc(L.daily_pick.title) + '</h2><p class="muted" style="margin:0">Uma sugestão nova a cada dia.</p><div class="actions"><button class="btn primary" data-play="' + L.daily_pick.id + '">Jogar</button><button class="btn" data-game="' + L.daily_pick.id + '">Detalhes</button></div></div></div></section>';
+      if (L.daily_pick) html += '<section><div class="hero glass"><img class="cover" alt="" src="/api/games/' + L.daily_pick.id + '/cover?v=' + (L.daily_pick.v || '') + '"><div class="meta"><div class="eyebrow">Escolha do dia</div><h2>' + esc(L.daily_pick.title) + '</h2><p class="muted" style="margin:0">Uma sugestão nova a cada dia.</p><div class="actions"><button class="btn primary" data-play="' + L.daily_pick.id + '">Jogar</button><button class="btn" data-game="' + L.daily_pick.id + '">Detalhes</button></div></div></div></section>';
       html += '<section><h2 style="margin-bottom:.8rem">Jogando agora</h2>' + (L.playing.length ? '<div class="row-scroll">' + L.playing.map(card).join('') + '</div>' : emptyMsg('Nada em andamento. Abra um jogo e ele aparece aqui.')) + '</section>';
       html += '<section><h2 style="margin-bottom:.8rem">Estatísticas</h2><div class="tiles"><div class="tile glass"><b>' + fmtTime(st.today) + '</b><span>Hoje</span></div><div class="tile glass"><b>' + fmtTime(st.week) + '</b><span>Últimos 7 dias</span></div><div class="tile glass"><b>' + fmtTime(st.total) + '</b><span>Total</span></div><div class="tile glass"><b>' + st.games_played + '</b><span>Jogos jogados</span></div></div>';
       if (st.top.length) html += '<div class="list glass" style="margin-top:14px">' + st.top.map(function (g) { return '<div class="li"><button class="btn ghost sm" data-game="' + g.id + '" style="justify-content:flex-start;flex:1;text-align:left">' + esc(g.title) + '</button><span class="pill">' + fmtTime(g.seconds) + '</span></div>'; }).join('') + '</div>';
@@ -249,7 +249,7 @@
 
   /* ---------- detalhe do jogo (sheet, arrastavel) ---------- */
   function sheetHtml(g) {
-    return '<div class="grab" aria-hidden="true"></div><div class="sheet-head"><img class="cover" alt="" src="/api/games/' + g.id + '/cover"><div class="stack"><div id="sh-name">' + nameHtml(g) + '</div>' +
+    return '<div class="grab" aria-hidden="true"></div><div class="sheet-head"><img class="cover" alt="" src="/api/games/' + g.id + '/cover?v=' + (g.v || '') + '"><div class="stack"><div id="sh-name">' + nameHtml(g) + '</div>' +
       '<div class="muted small">Tempo jogado: <b>' + fmtTime(g.seconds) + '</b>' + (g.last_played ? ' · último: ' + fmtDate(g.last_played) : '') + '</div>' +
       '<div class="actions"><button class="btn primary" data-play="' + g.id + '">Jogar</button><button class="btn" data-fav="' + g.id + '" aria-pressed="' + g.favorite + '">' + (g.favorite ? '★ Favorito' : '☆ Favoritar') + '</button><a class="btn" href="/api/games/' + g.id + '/download">Baixar</a>' + (S.user.is_admin ? '<button class="btn" data-rename="' + g.id + '">Renomear</button>' : '') + '</div></div></div>' +
       '<div class="stack" style="margin-top:1.2rem"><div><div class="eyebrow" style="margin-bottom:.4rem">Status</div><div class="seg" data-statusseg>' + STATUS.map(function (s) { return '<button data-status="' + s[0] + '" aria-pressed="' + (g.status === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div></div>' +

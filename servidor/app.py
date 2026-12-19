@@ -119,6 +119,9 @@ def create_app(config=None):
             c0.execute("ALTER TABLE games ADD COLUMN title_manual INTEGER NOT NULL DEFAULT 0")
         if "tags" not in cols:          # tags automaticas lidas do codigo: "mouse,2p,save"
             c0.execute("ALTER TABLE games ADD COLUMN tags TEXT NOT NULL DEFAULT ''")
+        if "sha" not in cols:           # conteudo do arquivo; o id do jogo fica estavel mesmo se o arquivo mudar
+            c0.execute("ALTER TABLE games ADD COLUMN sha TEXT NOT NULL DEFAULT ''")
+            c0.execute("UPDATE games SET sha=id")
         ucols = {r[1] for r in c0.execute("PRAGMA table_info(users)")}
         if "curator" not in ucols:      # Curador: avalia compatibilidade, sem poderes de admin
             c0.execute("ALTER TABLE users ADD COLUMN curator INTEGER NOT NULL DEFAULT 0")
@@ -399,50 +402,98 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
             return _scan_library()
 
     def _scan_library():
+        """Varre a pasta e casa cada arquivo com um jogo. A identidade do jogo (games.id) e estavel; o conteudo (games.sha) pode mudar.
+        Ordem: mesmo caminho (o arquivo pode ter sido substituido por versao nova) > mesmo conteudo (arquivo movido/renomeado)
+        > mesmo titulo lido de dentro, com o arquivo antigo sumido (versao nova com outro nome; so se for o unico casamento) > jogo novo.
+        Assim saves, favoritos, colecoes, tempo de jogo e avaliacoes continuam quando um cartucho e atualizado."""
         root = Path(app.config["CARTS"])
         found = 0
         c = sqlite3.connect(str(data / "picocluster.db"), timeout=15)
         c.row_factory = sqlite3.Row
         try:
-            known = {r["relpath"]: r for r in c.execute("SELECT * FROM games")}
-            seen_paths, seen_ids = set(), set()
+            rows = c.execute("SELECT * FROM games ORDER BY present DESC, added_at").fetchall()
+            by_path, by_sha = {}, {}
+            for r in rows:
+                by_path.setdefault(r["relpath"], r)
+                by_sha.setdefault(r["sha"] or r["id"], r)
             files = []
             if root.is_dir():
                 for p in root.rglob("*"):
                     n = p.name.lower()
                     if p.is_file() and (n.endswith(".p8.png") or n.endswith(".p8")):
                         files.append(p)
+            # 1) um registro por conteudo (copias identicas nao duplicam)
+            entries, seen_sha = [], set()
             for p in sorted(files):
                 rel = str(p.relative_to(root))
                 st = p.stat()
-                k = known.get(rel)
-                same = bool(k and k["size"] == st.st_size and abs(k["mtime"] - st.st_mtime) < 1e-3)
-                if same:
-                    gid = k["id"]
+                k = by_path.get(rel)
+                if k and k["size"] == st.st_size and abs(k["mtime"] - st.st_mtime) < 1e-3:
+                    sha = k["sha"] or k["id"]
                 else:
-                    gid = hashlib.sha1(p.read_bytes()).hexdigest()[:12]
-                if gid in seen_ids:  # mesmo conteudo com outro nome: nao duplica
+                    sha = hashlib.sha1(p.read_bytes()).hexdigest()[:12]
+                if sha in seen_sha:
                     continue
-                seen_ids.add(gid)
-                seen_paths.add(rel)
+                seen_sha.add(sha)
+                entries.append({"p": p, "rel": rel, "st": st, "sha": sha, "row": None, "meta": None})
+            current = {e["rel"] for e in entries}
+            claimed = set()
+            # 2) mesmo caminho
+            for e in entries:
+                r = by_path.get(e["rel"])
+                if r is not None and r["id"] not in claimed:
+                    e["row"] = r; claimed.add(r["id"])
+            # 3) mesmo conteudo em outro caminho (movido/renomeado)
+            for e in entries:
+                if e["row"] is None:
+                    r = by_sha.get(e["sha"])
+                    if r is not None and r["id"] not in claimed:
+                        e["row"] = r; claimed.add(r["id"])
+            # 4) versao nova com outro nome: mesmo titulo lido de dentro e o arquivo antigo sumiu (so casamento unico)
+            orphans = [r for r in rows if r["id"] not in claimed and r["relpath"] not in current and not r["title_manual"]]
+            rest = [e for e in entries if e["row"] is None]
+            for e in rest:
+                e["meta"] = cart_meta(e["p"])
+            def key(t):
+                return re.sub(r"\s+", " ", (t or "").strip().lower())
+            for e in rest:
+                t = key(e["meta"][0])
+                if not t or t == key(pretty_title(e["p"].name)):   # titulo veio do nome do arquivo: nao serve de pista
+                    continue
+                cands = [r for r in orphans if key(r["title"]) == t and r["id"] not in claimed]
+                twins = [x for x in rest if x["meta"] and key(x["meta"][0]) == t]
+                if len(cands) == 1 and len(twins) == 1:
+                    e["row"] = cands[0]; claimed.add(cands[0]["id"])
+            # 5) gravar
+            used_ids = {r["id"] for r in rows}
+            for e in entries:
+                p, rel, st, sha, r = e["p"], e["rel"], e["st"], e["sha"], e["row"]
                 kind = "png" if p.name.lower().endswith(".png") else "p8"
-                row = c.execute("SELECT meta_v, title_manual FROM games WHERE id=?", (gid,)).fetchone()
-                if row is not None:
-                    c.execute("UPDATE games SET relpath=?, kind=?, size=?, mtime=?, present=1 WHERE id=?",
-                              (rel, kind, st.st_size, st.st_mtime, gid))
-                    if row["meta_v"] < META_V or not same:
-                        title, author, tags = cart_meta(p)
-                        if row["title_manual"]:   # nome dado pelo admin fica; so as tags atualizam
+                if r is not None:
+                    gid = r["id"]
+                    changed = (r["sha"] or r["id"]) != sha
+                    c.execute("UPDATE games SET relpath=?, kind=?, size=?, mtime=?, sha=?, present=1 WHERE id=?",
+                              (rel, kind, st.st_size, st.st_mtime, sha, gid))
+                    if changed:   # conteudo novo: o HTML exportado antigo nao serve mais
+                        shutil.rmtree(export_dir(gid), ignore_errors=True)
+                    if r["meta_v"] < META_V or changed:
+                        title, author, tags = e["meta"] or cart_meta(p)
+                        if r["title_manual"]:   # nome dado pelo admin fica; so as tags atualizam
                             c.execute("UPDATE games SET tags=?, meta_v=? WHERE id=?", (tags, META_V, gid))
                         else:
                             c.execute("UPDATE games SET title=?, author=?, tags=?, meta_v=? WHERE id=?", (title, author, tags, META_V, gid))
                 else:
-                    title, author, tags = cart_meta(p)
-                    c.execute("INSERT INTO games(id,title,author,tags,meta_v,relpath,kind,size,mtime,added_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
-                              (gid, title, author, tags, META_V, rel, kind, st.st_size, st.st_mtime, time.time()))
+                    gid = sha
+                    while gid in used_ids:   # o id antigo pode pertencer a um jogo que mudou de conteudo
+                        gid = secrets.token_hex(6)
+                    used_ids.add(gid)
+                    title, author, tags = e["meta"] or cart_meta(p)
+                    c.execute("INSERT INTO games(id,sha,title,author,tags,meta_v,relpath,kind,size,mtime,added_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                              (gid, sha, title, author, tags, META_V, rel, kind, st.st_size, st.st_mtime, time.time()))
+                    claimed.add(gid)
                     found += 1
-            if seen_ids:
-                c.execute("UPDATE games SET present=0 WHERE id NOT IN (%s)" % ",".join("?" * len(seen_ids)), tuple(seen_ids))
+            if claimed:
+                c.execute("UPDATE games SET present=0 WHERE id NOT IN (%s)" % ",".join("?" * len(claimed)), tuple(claimed))
             else:
                 c.execute("UPDATE games SET present=0")
             c.commit()
@@ -476,7 +527,7 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
         kind = check_cart(name, data) if len(data) <= MAX_CART else None
         if kind is None:
             return "invalido", name
-        gid = hashlib.sha1(data).hexdigest()[:12]
+        gid = hashlib.sha1(data).hexdigest()[:12]   # aqui e o conteudo (sha), comparado com o conteudo dos jogos
         if gid in known_ids:
             return "repetido", name
         root = Path(app.config["CARTS"])
@@ -501,7 +552,7 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
         files = request.files.getlist("files")
         if not files:
             abort(400, "Nenhum arquivo enviado.")
-        known = {r["id"] for r in db().execute("SELECT id FROM games WHERE present=1")}
+        known = {r["sha"] or r["id"] for r in db().execute("SELECT id, sha FROM games WHERE present=1")}
         results = []
         for f in files[:200]:
             name = f.filename or "arquivo"
@@ -588,7 +639,7 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
     def game_json(r, ug=None, cm=None):
         ug = ug or {}
         return {"id": r["id"], "title": r["title"], "author": r["author"], "manual": bool(r["title_manual"]), "kind": r["kind"],
-                "tags": [t for t in (r["tags"] or "").split(",") if t],
+                "tags": [t for t in (r["tags"] or "").split(",") if t], "v": r["sha"] or r["id"],
                 "compat": (cm or {}).get(r["id"], {}), "favorite": bool(ug.get("favorite")),
                 "status": ug.get("status") or "", "seconds": ug.get("seconds") or 0,
                 "last_played": ug.get("last_played") or 0, "notes": ug.get("notes") or "",

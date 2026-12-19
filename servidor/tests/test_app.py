@@ -649,3 +649,135 @@ def test_compat_levels_reset_and_validation(env):
     assert len([x for x in c.get("/api/games").get_json()["games"] if x["id"] == g][0]["compat"]["nativo"]["note"]) == 200
     assert c.put("/api/games/%s/compat" % g, json={"level": "nao_testado"}, headers=H).get_json()["compat"] == {}
     assert c.put("/api/games/naoexiste/compat", json={"level": "perfeito"}, headers=H).status_code == 404
+
+
+def _gid_by_title(c, t):
+    return [x["id"] for x in c.get("/api/games").get_json()["games"] if x["title"] == t]
+
+
+def _p8(title, extra=""):
+    return "pico-8 cartridge\n__lua__\n-- %s\n-- by zep\n%s\n" % (title, extra)
+
+
+def test_replaced_file_same_name_keeps_game_and_user_data(env):
+    app, c, tmp = env
+    setup_admin(c)
+    f = tmp / "carts" / "racer.p8"
+    f.write_text(_p8("racer", "v=1"))
+    c.post("/api/admin/scan", headers=H)
+    g = _gid_by_title(c, "Racer")[0]
+    c.put("/api/games/%s/state" % g, json={"favorite": True}, headers=H)
+    c.put("/api/games/%s/save" % g, json=save_body("progresso"), headers=H)
+    cid = c.post("/api/collections", json={"name": "Corrida"}, headers=H).get_json()["id"]
+    c.put("/api/collections/%d/games/%s" % (cid, g), headers=H)
+    c.put("/api/games/%s/compat" % g, json={"level": "perfeito"}, headers=H)
+    c.post("/api/games/%s/export" % g, headers=H)
+    assert (tmp / "data" / "exports" / g / "game.html").is_file()
+    old_v = [x for x in c.get("/api/games").get_json()["games"] if x["id"] == g][0]["v"]
+    f.write_text(_p8("racer turbo", "v=2 cartdata('r')"))           # versao nova, mesmo nome de arquivo
+    os.utime(f, (9, 9))
+    c.post("/api/admin/scan", headers=H)
+    games = c.get("/api/games").get_json()["games"]
+    me = [x for x in games if x["id"] == g]
+    assert len(me) == 1 and me[0]["title"] == "Racer Turbo" and me[0]["tags"] == ["save"] and me[0]["favorite"]
+    assert me[0]["v"] != old_v and me[0]["compat"]["nativo"]["level"] == "perfeito"
+    assert c.get("/api/games/%s/save" % g).get_json()["exists"]
+    assert c.get("/api/collections").get_json()["collections"][0]["games"] == [g]
+    assert not (tmp / "data" / "exports" / g).exists()               # exportacao antiga apagada
+    assert len([x for x in games if x["title"].startswith("Racer")]) == 1   # ("Pico Racer" do fixture e outro jogo)
+
+
+def test_new_version_with_new_filename_same_title_keeps_game(env):
+    app, c, tmp = env
+    setup_admin(c)
+    (tmp / "carts" / "celeste-1.p8").write_text(_p8("celeste", "v=1"))
+    c.post("/api/admin/scan", headers=H)
+    g = _gid_by_title(c, "Celeste")[0]
+    c.put("/api/games/%s/state" % g, json={"favorite": True}, headers=H)
+    (tmp / "carts" / "celeste-1.p8").unlink()
+    (tmp / "carts" / "celeste-2.p8").write_text(_p8("celeste", "v=2"))
+    c.post("/api/admin/scan", headers=H)
+    assert _gid_by_title(c, "Celeste") == [g]
+    assert [x for x in c.get("/api/games").get_json()["games"] if x["id"] == g][0]["favorite"]
+
+
+def test_title_match_only_when_unique(env):
+    app, c, tmp = env
+    setup_admin(c)
+    (tmp / "carts" / "a1.p8").write_text(_p8("tetris", "a"))
+    c.post("/api/admin/scan", headers=H)
+    g = _gid_by_title(c, "Tetris")[0]
+    (tmp / "carts" / "a1.p8").unlink()
+    (tmp / "carts" / "b1.p8").write_text(_p8("tetris", "b"))
+    (tmp / "carts" / "b2.p8").write_text(_p8("tetris", "c"))      # dois candidatos: nao adivinha
+    c.post("/api/admin/scan", headers=H)
+    ids = _gid_by_title(c, "Tetris")
+    assert len(ids) == 2 and g not in ids
+
+
+def test_filename_titles_are_not_used_as_clue(env):
+    app, c, tmp = env
+    setup_admin(c)
+    (tmp / "carts" / "jogo.p8").write_text("pico-8 cartridge\n__lua__\nx=1\n")
+    c.post("/api/admin/scan", headers=H)
+    g = _gid_by_title(c, "Jogo")[0]
+    (tmp / "carts" / "jogo.p8").unlink()
+    (tmp / "pasta").mkdir(exist_ok=True)
+    (tmp / "carts" / "sub" / "jogo.p8").write_text("pico-8 cartridge\n__lua__\nx=2\n")   # outro jogo sem titulo, mesmo nome
+    c.post("/api/admin/scan", headers=H)
+    assert _gid_by_title(c, "Jogo") != [g]
+
+
+def test_moved_file_keeps_game(env):
+    app, c, tmp = env
+    setup_admin(c)
+    g = _gid_by_title(c, "Driftmania 5")[0]
+    c.put("/api/games/%s/state" % g, json={"status": "concluido"}, headers=H)
+    (tmp / "carts" / "driftmania-5.p8.png").rename(tmp / "carts" / "sub" / "drift.p8.png")
+    (tmp / "carts" / "sub" / "copia.p8.png").unlink()
+    c.post("/api/admin/scan", headers=H)
+    me = [x for x in c.get("/api/games").get_json()["games"] if x["id"] == g]
+    assert len(me) == 1 and me[0]["status"] == "concluido"
+
+
+def test_old_content_readded_gets_new_id(env):
+    app, c, tmp = env
+    setup_admin(c)
+    f = tmp / "carts" / "x.p8"
+    old = _p8("xis", "1")
+    f.write_text(old)
+    c.post("/api/admin/scan", headers=H)
+    g = _gid_by_title(c, "Xis")[0]
+    f.write_text(_p8("xis dois", "2")); os.utime(f, (3, 3))
+    c.post("/api/admin/scan", headers=H)
+    (tmp / "carts" / "x_antigo.p8").write_text(old)              # a versao antiga volta como outro arquivo
+    c.post("/api/admin/scan", headers=H)
+    games = c.get("/api/games").get_json()["games"]
+    ids = [x["id"] for x in games]
+    assert len(ids) == len(set(ids))
+    assert [x["title"] for x in games if x["id"] == g] == ["Xis Dois"]
+    assert "Xis" in [x["title"] for x in games]
+
+
+def test_upload_dedup_uses_content_after_update(env):
+    app, c, tmp = env
+    setup_admin(c)
+    f = tmp / "carts" / "y.p8"
+    f.write_text(_p8("ypsilon", "1"))
+    c.post("/api/admin/scan", headers=H)
+    f.write_text(_p8("ypsilon", "2")); os.utime(f, (4, 4))
+    c.post("/api/admin/scan", headers=H)
+    r = up(c, ("y_novo.p8", _p8("ypsilon", "2").encode())).get_json()
+    assert r["results"][0]["status"] == "repetido"
+
+
+def test_sha_migration(tmp_path):
+    import sqlite3
+    d = tmp_path / "data"; d.mkdir()
+    db = sqlite3.connect(str(d / "picocluster.db"))
+    db.executescript("CREATE TABLE games(id TEXT PRIMARY KEY, title TEXT NOT NULL, relpath TEXT NOT NULL, kind TEXT NOT NULL,"
+                     " size INTEGER NOT NULL, mtime REAL NOT NULL, present INTEGER NOT NULL DEFAULT 1, added_at REAL NOT NULL);"
+                     "INSERT INTO games VALUES('abc123abc123','Velho','x.p8','p8',1,1,1,1);")
+    db.commit(); db.close()
+    create_app({"DATA": str(d), "CARTS": str(tmp_path / "nada"), "BIN": str(tmp_path), "SCAN_ON_START": False})
+    assert sqlite3.connect(str(d / "picocluster.db")).execute("SELECT sha FROM games").fetchone()[0] == "abc123abc123"
