@@ -270,3 +270,10 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - Feito: coluna games.sha (migracao sha=id), _scan_library reescrito em 5 passos (1 registro por conteudo; caminho; sha; titulo unico
   com arquivo antigo sumido, ignorando titulos que vieram do nome do arquivo e nomes manuais; novo). Conteudo mudou -> rele meta e apaga
   exports/<id>. Id novo nunca reaproveita um id existente. Envio compara sha. Capas com ?v=sha. 8 testes novos + 7 mutacoes; e2e ok.
+
+### 2026-12-19 17:03 - ITEM 10: toque como mouse e teclado virtual - EM ANDAMENTO
+- Plano: camada transparente sobre a tela do jogo (no pai) captura o toque e escreve `pico8_mouse = [x, y, botoes]` no iframe
+  (x,y em 0..127 - SUPOSICAO a confirmar com jogo real; o comentario do HTML exportado diz "X, Y e bitfield de botoes").
+  Toque = clique esquerdo, arrastar = segurando, segurar parado 500 ms = clique direito. Liga sozinho em jogo com tag Mouse em
+  aparelho de toque; interruptor no menu Home. Teclado: input escondido no pai, abre o teclado do celular; cada caractere vira
+  keydown/keypress/keyup sinteticos (keyCode/charCode) no documento do iframe; Enter/Backspace/setas via keydown.
