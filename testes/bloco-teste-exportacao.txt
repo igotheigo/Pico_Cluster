@@ -1,0 +1,62 @@
+# PicoCluster - teste de exportacao do PICO-8 (so le arquivos; cria apenas /root/pico8-teste)
+bash <<'INSTALAR'
+OUT=/root/pico8-teste
+CARTS=/root/media/roms/roms/pico
+echo "== Teste PicoCluster =="
+if command -v docker >/dev/null 2>&1; then :; else echo "ERRO: docker nao encontrado."; exit 1; fi
+ZIP=$(find /root /home /srv /mnt /opt /tmp -maxdepth 6 -name 'pico-8_0.2.5g_amd64.zip' 2>/dev/null | head -1)
+if [ -z "$ZIP" ]; then echo "ERRO: nao achei pico-8_0.2.5g_amd64.zip. Me diga onde ele esta."; exit 1; fi
+echo "Zip: $ZIP"
+if [ -d "$CARTS" ]; then :; else CARTS=$(find /root /srv /mnt /home -maxdepth 6 -type d -name pico 2>/dev/null | head -1); fi
+echo "Pasta de cartuchos: $CARTS"
+CART=$(find "$CARTS" -maxdepth 3 -name '*.p8.png' 2>/dev/null | head -1)
+if [ -z "$CART" ]; then CART=$(find "$CARTS" -maxdepth 3 -name '*.p8' 2>/dev/null | head -1); fi
+if [ -z "$CART" ]; then echo "ERRO: nenhum cartucho .p8 ou .p8.png em $CARTS"; exit 1; fi
+echo "Cartucho de teste: $CART"
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+mkdir -p "$TMP/pico" "$TMP/w" "$TMP/home"
+cp "$ZIP" "$TMP/p8.zip"
+case "$CART" in
+  *.p8.png) cp "$CART" "$TMP/w/cart.p8.png"; CN=cart.p8.png ;;
+  *) cp "$CART" "$TMP/w/cart.p8"; CN=cart.p8 ;;
+esac
+echo "-- 1/3 descompactando"
+docker run --rm -v "$TMP":/a python:3.13-alpine python -I -c "import zipfile; zipfile.ZipFile('/a/p8.zip').extractall('/a/pico')" < /dev/null
+BIN=$(find "$TMP/pico" -type f -name pico8 | head -1)
+if [ -z "$BIN" ]; then echo "ERRO: binario pico8 nao encontrado dentro do zip."; exit 1; fi
+BD=$(dirname "$BIN")
+chmod +x "$BIN"
+ls -1 "$BD" | sed 's/^/   no zip: /'
+echo "-- 2/3 exportando com o PICO-8 oficial (sem tela)"
+cat > "$TMP/run.sh" <<'RUN'
+cd /w
+export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+ldd /b/pico8 2>&1 | grep 'not found' | sed 's/^/   falta lib: /'
+try() {
+  rm -f /w/*.html /w/*.js
+  echo "   tentativa: $1"
+  timeout 90 /b/pico8 -home /h -root_path /w $2 > /w/log.txt 2>&1
+  echo "   saida: $?"
+  if ls /w/*.html >/dev/null 2>&1; then return 0; fi
+  return 1
+}
+try A "-x /w/$CN -export game.html" && exit 0
+try B "/w/$CN -export game.html" && exit 0
+try C "-x /w/$CN -export /w/game.html" && exit 0
+tail -5 /w/log.txt | sed 's/^/   log: /'
+exit 1
+RUN
+docker run --rm -e CN="$CN" -v "$BD":/b:ro -v "$TMP/w":/w -v "$TMP/home":/h -v "$TMP/run.sh":/run.sh:ro debian:bookworm-slim bash /run.sh < /dev/null
+echo "-- 3/3 conferindo"
+if ls "$TMP/w"/*.html >/dev/null 2>&1; then
+  rm -rf "$OUT"; mkdir -p "$OUT"
+  cp "$TMP/w"/*.html "$TMP/w"/*.js "$OUT"/ 2>/dev/null
+  echo "PRONTO: exportou. Arquivos em $OUT:"
+  ls -l "$OUT" | sed 's/^/   /'
+  echo "Para desfazer: rm -rf $OUT"
+else
+  echo "ATENCAO: nao exportou. Me cole tudo que apareceu acima."
+  echo "Nada foi criado alem de arquivos temporarios (ja apagados)."
+fi
+INSTALAR
