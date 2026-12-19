@@ -50,3 +50,9 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Status do binario e limpar cache | FEITO | nao mostra a versao do PICO-8 |
 | Blindagem de toque e tela | PARCIAL | sem rolagem/zoom no jogo; falta manter a tela acesa (Wake Lock) |
 | Tela de conflito de saves | FEITO | |
+
+## Pendencias anotadas
+| Problema | Observacao |
+|---|---|
+| Jogos de varios cartuchos (ex.: Into Ruins) | o 1o cartucho carrega o 2o (`load("#intoruins_main")`) -> "DOWNLOAD FAILED". Falta o 2o arquivo na pasta e falta exportar juntando cartuchos |
+| Jogos feitos no PICO-8 mais novo | alguns abrem com erro de sintaxe na 0.2.5g; resolve atualizando para 0.2.7 |

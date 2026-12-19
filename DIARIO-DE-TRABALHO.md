@@ -133,3 +133,12 @@ o que fez, como, problemas, próximo passo) e faça commit.
   automatico), varredura nao mexe em nome manual. Tela do jogo: botao Renomear (so admin) abre formulario no lugar do titulo; cartao da
   biblioteca atualiza na hora; selo "nome definido pelo admin"; "Usar nome automatico". Testes, mutacoes e e2e passam. Instalador fixado
   no commit do renomear.
+
+### 2026-12-19 15:12 - PENDENCIA anotada: jogos de varios cartuchos
+- Into Ruins: o cartucho de titulo faz load() do segundo (`#intoruins_main`); no navegador da "DOWNLOAD FAILED". Igor NAO tem o
+  `intoruins_main` na pasta. Para depois: exportar juntando cartuchos extras (PICO-8 aceita ate 15 no export) e testar se `load("#id")`
+  acha o cartucho embutido. Autor oferece `intoruins_offline_carts.zip` no topico do BBS (tid=49928).
+
+### 2026-12-19 15:12 - ITEM 2: tela sempre acesa - EM ANDAMENTO
+- Wake Lock API so existe em contexto seguro (https/localhost); o PicoCluster e http://100.80.17.50 -> usar Wake Lock se houver,
+  senao video mudo e invisivel em loop (tecnica do NoSleep). Ajuste por aparelho, ligado por padrao. Ideia futura: https via Tailscale.
