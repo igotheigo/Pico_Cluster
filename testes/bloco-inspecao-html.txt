@@ -1,0 +1,15 @@
+# PicoCluster - inspeciona o HTML exportado (so le /root/pico8-teste; nao muda nada)
+bash <<'INSTALAR'
+D=/root/pico8-teste
+if [ -f "$D/game.html" ] && [ -f "$D/game.js" ]; then :; else echo "ERRO: faltam game.html/game.js em $D"; exit 1; fi
+echo "== game.html: tamanho e trechos importantes =="
+wc -c "$D/game.html" "$D/game.js"
+grep -n -o -i -E '.{0,70}(indexeddb|idbfs|localstorage|appdata|cartdata|pico8_[a-z_]+|Module\[.[a-z_]+.\]).{0,70}' "$D/game.html" | head -60
+echo "== game.js: ocorrencias de armazenamento =="
+for K in IDBFS indexedDB localStorage /appdata cartdata '\.p8d' syncfs pico8_gpio pico8_buttons; do
+  N=$(grep -o -E "$K" "$D/game.js" | wc -l)
+  echo "   $K: $N"
+done
+grep -o -E '.{0,80}(IDBFS.{0,3}mount|syncfs|/appdata|\.p8d).{0,80}' "$D/game.js" | head -25
+echo "== PRONTO (nada foi alterado) =="
+INSTALAR

@@ -11,8 +11,8 @@ o que fez, como, problemas, próximo passo) e faça commit.
 
 ## Estado atual
 
-- Fase: bloco de teste de exportação entregue ao Igor; aguardando o resultado dele.
-- Próximo passo: ler a saída do teste. Se exportou, inspecionar o HTML (como guarda o cartdata) e começar o serviço. Se não, ajustar flags/libs.
+- Fase: exportação headless VALIDADA. Bloco de inspeção do HTML entregue; aguardando a saída.
+- Próximo passo: com a saída, descobrir como o HTML guarda o cartdata (IDBFS/localStorage) e desenhar a sincronização; depois montar o serviço.
 - Pendências com Igor: caminho exato do zip do PICO-8 na VM (se não souber, o bloco procura).
 
 ## Registro
@@ -34,3 +34,9 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - Verificado: sintaxe, so ASCII, sem `!`, sem TAB/CR, 2,8 KB; simulacao com docker falso (sucesso e falha). NAO feito:
   bateria de colagem em pty e mutacao (bloco e so de leitura/diagnostico). Nao testado com o PICO-8 real.
 - Igor repetiu os caminhos: cartuchos em `root/media/roms/roms/pico`; zip enviado (caminho exato nao informado, o bloco procura).
+- RESULTADO DO TESTE (Igor, 19/12): funcionou na 1a tentativa (`-x cart -export game.html`, cwd=/w, imagem debian:bookworm-slim).
+  Cartucho driftmania-5.p8.png -> game.html (49 KB) + game.js (1,6 MB), em `/root/pico8-teste` na VM.
+  Zip esta em `/root/media/pico-8_0.2.5g_amd64.zip`. O zip tem tambem `pico8_dyn` (binario dinamico) alem do `pico8`.
+  Nenhuma lib faltando foi reportada. Exportacao no Docker e viavel.
+- Criado `testes/bloco-inspecao-html.txt` (somente leitura): lista trechos de storage (IDBFS, indexedDB, localStorage,
+  /appdata, cartdata, syncfs) no game.html/game.js. Simulado com arquivos falsos; nao rodado no real ainda.
