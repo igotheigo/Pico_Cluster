@@ -241,8 +241,13 @@ o que fez, como, problemas, próximo passo) e faça commit.
   emoji: ⚪ Nao testado (padrao) / 🔴 Nao funciona / 🟡 Funciona com falhas (+ observacao opcional) / 🟢 Perfeito. Hoje so o nucleo
   nativo; cada emulador futuro ganha sua avaliacao.
 
-### 2026-12-19 16:32 - ITEM 8: avaliacao de compatibilidade + papel Curador - EM ANDAMENTO
+### 2026-12-19 16:32 - ITEM 8: avaliacao de compatibilidade + papel Curador - FEITO, aguardando teste do Igor
 - Igor aprovou, com carinhas: 🤔 Nao testado / 😵 Nao funciona / 😕 Funciona com falhas (+ observacao) / 😄 Perfeito.
 - Novo papel "Curador" (users.curator): avalia compatibilidade; NAO mexe em usuarios, senhas, configuracoes. Admin liga/desliga
   na lista de usuarios. Admin tambem pode avaliar. Tabela compat(game_id, core, level, note, updated_by, updated_at); hoje core
   'nativo'. Selo no cartao, secao na tela do jogo, filtros na biblioteca.
+- Feito: users.curator (migracao), public_user com curator/can_rate, need_rater (admin ou curador); PUT /api/games/<id>/compat
+  {core:'nativo', level, note<=200}; "nao_testado" apaga o registro; game_json.compat por nucleo (nivel, observacao, por quem, quando).
+  UI: selo de carinha no cartao (so avaliados), filtros por nivel (com contagem), secao na tela do jogo (todos veem; admin/curador
+  avaliam com 4 botoes + observacao salva ao sair do campo), Admin: pill curador, Tornar/Remover curador, checkbox Curador ao criar.
+  Testes API (curador avalia; 403 em tudo de admin incl. renomear; comum so ve), mutacoes, e2e (admin, curador, comum).

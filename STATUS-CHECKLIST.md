@@ -51,6 +51,14 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Blindagem de toque e tela | FEITO | sem rolagem/zoom no jogo; tela acesa durante o jogo (Wake Lock em https, video mudo em http), ajuste por aparelho |
 | Tela de conflito de saves | FEITO | |
 
+## Extras pedidos pelo Igor
+| Item | Status | Observacao |
+|---|---|---|
+| Renomear jogo (admin) | FEITO | nome manual nao e sobrescrito |
+| Avaliacao de compatibilidade por emulador | FEITO | 🤔 Nao testado, 😵 Nao funciona, 😕 Funciona com falhas (+ observacao), 😄 Perfeito; selo, filtro |
+| Papel Curador | FEITO | avalia compatibilidade; sem poderes de admin |
+| Filtro "Melhores" e Loja com Melhores/Novos | FALTA | junto com a integracao da Lexaloffle |
+
 ## Pendencias anotadas
 | Problema | Observacao |
 |---|---|
