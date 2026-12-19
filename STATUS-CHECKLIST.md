@@ -59,6 +59,7 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Papel Curador | FEITO | avalia compatibilidade; sem poderes de admin |
 | Cartucho substituido continua o mesmo jogo | FEITO | mesmo caminho, arquivo movido ou versao nova com mesmo titulo; saves/favoritos/colecoes ficam |
 | Filtro "Melhores" e Loja com Melhores/Novos | FALTA | junto com a integracao da Lexaloffle |
+| Filtros novos | FALTA | LCD, Game Boy verde, Brilho, So linhas; depois Suave HD (xBR), CRT arcade/NTSC |
 
 ## Pendencias anotadas
 | Problema | Observacao |

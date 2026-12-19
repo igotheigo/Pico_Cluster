@@ -298,3 +298,12 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - 17:23 Igor: filtros "rodaram simplesmente perfeito" no PICO-8 real (a leitura do #canvas do iframe funciona). Perguntou por mais
   filtros retro; sugeridos: LCD de portatil (grade + rastro), Game Boy verde (paleta de 4 tons), Suave HD (xBR), Brilho/bloom,
   CRT arcade/NTSC. Aguardando ele escolher.
+
+### 2026-12-19 17:26 - PARA DEPOIS: filtros novos (Igor pediu para anotar)
+- Rapidos: LCD de portatil (grade + rastro), Game Boy verde (4 tons), Brilho/bloom, So linhas. Depois: Suave HD (xBR), CRT arcade/NTSC.
+
+### 2026-12-19 17:26 - ITEM 12: leitor de musicas dos cartuchos no lobby - EM ANDAMENTO
+- Plano: cartinfo.read_audio (ROM 0x3100 musica 64x4 bytes; 0x3200 sfx 64x68 bytes; .p8: secoes __sfx__/__music__ em hex);
+  META_V=3 marca tag oculta "musica"; API /api/games/<id>/audio e /api/music/pick. Front: static/music.js com sintetizador proprio
+  (8 ondas, efeitos), render do trecho da musica em buffer e loop no ponto de "loop start"; mini-player de vidro (titulo, mudo,
+  proxima); comeca suave no 1o toque; pausa no jogo; ajuste da conta para desligar; mudo guardado por aparelho.
