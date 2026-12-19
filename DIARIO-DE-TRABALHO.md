@@ -156,7 +156,11 @@ o que fez, como, problemas, próximo passo) e faça commit.
   (~27-57 px/s), e o "reduzir movimento" do sistema NAO para mais as estrelas (decisao do Igor); so o ajuste "Reduzir movimento" do
   PicoCluster para (ficam paradas e visiveis). e2e mede que 100% das estrelas andam > 15 px em 1 s.
 
-### 2026-12-19 15:24 - ITEM 3: analogico no lugar do D-pad - EM ANDAMENTO
+### 2026-12-19 15:24 - ITEM 3: analogico no lugar do D-pad - FEITO, aguardando teste do Igor
 - Igor aprovou as estrelas ("ficou top"). Plano: ajuste por aparelho `stick` (dpad|analog), elemento `.stick` (base + botao) no mesmo
   lugar do D-pad, 2 estilos de vidro, botao segue o dedo 1:1 limitado ao raio, 8 direcoes com zona morta, volta ao centro com mola
   ao soltar (APPLE.md 2/3/4), vibracao ao mudar de direcao. Troca em Ajustes e no menu Home.
+- Feito: `.stick` (base + botao) no lugar do D-pad; classe `pad-analog` no #player; ajuste `stick` (dpad|analog) em Ajustes e no menu
+  Home. Botao segue o dedo 1:1 limitado a 48% do raio, zona morta 35% do curso, 8 direcoes (mesma funcao do D-pad: dirFromVector),
+  volta ao centro com animacao a partir da posicao atual (sem animacao com Reduzir movimento). e2e (retrato e paisagem): direita=R,
+  diagonal=L+U, centro=nada, soltar=nada, botao preso na base e volta ao centro. Instalador fixado no novo commit.

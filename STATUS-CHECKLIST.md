@@ -16,8 +16,8 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Lobby: jogando, concluidos, escolha do dia, estatisticas | FEITO | estatisticas: hoje, 7 dias, total, mais jogados (sem grafico) |
 | Esconder botoes com controle fisico + botao para esconder | FEITO | Automatico/Ligado/Desligado |
 | Dois estilos de botoes de vidro | FEITO | |
-| Botoes Pausa e Home | PARCIAL | feito: sair, tamanho, opacidade, inverter A/B; falta: turbo, analogico |
-| Trocar D-pad por analogico | FALTA | |
+| Botoes Pausa e Home | PARCIAL | feito: sair, tamanho, opacidade, inverter A/B, analogico; falta: turbo |
+| Trocar D-pad por analogico | FEITO | Ajustes e menu Home, por aparelho, 2 estilos de vidro, 8 direcoes |
 | Tamanho dos botoes pelo usuario | PARCIAL | tamanho e opacidade gerais; falta mover/ajustar cada botao |
 | Vibracao 10-15 ms | FEITO | 12 ms (iPhone/Safari nao suporta vibracao) |
 | Modo TV / navegacao so com controle | FALTA | |
