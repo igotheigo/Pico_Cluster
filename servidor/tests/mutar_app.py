@@ -1,0 +1,46 @@
+"""Mutacao: estraga UM ponto do app.py por vez; a bateria de testes tem de falhar."""
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = ROOT / "app.py"
+MUTS = [
+    ('if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.headers.get("X-PC") != "1":', 'if False:'),
+    ('if user_count() > 0:\n            abort(403, "O PicoCluster', 'if False:\n            abort(403, "O PicoCluster'),
+    ('and admins_left(excluding=uid) == 0', 'and False'),
+    ('if not u["active"]:\n            abort(403, "Conta inativa', 'if False:\n            abort(403, "Conta inativa'),
+    ('if u is None or not u["active"]:', 'if u is None:'),
+    ('if gid in seen_ids:', 'if False:'),
+    ('and not j.get("force")', 'and False'),
+    ('LIMIT ?)",', 'LIMIT 99)",'),
+    ('sec = max(0, min(sec, 600))', 'sec = max(0, sec)'),
+    ('need_admin()\n        j = body()\n        uid = make_user', 'need_user()\n        j = body()\n        uid = make_user'),
+    ('"SELECT * FROM saves WHERE user_id=? AND game_id=?", (u["id"], gid)).fetchone()\n        if r is None:\n            return jsonify({"exists": False})', '"SELECT * FROM saves WHERE game_id=?", (gid,)).fetchone()\n        if r is None:\n            return jsonify({"exists": False})'),
+    ('n >= 5 else 0', 'n >= 500 else 0'),
+    ('len(pw) < 6', 'len(pw) < 1'),
+    ('need_user()\n        gid = request.args.get("g", "")\n        game_row(gid)\n        if not export_ready(gid):\n            abort(404, "Jogo ainda', 'gid = request.args.get("g", "")\n        game_row(gid)\n        if not export_ready(gid):\n            abort(404, "Jogo ainda'),
+]
+orig = SRC.read_text()
+bak = ROOT / "app.py.orig"
+shutil.copy(SRC, bak)
+survivors = []
+try:
+    for old, new in MUTS:
+        if orig.count(old) != 1:
+            print("TRECHO NAO ACHADO (ajuste a mutacao):", old[:60].replace("\n", " "))
+            survivors.append(old)
+            continue
+        SRC.write_text(orig.replace(old, new))
+        r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", str(ROOT / "tests" / "test_app.py")],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if r.returncode == 0:
+            print("SOBREVIVEU:", old[:70].replace("\n", " "))
+            survivors.append(old)
+        else:
+            print("pega:", old[:70].replace("\n", " "))
+finally:
+    shutil.copy(bak, SRC)
+    bak.unlink()
+sys.exit(1 if survivors else 0)

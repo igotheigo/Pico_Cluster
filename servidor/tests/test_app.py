@@ -1,0 +1,318 @@
+import base64
+import json
+import os
+import stat
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from app import create_app  # noqa: E402
+
+H = {"X-PC": "1"}
+
+
+@pytest.fixture()
+def env(tmp_path):
+    carts = tmp_path / "carts"
+    (carts / "sub").mkdir(parents=True)
+    (carts / "driftmania-5.p8.png").write_bytes(b"\x89PNG-fake-1")
+    (carts / "sub" / "copia.p8.png").write_bytes(b"\x89PNG-fake-1")  # mesmo conteudo: nao duplica
+    (carts / "Celeste_Classic.p8").write_text("pico-8 cartridge\n")
+    pbin = tmp_path / "bin"
+    pbin.mkdir()
+    exe = pbin / "pico8"
+    exe.write_text('#!/bin/bash\nif [ "$FAKE_FAIL" = 1 ]; then echo boom; exit 1; fi\n'
+                   'for a in "$@"; do [ "$a" = "-export" ] && X=1; done\n'
+                   'if [ -n "$X" ]; then echo \'<html><script src="game.js"></script></html>\' > "$PWD/game.html"; echo js > "$PWD/game.js"; fi\n')
+    exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+    (pbin / "pico8.dat").write_text("dat")
+    app = create_app({"DATA": str(tmp_path / "data"), "CARTS": str(carts), "BIN": str(pbin), "TESTING": True})
+    return app, app.test_client(), tmp_path
+
+
+def setup_admin(c):
+    r = c.post("/api/setup", json={"username": "igor", "password": "segredo1"}, headers=H)
+    assert r.status_code == 200
+    return r
+
+
+def login(app, name, pw):
+    c = app.test_client()
+    r = c.post("/api/login", json={"username": name, "password": pw}, headers=H)
+    return c, r
+
+
+def gid(c):
+    return c.get("/api/games").get_json()["games"][0]["id"]
+
+
+def test_csrf_header_required(env):
+    app, c, _ = env
+    assert c.post("/api/setup", json={"username": "igor", "password": "segredo1"}).status_code == 403
+
+
+def test_first_access_creates_admin_once(env):
+    app, c, _ = env
+    assert c.get("/api/state").get_json()["setup_needed"] is True
+    setup_admin(c)
+    s = c.get("/api/state").get_json()
+    assert s["setup_needed"] is False and s["user"]["is_admin"] is True
+    assert c.post("/api/setup", json={"username": "x" * 5, "password": "segredo1"}, headers=H).status_code == 403
+
+
+def test_weak_password_and_bad_username(env):
+    app, c, _ = env
+    assert c.post("/api/setup", json={"username": "igor", "password": "123"}, headers=H).status_code == 400
+    assert c.post("/api/setup", json={"username": "a b", "password": "segredo1"}, headers=H).status_code == 400
+
+
+def test_login_logout_and_wrong_password(env):
+    app, c, _ = env
+    setup_admin(c)
+    c.post("/api/logout", headers=H)
+    assert c.get("/api/games").status_code == 401
+    assert login(app, "igor", "errada")[1].status_code == 401
+    c2, r = login(app, "IGOR", "segredo1")
+    assert r.status_code == 200 and c2.get("/api/games").status_code == 200
+
+
+def test_login_lockout_after_5_failures(env):
+    app, c, _ = env
+    setup_admin(c)
+    for _ in range(5):
+        login(app, "igor", "errada")
+    assert login(app, "igor", "segredo1")[1].status_code == 403
+
+
+def test_admin_user_management(env):
+    app, c, _ = env
+    setup_admin(c)
+    r = c.post("/api/admin/users", json={"username": "ana", "password": "senha123"}, headers=H)
+    assert r.status_code == 200
+    uid = r.get_json()["id"]
+    assert c.post("/api/admin/users", json={"username": "ana", "password": "senha123"}, headers=H).status_code == 409
+    ana, _ = login(app, "ana", "senha123")
+    assert ana.get("/api/admin/users").status_code == 403
+    assert c.patch("/api/admin/users/%d" % uid, json={"active": False}, headers=H).status_code == 200
+    assert login(app, "ana", "senha123")[1].status_code == 403
+    assert c.patch("/api/admin/users/%d" % uid, json={"active": True, "password": "novasenha"}, headers=H).status_code == 200
+    assert login(app, "ana", "novasenha")[1].status_code == 200
+
+
+def test_inactivated_user_session_dies(env):
+    app, c, _ = env
+    setup_admin(c)
+    uid = c.post("/api/admin/users", json={"username": "ana", "password": "senha123"}, headers=H).get_json()["id"]
+    ana, _ = login(app, "ana", "senha123")
+    c.patch("/api/admin/users/%d" % uid, json={"active": False}, headers=H)
+    assert ana.get("/api/games").status_code == 401
+
+
+def test_cannot_remove_last_admin(env):
+    app, c, _ = env
+    setup_admin(c)
+    me = c.get("/api/state").get_json()["user"]["id"]
+    assert c.patch("/api/admin/users/%d" % me, json={"active": False}, headers=H).status_code == 409
+    assert c.patch("/api/admin/users/%d" % me, json={"is_admin": False}, headers=H).status_code == 409
+
+
+def test_open_signup_toggle(env):
+    app, c, _ = env
+    setup_admin(c)
+    anon = app.test_client()
+    assert anon.post("/api/signup", json={"username": "visita", "password": "senha123"}, headers=H).status_code == 403
+    c.put("/api/admin/settings", json={"signup_open": True}, headers=H)
+    assert anon.post("/api/signup", json={"username": "visita", "password": "senha123"}, headers=H).status_code == 200
+    assert anon.get("/api/admin/users").status_code == 403
+
+
+def test_change_password(env):
+    app, c, _ = env
+    setup_admin(c)
+    assert c.post("/api/me/password", json={"old": "x", "new": "novasenha"}, headers=H).status_code == 401
+    assert c.post("/api/me/password", json={"old": "segredo1", "new": "novasenha"}, headers=H).status_code == 200
+    assert login(app, "igor", "novasenha")[1].status_code == 200
+
+
+def test_library_scan_dedup_and_titles(env):
+    app, c, _ = env
+    setup_admin(c)
+    games = c.get("/api/games").get_json()["games"]
+    assert len(games) == 2  # a copia identica nao entra
+    assert {g["title"] for g in games} == {"Driftmania 5", "Celeste Classic"}
+
+
+def test_scan_marks_missing(env):
+    app, c, tmp = env
+    setup_admin(c)
+    (tmp / "carts" / "Celeste_Classic.p8").unlink()
+    assert c.post("/api/admin/scan", headers=H).get_json()["ok"]
+    assert len(c.get("/api/games").get_json()["games"]) == 1
+
+
+def test_cover_png_and_placeholder(env):
+    app, c, _ = env
+    setup_admin(c)
+    for g in c.get("/api/games").get_json()["games"]:
+        r = c.get("/api/games/%s/cover" % g["id"])
+        assert r.status_code == 200
+        assert r.mimetype in ("image/png", "image/svg+xml")
+
+
+def test_favorite_status_and_isolation_between_users(env):
+    app, c, _ = env
+    setup_admin(c)
+    g = gid(c)
+    c.post("/api/admin/users", json={"username": "ana", "password": "senha123"}, headers=H)
+    assert c.put("/api/games/%s/state" % g, json={"favorite": True, "status": "concluido", "notes": "fase 3"}, headers=H).status_code == 200
+    assert c.put("/api/games/%s/state" % g, json={"status": "invalido"}, headers=H).status_code == 400
+    mine = [x for x in c.get("/api/games").get_json()["games"] if x["id"] == g][0]
+    assert mine["favorite"] and mine["status"] == "concluido" and mine["notes"] == "fase 3"
+    ana, _ = login(app, "ana", "senha123")
+    hers = [x for x in ana.get("/api/games").get_json()["games"] if x["id"] == g][0]
+    assert not hers["favorite"] and hers["status"] == ""
+
+
+def test_playtime_and_lobby(env):
+    app, c, _ = env
+    setup_admin(c)
+    g = gid(c)
+    c.post("/api/games/%s/playtime" % g, json={"seconds": 30}, headers=H)
+    c.post("/api/games/%s/playtime" % g, json={"seconds": 99999}, headers=H)  # limitado a 600
+    L = c.get("/api/lobby").get_json()
+    assert L["stats"]["total"] == 630 and L["stats"]["today"] == 630
+    assert L["playing"][0]["id"] == g and L["daily_pick"] is not None
+
+
+def test_export_and_frame_path(env):
+    app, c, _ = env
+    setup_admin(c)
+    g = gid(c)
+    assert c.get("/frame/game.html?g=" + g).status_code == 404
+    assert c.post("/api/games/%s/export" % g, headers=H).status_code == 200
+    r = c.get("/frame/game.html?g=" + g)
+    assert r.status_code == 200 and ("/frame/game.js?g=" + g) in r.get_data(as_text=True)
+    assert c.get("/frame/game.js?g=" + g).status_code == 200
+    anon = app.test_client()
+    assert anon.get("/frame/game.html?g=" + g).status_code == 401
+
+
+def test_export_failure_reports_error(env, monkeypatch):
+    app, c, _ = env
+    setup_admin(c)
+    monkeypatch.setenv("FAKE_FAIL", "1")
+    r = c.post("/api/games/%s/export" % gid(c), headers=H)
+    assert r.status_code == 500 and "falhou" in r.get_json()["error"]
+
+
+def test_export_without_binary(env):
+    app, c, tmp = env
+    setup_admin(c)
+    (tmp / "bin" / "pico8").unlink()
+    r = c.post("/api/games/%s/export" % gid(c), headers=H)
+    assert r.status_code == 500 and "nao encontrado" in r.get_json()["error"]
+
+
+def save_body(text, base=0, force=False):
+    return {"db": "/user_data", "base_updated_at": base, "force": force,
+            "files": [{"path": "/user_data/cdata/a.p8d", "mode": 33206, "timestamp": 1, "b64": base64.b64encode(text.encode()).decode()}]}
+
+
+def test_save_roundtrip_per_user(env):
+    app, c, _ = env
+    setup_admin(c)
+    g = gid(c)
+    assert c.get("/api/games/%s/save" % g).get_json() == {"exists": False}
+    r = c.put("/api/games/%s/save" % g, json=save_body("um"), headers=H)
+    assert r.status_code == 200
+    got = c.get("/api/games/%s/save" % g).get_json()
+    assert got["exists"] and got["db"] == "/user_data" and got["files"][0]["path"].endswith("a.p8d")
+    c.post("/api/admin/users", json={"username": "ana", "password": "senha123"}, headers=H)
+    ana, _ = login(app, "ana", "senha123")
+    assert ana.get("/api/games/%s/save" % g).get_json() == {"exists": False}
+
+
+def test_save_conflict_and_force(env):
+    app, c, _ = env
+    setup_admin(c)
+    g = gid(c)
+    t1 = c.put("/api/games/%s/save" % g, json=save_body("um"), headers=H).get_json()["updated_at"]
+    r = c.put("/api/games/%s/save" % g, json=save_body("dois", base=0), headers=H)  # cliente desatualizado
+    assert r.status_code == 409 and r.get_json()["server_updated_at"] == t1
+    assert c.put("/api/games/%s/save" % g, json=save_body("dois", base=t1), headers=H).status_code == 200
+    assert c.put("/api/games/%s/save" % g, json=save_body("tres", base=0, force=True), headers=H).status_code == 200
+
+
+def test_save_backups_limited_and_restore(env):
+    app, c, _ = env
+    setup_admin(c)
+    g = gid(c)
+    base = 0
+    for i in range(8):
+        base = c.put("/api/games/%s/save" % g, json=save_body("v%d" % i, base=base), headers=H).get_json()["updated_at"]
+    bk = c.get("/api/games/%s/save/backups" % g).get_json()["backups"]
+    assert len(bk) == 5
+    assert c.post("/api/games/%s/save/restore/%d" % (g, bk[-1]["id"]), headers=H).status_code == 200
+    got = c.get("/api/games/%s/save" % g).get_json()
+    assert base64.b64decode(got["files"][0]["b64"]).decode() == "v2"  # o mais antigo guardado
+
+
+def test_save_rejects_garbage_and_huge(env):
+    app, c, _ = env
+    setup_admin(c)
+    g = gid(c)
+    assert c.put("/api/games/%s/save" % g, json={"files": "x"}, headers=H).status_code == 400
+    huge = save_body("x" * (5 * 1024 * 1024))
+    assert c.put("/api/games/%s/save" % g, json=huge, headers=H).status_code in (413,)
+
+
+def test_saves_zip_export(env):
+    import io, zipfile
+    app, c, _ = env
+    setup_admin(c)
+    g = gid(c)
+    c.put("/api/games/%s/save" % g, json=save_body("conteudo"), headers=H)
+    r = c.get("/api/me/saves.zip")
+    z = zipfile.ZipFile(io.BytesIO(r.data))
+    assert any(z.read(n) == b"conteudo" for n in z.namelist())
+
+
+def test_prefs(env):
+    app, c, _ = env
+    setup_admin(c)
+    assert c.put("/api/me/prefs", json={"theme": "picocluster", "library_size": "G", "reduce_motion": True}, headers=H).status_code == 200
+    assert c.get("/api/me/prefs").get_json()["theme"] == "picocluster"
+    assert c.put("/api/me/prefs", json={"theme": "rosa"}, headers=H).status_code == 400
+
+
+def test_admin_status_and_clear_cache(env):
+    app, c, _ = env
+    setup_admin(c)
+    g = gid(c)
+    c.post("/api/games/%s/export" % g, headers=H)
+    s = c.get("/api/admin/status").get_json()
+    assert s["pico8"] and s["pico8_dat"] and s["exports"] == 1
+    c.post("/api/admin/clear-cache", headers=H)
+    assert c.get("/api/admin/status").get_json()["exports"] == 0
+
+
+def test_non_admin_cannot_create_or_edit_users(env):
+    app, c, _ = env
+    setup_admin(c)
+    c.post("/api/admin/users", json={"username": "ana", "password": "senha123"}, headers=H)
+    ana, _ = login(app, "ana", "senha123")
+    assert ana.post("/api/admin/users", json={"username": "bob", "password": "senha123"}, headers=H).status_code == 403
+    assert ana.patch("/api/admin/users/1", json={"active": False}, headers=H).status_code == 403
+    assert ana.put("/api/admin/settings", json={"signup_open": True}, headers=H).status_code == 403
+    assert ana.post("/api/admin/scan", headers=H).status_code == 403
+    assert ana.post("/api/admin/clear-cache", headers=H).status_code == 403
+
+
+def test_duplicate_keeps_first_path(env):
+    app, c, _ = env
+    setup_admin(c)
+    g = [x for x in c.get("/api/games").get_json()["games"] if x["title"] == "Driftmania 5"][0]["id"]
+    r = c.get("/api/games/%s/download" % g)
+    assert "driftmania-5.p8.png" in r.headers["Content-Disposition"]

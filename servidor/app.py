@@ -1,0 +1,732 @@
+"""PicoCluster - servidor. Biblioteca, usuarios, saves e exportacao do PICO-8 nativo.
+
+O jogo roda no NAVEGADOR (HTML exportado pelo PICO-8 oficial). O servidor cuida de
+login, biblioteca, exportacao (cache) e saves por usuario e por jogo.
+Nenhum arquivo do PICO-8 e versionado: o binario e os cartuchos ficam so na VM.
+"""
+import base64
+import hashlib
+import io
+import json
+import os
+import random
+import re
+import secrets
+import shutil
+import sqlite3
+import subprocess
+import tempfile
+import threading
+import time
+import zipfile
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+from flask import Flask, Response, abort, g, jsonify, request, send_file, send_from_directory, session
+from werkzeug.security import check_password_hash, generate_password_hash
+
+HERE = Path(__file__).resolve().parent
+STATUSES = ("jogando", "concluido", "quero_jogar")
+THEMES = ("branco", "preto", "picocluster")
+USER_RE = re.compile(r"^[a-z0-9_.-]{3,32}$")
+MAX_SAVE_BYTES = 4 * 1024 * 1024
+KEEP_BACKUPS = 5
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users(
+  id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, pw_hash TEXT NOT NULL,
+  is_admin INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1,
+  prefs TEXT NOT NULL DEFAULT '{}', created_at REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS games(
+  id TEXT PRIMARY KEY, title TEXT NOT NULL, relpath TEXT NOT NULL, kind TEXT NOT NULL,
+  size INTEGER NOT NULL, mtime REAL NOT NULL, present INTEGER NOT NULL DEFAULT 1, added_at REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS user_games(
+  user_id INTEGER NOT NULL, game_id TEXT NOT NULL, favorite INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', seconds INTEGER NOT NULL DEFAULT 0,
+  last_played REAL NOT NULL DEFAULT 0, PRIMARY KEY(user_id, game_id));
+CREATE TABLE IF NOT EXISTS play_days(
+  user_id INTEGER NOT NULL, game_id TEXT NOT NULL, day TEXT NOT NULL, seconds INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(user_id, game_id, day));
+CREATE TABLE IF NOT EXISTS saves(
+  user_id INTEGER NOT NULL, game_id TEXT NOT NULL, updated_at REAL NOT NULL, data TEXT NOT NULL,
+  PRIMARY KEY(user_id, game_id));
+CREATE TABLE IF NOT EXISTS save_backups(
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, game_id TEXT NOT NULL, updated_at REAL NOT NULL, data TEXT NOT NULL);
+"""
+
+
+def create_app(config=None):
+    app = Flask(__name__, static_folder=None)
+    cfg = {
+        "DATA": os.environ.get("PICO_DATA", "/data"),
+        "CARTS": os.environ.get("PICO_CARTS", "/carts"),
+        "BIN": os.environ.get("PICO_BIN", "/pico8"),
+        "EXPORT_TIMEOUT": 120,
+        "SCAN_ON_START": True,
+    }
+    cfg.update(config or {})
+    app.config.update(cfg)
+    data = Path(cfg["DATA"])
+    for sub in ("exports", "tmp"):
+        (data / sub).mkdir(parents=True, exist_ok=True)
+    key_file = data / "secret.key"
+    if not key_file.exists():
+        key_file.write_text(secrets.token_hex(32))
+        os.chmod(key_file, 0o600)
+    app.secret_key = key_file.read_text().strip()
+    app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
+                      PERMANENT_SESSION_LIFETIME=60 * 60 * 24 * 30, MAX_CONTENT_LENGTH=8 * 1024 * 1024)
+    locks = {}
+    fails = {}
+    glock = threading.Lock()
+
+    # ---------------- banco ----------------
+    def db():
+        if "db" not in g:
+            g.db = sqlite3.connect(str(data / "picocluster.db"), timeout=15)
+            g.db.row_factory = sqlite3.Row
+            g.db.execute("PRAGMA foreign_keys=ON")
+        return g.db
+
+    @app.teardown_appcontext
+    def close_db(_exc):
+        d = g.pop("db", None)
+        if d is not None:
+            d.close()
+
+    with sqlite3.connect(str(data / "picocluster.db")) as c0:
+        c0.executescript(SCHEMA)
+        c0.execute("PRAGMA journal_mode=WAL")
+
+    def setting(key, default=""):
+        r = db().execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+        return r["value"] if r else default
+
+    def set_setting(key, value):
+        db().execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                     (key, str(value)))
+        db().commit()
+
+    # ---------------- auth ----------------
+    def current_user():
+        uid = session.get("uid")
+        if not uid:
+            return None
+        u = db().execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+        if u is None or not u["active"]:
+            session.clear()
+            return None
+        return u
+
+    def public_user(u):
+        return {"id": u["id"], "username": u["username"], "is_admin": bool(u["is_admin"]),
+                "active": bool(u["active"]), "prefs": json.loads(u["prefs"] or "{}")}
+
+    def need_user():
+        u = current_user()
+        if u is None:
+            abort(401)
+        return u
+
+    def need_admin():
+        u = need_user()
+        if not u["is_admin"]:
+            abort(403)
+        return u
+
+    @app.before_request
+    def csrf():
+        if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.headers.get("X-PC") != "1":
+            abort(403)
+
+    @app.errorhandler(400)
+    @app.errorhandler(401)
+    @app.errorhandler(403)
+    @app.errorhandler(404)
+    @app.errorhandler(409)
+    @app.errorhandler(413)
+    def err(e):
+        return jsonify({"error": getattr(e, "description", str(e)), "code": e.code}), e.code
+
+    def body():
+        j = request.get_json(silent=True)
+        if not isinstance(j, dict):
+            abort(400, "JSON invalido")
+        return j
+
+    def clean_user(name):
+        name = (name or "").strip().lower()
+        if not USER_RE.match(name):
+            abort(400, "Usuario: 3 a 32 caracteres (letras, numeros, ponto, hifen, sublinhado).")
+        return name
+
+    def clean_pw(pw):
+        if not isinstance(pw, str) or len(pw) < 6:
+            abort(400, "A senha precisa ter pelo menos 6 caracteres.")
+        if len(pw) > 200:
+            abort(400, "Senha longa demais.")
+        return pw
+
+    def user_count():
+        return db().execute("SELECT COUNT(*) c FROM users").fetchone()["c"]
+
+    def make_user(name, pw, admin=False):
+        name, pw = clean_user(name), clean_pw(pw)
+        if db().execute("SELECT 1 FROM users WHERE username=?", (name,)).fetchone():
+            abort(409, "Esse usuario ja existe.")
+        cur = db().execute("INSERT INTO users(username,pw_hash,is_admin,created_at) VALUES(?,?,?,?)",
+                           (name, generate_password_hash(pw), 1 if admin else 0, time.time()))
+        db().commit()
+        return cur.lastrowid
+
+    def login_as(uid):
+        session.clear()
+        session["uid"] = uid
+        session.permanent = True
+
+    @app.get("/api/state")
+    def state():
+        u = current_user()
+        return jsonify({"setup_needed": user_count() == 0, "signup_open": setting("signup_open") == "1",
+                        "user": public_user(u) if u else None})
+
+    @app.post("/api/setup")
+    def setup():
+        if user_count() > 0:
+            abort(403, "O PicoCluster ja foi configurado.")
+        j = body()
+        uid = make_user(j.get("username"), j.get("password"), admin=True)
+        login_as(uid)
+        return jsonify({"ok": True})
+
+    @app.post("/api/login")
+    def login():
+        j = body()
+        name = (j.get("username") or "").strip().lower()
+        key = (request.remote_addr or "?", name)
+        with glock:
+            n, until = fails.get(key, (0, 0))
+            if until > time.time():
+                abort(403, "Muitas tentativas. Espere alguns minutos.")
+        u = db().execute("SELECT * FROM users WHERE username=?", (name,)).fetchone()
+        ok = u is not None and check_password_hash(u["pw_hash"], j.get("password") or "")
+        if not ok:
+            with glock:
+                n, _ = fails.get(key, (0, 0))
+                n += 1
+                fails[key] = (n, time.time() + 300 if n >= 5 else 0)
+            abort(401, "Usuario ou senha incorretos.")
+        if not u["active"]:
+            abort(403, "Conta inativa. Fale com o administrador.")
+        with glock:
+            fails.pop(key, None)
+        login_as(u["id"])
+        return jsonify({"ok": True})
+
+    @app.post("/api/logout")
+    def logout():
+        session.clear()
+        return jsonify({"ok": True})
+
+    @app.post("/api/signup")
+    def signup():
+        if setting("signup_open") != "1":
+            abort(403, "O cadastro aberto esta desligado.")
+        j = body()
+        login_as(make_user(j.get("username"), j.get("password")))
+        return jsonify({"ok": True})
+
+    @app.post("/api/me/password")
+    def my_password():
+        u = need_user()
+        j = body()
+        if not check_password_hash(u["pw_hash"], j.get("old") or ""):
+            abort(401, "Senha atual incorreta.")
+        db().execute("UPDATE users SET pw_hash=? WHERE id=?", (generate_password_hash(clean_pw(j.get("new"))), u["id"]))
+        db().commit()
+        return jsonify({"ok": True})
+
+    @app.get("/api/me/prefs")
+    def get_prefs():
+        return jsonify(json.loads(need_user()["prefs"] or "{}"))
+
+    @app.put("/api/me/prefs")
+    def put_prefs():
+        u = need_user()
+        j = body()
+        prefs = json.loads(u["prefs"] or "{}")
+        if "theme" in j:
+            if j["theme"] not in THEMES:
+                abort(400, "Tema invalido.")
+            prefs["theme"] = j["theme"]
+        if "library_size" in j:
+            if j["library_size"] not in ("P", "M", "G"):
+                abort(400, "Tamanho invalido.")
+            prefs["library_size"] = j["library_size"]
+        for k in ("reduce_transparency", "reduce_motion"):
+            if k in j:
+                prefs[k] = bool(j[k])
+        db().execute("UPDATE users SET prefs=? WHERE id=?", (json.dumps(prefs), u["id"]))
+        db().commit()
+        return jsonify(prefs)
+
+    # ---------------- admin ----------------
+    def admins_left(excluding=None):
+        q = "SELECT COUNT(*) c FROM users WHERE is_admin=1 AND active=1"
+        a = ()
+        if excluding is not None:
+            q += " AND id<>?"
+            a = (excluding,)
+        return db().execute(q, a).fetchone()["c"]
+
+    @app.get("/api/admin/users")
+    def admin_users():
+        need_admin()
+        rows = db().execute("SELECT * FROM users ORDER BY username").fetchall()
+        return jsonify({"users": [public_user(r) for r in rows], "signup_open": setting("signup_open") == "1"})
+
+    @app.post("/api/admin/users")
+    def admin_create_user():
+        need_admin()
+        j = body()
+        uid = make_user(j.get("username"), j.get("password"), admin=bool(j.get("is_admin")))
+        return jsonify({"ok": True, "id": uid})
+
+    @app.patch("/api/admin/users/<int:uid>")
+    def admin_patch_user(uid):
+        me = need_admin()
+        u = db().execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+        if u is None:
+            abort(404)
+        j = body()
+        new_admin = bool(j["is_admin"]) if "is_admin" in j else bool(u["is_admin"])
+        new_active = bool(j["active"]) if "active" in j else bool(u["active"])
+        if (not (new_admin and new_active)) and u["is_admin"] and u["active"] and admins_left(excluding=uid) == 0:
+            abort(409, "Precisa sobrar pelo menos um administrador ativo.")
+        db().execute("UPDATE users SET is_admin=?, active=? WHERE id=?", (int(new_admin), int(new_active), uid))
+        if j.get("password"):
+            db().execute("UPDATE users SET pw_hash=? WHERE id=?", (generate_password_hash(clean_pw(j["password"])), uid))
+        db().commit()
+        return jsonify({"ok": True})
+
+    @app.put("/api/admin/settings")
+    def admin_settings():
+        need_admin()
+        j = body()
+        if "signup_open" in j:
+            set_setting("signup_open", "1" if j["signup_open"] else "0")
+        return jsonify({"ok": True, "signup_open": setting("signup_open") == "1"})
+
+    @app.get("/api/admin/status")
+    def admin_status():
+        need_admin()
+        binp = Path(app.config["BIN"])
+        ex = data / "exports"
+        size = sum(f.stat().st_size for f in ex.rglob("*") if f.is_file())
+        return jsonify({"pico8": (binp / "pico8").is_file(), "pico8_dat": (binp / "pico8.dat").is_file(),
+                        "carts_dir": str(app.config["CARTS"]), "carts_dir_ok": Path(app.config["CARTS"]).is_dir(),
+                        "games": db().execute("SELECT COUNT(*) c FROM games WHERE present=1").fetchone()["c"],
+                        "exports": len([d for d in ex.iterdir() if d.is_dir()]), "exports_bytes": size})
+
+    @app.post("/api/admin/clear-cache")
+    def admin_clear_cache():
+        need_admin()
+        ex = data / "exports"
+        for d in list(ex.iterdir()):
+            shutil.rmtree(d, ignore_errors=True)
+        return jsonify({"ok": True})
+
+    # ---------------- biblioteca ----------------
+    def pretty_title(stem):
+        t = re.sub(r"\.p8(\.png)?$", "", stem, flags=re.I)
+        t = re.sub(r"[_]+", " ", t)
+        t = re.sub(r"(?<=\w)-(?=\w)", " ", t).strip()
+        return t.title() if t == t.lower() else t
+
+    def scan_library():
+        root = Path(app.config["CARTS"])
+        found = 0
+        c = sqlite3.connect(str(data / "picocluster.db"), timeout=15)
+        c.row_factory = sqlite3.Row
+        try:
+            known = {r["relpath"]: r for r in c.execute("SELECT * FROM games")}
+            seen_paths, seen_ids = set(), set()
+            files = []
+            if root.is_dir():
+                for p in root.rglob("*"):
+                    n = p.name.lower()
+                    if p.is_file() and (n.endswith(".p8.png") or n.endswith(".p8")):
+                        files.append(p)
+            for p in sorted(files):
+                rel = str(p.relative_to(root))
+                st = p.stat()
+                k = known.get(rel)
+                if k and k["size"] == st.st_size and abs(k["mtime"] - st.st_mtime) < 1e-3:
+                    gid = k["id"]
+                else:
+                    gid = hashlib.sha1(p.read_bytes()).hexdigest()[:12]
+                if gid in seen_ids:  # mesmo conteudo com outro nome: nao duplica
+                    continue
+                seen_ids.add(gid)
+                seen_paths.add(rel)
+                kind = "png" if p.name.lower().endswith(".png") else "p8"
+                if c.execute("SELECT 1 FROM games WHERE id=?", (gid,)).fetchone():
+                    c.execute("UPDATE games SET relpath=?, kind=?, size=?, mtime=?, present=1 WHERE id=?",
+                              (rel, kind, st.st_size, st.st_mtime, gid))
+                else:
+                    c.execute("INSERT INTO games(id,title,relpath,kind,size,mtime,added_at) VALUES(?,?,?,?,?,?,?)",
+                              (gid, pretty_title(p.name), rel, kind, st.st_size, st.st_mtime, time.time()))
+                    found += 1
+            if seen_ids:
+                c.execute("UPDATE games SET present=0 WHERE id NOT IN (%s)" % ",".join("?" * len(seen_ids)), tuple(seen_ids))
+            else:
+                c.execute("UPDATE games SET present=0")
+            c.commit()
+        finally:
+            c.close()
+        return found
+
+    @app.post("/api/admin/scan")
+    def admin_scan():
+        need_admin()
+        return jsonify({"ok": True, "novos": scan_library()})
+
+    def game_row(gid):
+        r = db().execute("SELECT * FROM games WHERE id=? AND present=1", (gid,)).fetchone()
+        if r is None:
+            abort(404, "Jogo nao encontrado.")
+        return r
+
+    def game_json(r, ug=None):
+        ug = ug or {}
+        return {"id": r["id"], "title": r["title"], "kind": r["kind"], "favorite": bool(ug.get("favorite")),
+                "status": ug.get("status") or "", "seconds": ug.get("seconds") or 0,
+                "last_played": ug.get("last_played") or 0, "notes": ug.get("notes") or "",
+                "added_at": r["added_at"]}
+
+    def user_games_map(uid):
+        return {r["game_id"]: dict(r) for r in db().execute("SELECT * FROM user_games WHERE user_id=?", (uid,))}
+
+    @app.get("/api/games")
+    def games_list():
+        u = need_user()
+        ug = user_games_map(u["id"])
+        rows = db().execute("SELECT * FROM games WHERE present=1 ORDER BY title COLLATE NOCASE").fetchall()
+        return jsonify({"games": [game_json(r, ug.get(r["id"])) for r in rows]})
+
+    @app.get("/api/games/<gid>")
+    def game_get(gid):
+        u = need_user()
+        r = game_row(gid)
+        ug = user_games_map(u["id"]).get(gid)
+        j = game_json(r, ug)
+        j["exported"] = export_ready(gid)
+        return jsonify(j)
+
+    @app.get("/api/games/<gid>/cover")
+    def game_cover(gid):
+        need_user()
+        r = game_row(gid)
+        if r["kind"] == "png":
+            f = Path(app.config["CARTS"]) / r["relpath"]
+            if f.is_file():
+                resp = send_file(f, mimetype="image/png", max_age=86400)
+                return resp
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 205" shape-rendering="crispEdges">'
+               '<rect width="160" height="205" fill="#1d2b53"/><rect x="16" y="16" width="128" height="128" fill="#000"/>'
+               '<rect x="24" y="24" width="16" height="16" fill="#ff004d"/><rect x="120" y="120" width="16" height="16" fill="#29adff"/>'
+               '</svg>')
+        return Response(svg, mimetype="image/svg+xml", headers={"Cache-Control": "max-age=86400"})
+
+    @app.get("/api/games/<gid>/download")
+    def game_download(gid):
+        need_user()
+        r = game_row(gid)
+        f = Path(app.config["CARTS"]) / r["relpath"]
+        if not f.is_file():
+            abort(404)
+        return send_file(f, as_attachment=True, download_name=Path(r["relpath"]).name)
+
+    @app.put("/api/games/<gid>/state")
+    def game_state(gid):
+        u = need_user()
+        game_row(gid)
+        j = body()
+        cur = db().execute("SELECT * FROM user_games WHERE user_id=? AND game_id=?", (u["id"], gid)).fetchone()
+        fav = int(bool(j["favorite"])) if "favorite" in j else (cur["favorite"] if cur else 0)
+        st = j["status"] if "status" in j else (cur["status"] if cur else "")
+        if st not in STATUSES + ("",):
+            abort(400, "Status invalido.")
+        notes = str(j["notes"])[:2000] if "notes" in j else (cur["notes"] if cur else "")
+        db().execute("INSERT INTO user_games(user_id,game_id,favorite,status,notes) VALUES(?,?,?,?,?) "
+                     "ON CONFLICT(user_id,game_id) DO UPDATE SET favorite=excluded.favorite,status=excluded.status,notes=excluded.notes",
+                     (u["id"], gid, fav, st, notes))
+        db().commit()
+        return jsonify({"ok": True})
+
+    @app.post("/api/games/<gid>/playtime")
+    def game_playtime(gid):
+        u = need_user()
+        game_row(gid)
+        try:
+            sec = int(body().get("seconds", 0))
+        except (TypeError, ValueError):
+            abort(400)
+        sec = max(0, min(sec, 600))
+        today = date.today().isoformat()
+        db().execute("INSERT INTO user_games(user_id,game_id,seconds,last_played,status) VALUES(?,?,?,?,'jogando') "
+                     "ON CONFLICT(user_id,game_id) DO UPDATE SET seconds=seconds+excluded.seconds,last_played=excluded.last_played,"
+                     "status=CASE WHEN status='' THEN 'jogando' ELSE status END",
+                     (u["id"], gid, sec, time.time()))
+        db().execute("INSERT INTO play_days(user_id,game_id,day,seconds) VALUES(?,?,?,?) "
+                     "ON CONFLICT(user_id,game_id,day) DO UPDATE SET seconds=seconds+excluded.seconds",
+                     (u["id"], gid, today, sec))
+        db().commit()
+        return jsonify({"ok": True})
+
+    @app.get("/api/lobby")
+    def lobby():
+        u = need_user()
+        uid = u["id"]
+        ug = user_games_map(uid)
+        rows = {r["id"]: r for r in db().execute("SELECT * FROM games WHERE present=1")}
+
+        def pack(ids):
+            return [game_json(rows[i], ug.get(i)) for i in ids if i in rows]
+        playing = sorted([i for i, v in ug.items() if v["status"] == "jogando"], key=lambda i: -ug[i]["last_played"])
+        done = [i for i, v in ug.items() if v["status"] == "concluido"]
+        backlog = [i for i, v in ug.items() if v["status"] == "quero_jogar"]
+        recent = sorted([i for i, v in ug.items() if v["last_played"] > 0], key=lambda i: -ug[i]["last_played"])[:10]
+        pick = None
+        if rows:
+            ids = sorted(rows)
+            pick = random.Random("%s:%s" % (date.today().isoformat(), uid)).choice(ids)
+        today = db().execute("SELECT COALESCE(SUM(seconds),0) s FROM play_days WHERE user_id=? AND day=?",
+                             (uid, date.today().isoformat())).fetchone()["s"]
+        week = db().execute("SELECT COALESCE(SUM(seconds),0) s FROM play_days WHERE user_id=? AND day>=date('now','-6 days')",
+                            (uid,)).fetchone()["s"]
+        total = sum(v["seconds"] for v in ug.values())
+        top = sorted(ug, key=lambda i: -ug[i]["seconds"])[:5]
+        return jsonify({"playing": pack(playing), "done": pack(done), "backlog": pack(backlog), "recent": pack(recent),
+                        "daily_pick": pack([pick])[0] if pick else None,
+                        "stats": {"today": today, "week": week, "total": total, "games_played": len([1 for v in ug.values() if v["seconds"] > 0]),
+                                  "top": pack(top)}})
+
+    # ---------------- exportacao (PICO-8 nativo, sem tela) ----------------
+    def export_dir(gid):
+        return data / "exports" / gid
+
+    def export_ready(gid):
+        d = export_dir(gid)
+        return (d / "game.html").is_file() and (d / "game.js").is_file()
+
+    def do_export(r):
+        gid = r["id"]
+        if export_ready(gid):
+            return None
+        with glock:
+            lk = locks.setdefault(gid, threading.Lock())
+        with lk:
+            if export_ready(gid):
+                return None
+            binp = Path(app.config["BIN"])
+            exe = binp / "pico8"
+            if not exe.is_file():
+                return "Binario do PICO-8 nao encontrado em %s." % binp
+            src = Path(app.config["CARTS"]) / r["relpath"]
+            if not src.is_file():
+                return "Cartucho nao encontrado."
+            work = Path(tempfile.mkdtemp(dir=str(data / "tmp")))
+            try:
+                cart = "cart.p8.png" if r["kind"] == "png" else "cart.p8"
+                shutil.copy(src, work / cart)
+                home = work / "home"
+                home.mkdir()
+                env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
+                variants = [["-x", str(work / cart), "-export", "game.html"],
+                            [str(work / cart), "-export", "game.html"],
+                            ["-x", str(work / cart), "-export", str(work / "game.html")]]
+                log = ""
+                for v in variants:
+                    for f in list(work.glob("*.html")) + list(work.glob("*.js")):
+                        f.unlink()
+                    try:
+                        p = subprocess.run([str(exe), "-home", str(home), "-root_path", str(work)] + v, cwd=str(work), env=env,
+                                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=app.config["EXPORT_TIMEOUT"])
+                        log = p.stdout.decode("utf8", "replace")[-400:]
+                    except subprocess.TimeoutExpired:
+                        log = "tempo esgotado"
+                    if (work / "game.html").is_file() and (work / "game.js").is_file():
+                        out = export_dir(gid)
+                        tmpo = out.with_name(gid + ".part")
+                        shutil.rmtree(tmpo, ignore_errors=True)
+                        tmpo.mkdir(parents=True)
+                        shutil.copy(work / "game.html", tmpo / "game.html")
+                        shutil.copy(work / "game.js", tmpo / "game.js")
+                        shutil.rmtree(out, ignore_errors=True)
+                        tmpo.rename(out)
+                        return None
+                return "A exportacao falhou. %s" % log
+            finally:
+                shutil.rmtree(work, ignore_errors=True)
+
+    @app.post("/api/games/<gid>/export")
+    def game_export(gid):
+        need_user()
+        r = game_row(gid)
+        e = do_export(r)
+        if e:
+            abort(500, e)
+        return jsonify({"ok": True})
+
+    @app.errorhandler(500)
+    def err500(e):
+        return jsonify({"error": getattr(e, "description", "Erro interno."), "code": 500}), 500
+
+    @app.get("/frame/game.html")
+    def frame_html():
+        """Caminho FIXO para todos os jogos: o IndexedDB do Emscripten depende do caminho da pagina."""
+        need_user()
+        gid = request.args.get("g", "")
+        game_row(gid)
+        if not export_ready(gid):
+            abort(404, "Jogo ainda nao exportado.")
+        html = (export_dir(gid) / "game.html").read_text("utf8", "replace")
+        html = re.sub(r"""(["'])(?:\./)?game\.js\1""", lambda m: m.group(1) + "/frame/game.js?g=" + gid + m.group(1), html)
+        return Response(html, mimetype="text/html", headers={"Cache-Control": "no-store"})
+
+    @app.get("/frame/game.js")
+    def frame_js():
+        need_user()
+        gid = request.args.get("g", "")
+        game_row(gid)
+        if not export_ready(gid):
+            abort(404)
+        return send_file(export_dir(gid) / "game.js", mimetype="text/javascript", max_age=3600)
+
+    # ---------------- saves por usuario e jogo ----------------
+    def valid_save(j):
+        files = j.get("files")
+        if not isinstance(files, list) or len(files) > 500:
+            abort(400, "Save invalido.")
+        for f in files:
+            if not isinstance(f, dict) or not isinstance(f.get("path"), str):
+                abort(400, "Save invalido.")
+        return {"db": str(j.get("db", ""))[:200], "files": files}
+
+    @app.get("/api/games/<gid>/save")
+    def save_get(gid):
+        u = need_user()
+        game_row(gid)
+        r = db().execute("SELECT * FROM saves WHERE user_id=? AND game_id=?", (u["id"], gid)).fetchone()
+        if r is None:
+            return jsonify({"exists": False})
+        d = json.loads(r["data"])
+        return jsonify({"exists": True, "updated_at": r["updated_at"], "db": d["db"], "files": d["files"]})
+
+    @app.put("/api/games/<gid>/save")
+    def save_put(gid):
+        u = need_user()
+        game_row(gid)
+        j = body()
+        d = valid_save(j)
+        raw = json.dumps(d)
+        if len(raw) > MAX_SAVE_BYTES:
+            abort(413, "Save grande demais.")
+        cur = db().execute("SELECT * FROM saves WHERE user_id=? AND game_id=?", (u["id"], gid)).fetchone()
+        base = j.get("base_updated_at") or 0
+        if cur is not None and cur["updated_at"] > float(base) + 1e-6 and not j.get("force"):
+            return jsonify({"error": "O servidor tem um save mais novo.", "code": 409, "server_updated_at": cur["updated_at"]}), 409
+        if cur is not None:
+            if cur["data"] == raw:
+                return jsonify({"ok": True, "updated_at": cur["updated_at"], "unchanged": True})
+            db().execute("INSERT INTO save_backups(user_id,game_id,updated_at,data) VALUES(?,?,?,?)",
+                         (u["id"], gid, cur["updated_at"], cur["data"]))
+            db().execute("DELETE FROM save_backups WHERE user_id=? AND game_id=? AND id NOT IN "
+                         "(SELECT id FROM save_backups WHERE user_id=? AND game_id=? ORDER BY id DESC LIMIT ?)",
+                         (u["id"], gid, u["id"], gid, KEEP_BACKUPS))
+        now = time.time()
+        db().execute("INSERT INTO saves(user_id,game_id,updated_at,data) VALUES(?,?,?,?) "
+                     "ON CONFLICT(user_id,game_id) DO UPDATE SET updated_at=excluded.updated_at,data=excluded.data",
+                     (u["id"], gid, now, raw))
+        db().commit()
+        return jsonify({"ok": True, "updated_at": now})
+
+    @app.get("/api/games/<gid>/save/backups")
+    def save_backups(gid):
+        u = need_user()
+        game_row(gid)
+        rows = db().execute("SELECT id,updated_at,length(data) size FROM save_backups WHERE user_id=? AND game_id=? ORDER BY id DESC",
+                            (u["id"], gid)).fetchall()
+        return jsonify({"backups": [dict(r) for r in rows]})
+
+    @app.post("/api/games/<gid>/save/restore/<int:bid>")
+    def save_restore(gid, bid):
+        u = need_user()
+        game_row(gid)
+        b = db().execute("SELECT * FROM save_backups WHERE id=? AND user_id=? AND game_id=?", (bid, u["id"], gid)).fetchone()
+        if b is None:
+            abort(404)
+        cur = db().execute("SELECT * FROM saves WHERE user_id=? AND game_id=?", (u["id"], gid)).fetchone()
+        if cur is not None:
+            db().execute("INSERT INTO save_backups(user_id,game_id,updated_at,data) VALUES(?,?,?,?)",
+                         (u["id"], gid, cur["updated_at"], cur["data"]))
+        now = time.time()
+        db().execute("INSERT INTO saves(user_id,game_id,updated_at,data) VALUES(?,?,?,?) "
+                     "ON CONFLICT(user_id,game_id) DO UPDATE SET updated_at=excluded.updated_at,data=excluded.data",
+                     (u["id"], gid, now, b["data"]))
+        db().commit()
+        return jsonify({"ok": True, "updated_at": now})
+
+    @app.get("/api/me/saves.zip")
+    def saves_zip():
+        u = need_user()
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            rows = db().execute("SELECT s.game_id, s.data, g.title FROM saves s JOIN games g ON g.id=s.game_id WHERE s.user_id=?",
+                                (u["id"],)).fetchall()
+            for r in rows:
+                d = json.loads(r["data"])
+                safe = re.sub(r"[^A-Za-z0-9 ._-]", "_", r["title"]) or r["game_id"]
+                for f in d["files"]:
+                    if f.get("b64") is None:
+                        continue
+                    p = re.sub(r"[^A-Za-z0-9 ._/-]", "_", f["path"]).strip("/").replace("..", "_")
+                    z.writestr("%s/%s" % (safe, p), base64.b64decode(f["b64"]))
+        buf.seek(0)
+        return send_file(buf, mimetype="application/zip", as_attachment=True, download_name="picocluster-saves.zip")
+
+    # ---------------- front-end ----------------
+    @app.get("/")
+    def index():
+        return send_from_directory(HERE / "static", "index.html", max_age=0)
+
+    @app.get("/static/<path:name>")
+    def static_files(name):
+        return send_from_directory(HERE / "static", name, max_age=0)
+
+    @app.get("/healthz")
+    def healthz():
+        return jsonify({"ok": True})
+
+    if app.config["SCAN_ON_START"]:
+        try:
+            scan_library()
+        except Exception as e:  # nao impedir o servidor de subir
+            app.logger.warning("varredura inicial falhou: %s", e)
+    return app
+
+
+app = None
+
+
+def get_app():
+    global app
+    if app is None:
+        app = create_app()
+    return app
+
+
+if __name__ == "__main__":
+    get_app().run(host="0.0.0.0", port=int(os.environ.get("PORT", "8090")))
