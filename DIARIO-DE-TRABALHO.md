@@ -146,3 +146,9 @@ o que fez, como, problemas, próximo passo) e faça commit.
   audio mudo, 4 s, gerados com ffmpeg aqui) em loop num <video> de 2x2 px no canto. Reaquire ao voltar para a aba; solta ao sair do jogo.
   Ajuste por aparelho `awake` (padrao ligado) em Ajustes e no menu Home. e2e: modo ativo no jogo, video mudo tocando quando nao ha
   Wake Lock, desligar/religar no menu, solto ao sair. NAO verificado em celular real (so Chromium sem tela).
+
+### 2026-12-19 15:16 - Correcao: estrelas do tema PicoCluster nao apareciam para o Igor
+- Causas provaveis: estrelas pequenas/apagadas demais e/ou "reduzir movimento" do sistema (Windows com efeitos de animacao
+  desligados) que SUMIA com elas. Agora: ate 160 estrelas maiores com brilho (gradiente radial) e cintilar, luzes cruzando na
+  diagonal a cada 2,5-6,5 s; com reduzir movimento (sistema ou ajuste) ficam PARADAS e visiveis. e2e mede pixels acesos no canvas,
+  animacao ligada, e imagem identica com reduced_motion. Instalador fixado no novo commit.
