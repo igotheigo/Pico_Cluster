@@ -32,7 +32,7 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Outros emuladores (Retro8, Fake-08, Open8) e troca facil | FALTA | so o seletor visual |
 | Leitor de musicas dos cartuchos no lobby | FALTA | |
 | Botoes turbo | FEITO | Aᵗ verde, Bᵗ amarelo; desligado / A, B + turbo / so turbo (com aviso); ~10 Hz |
-| Filtros CRT / suavizacao | FALTA | |
+| Filtros CRT / suavizacao | FEITO | WebGL: CRT (curvatura, scanlines, mascara RGB, vinheta) e Suave (Scale2x/EPX 2x = 4x) |
 | Save compativel entre nucleos | FALTA | depende dos outros emuladores |
 | Integracao com o BBS da Lexaloffle | FALTA | sera a aba "Loja", com permissao por usuario dada pelo admin (ver diario 15:53) |
 | Nome real do jogo lido do cartucho | FEITO | titulo e autor das 2 primeiras linhas do codigo (.p8 e .p8.png, 3 formatos); sem titulo -> nome do arquivo; admin pode renomear (titulo e autor). Falta: ler o nome desenhado no rotulo / consultar o BBS |

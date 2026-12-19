@@ -286,7 +286,12 @@ o que fez, como, problemas, próximo passo) e faça commit.
 ### 2026-12-19 17:11 - COBRAR O IGOR DEPOIS: testar toque como mouse e teclado virtual num jogo real
 - Igor nao pode testar agora e pediu para ser cobrado depois. Ver item 10 (escala 0-127 e teclado sintetico).
 
-### 2026-12-19 17:11 - ITEM 11: filtros de imagem (CRT e suavizacao) - EM ANDAMENTO
+### 2026-12-19 17:11 - ITEM 11: filtros de imagem (CRT e suavizacao) - FEITO, aguardando teste do Igor
 - Plano: static/filters.js; canvas WebGL por cima do iframe (pointer-events none, abaixo da camada de mouse) que copia o #canvas
   do iframe a cada quadro (mesma origem). Nenhum (padrao) / CRT (curvatura, scanlines por linha do PICO-8, mascara RGB, vinheta) /
   Suave (Scale2x/EPX duas vezes = 4x). Sem WebGL ou fonte vazia -> aviso e volta a Nenhum. Ajuste por aparelho `filter`.
+- Feito: static/filters.js (WebGL; textura do #canvas do iframe com FLIP_Y; EPX 128->256 em framebuffer e 256->512 na tela; CRT na
+  resolucao da tela x dpr ate 1536). Checa a cada ~2 s se a imagem do jogo e legivel; 2 falhas = aviso e volta a Nenhum. Ajuste `filter`
+  por aparelho (Ajustes e menu Home). e2e: CRT desenha com cantos escuros; Suave transforma a diagonal em linha (mais pixels brancos que
+  a ampliacao simples); Nenhum tira a camada. NAO testado com o PICO-8 real: se o canvas do PICO-8 for WebGL sem preserveDrawingBuffer,
+  a leitura pode vir vazia (ai aparece o aviso).
