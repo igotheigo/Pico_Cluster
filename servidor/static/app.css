@@ -345,3 +345,11 @@ html.padnav .switch input:focus { outline-offset: 4px; }
 /* filtros com respiro abaixo da busca (antes ficavam colados: a margem 0 dos chips anulava o espacamento da pagina) */
 #page > .chips { margin-top: 14px; }
 #page > .chips + #gal { margin-top: 18px; }
+
+/* ---------- toque como mouse e teclado virtual ---------- */
+.mouse-layer { position: absolute; inset: 0; z-index: 3; display: none; touch-action: none; cursor: crosshair; }
+#player.mousemode .mouse-layer { display: block; }
+.kb-input { position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px; pointer-events: none; }
+.kb-close { position: absolute; z-index: 6; left: 50%; bottom: 10px; transform: translateX(-50%); display: none; border: 1px solid rgba(255,255,255,.3);
+  background: rgba(28,28,32,.6); backdrop-filter: blur(16px); color: #fff; border-radius: 999px; min-height: 36px; padding: 0 1rem; font-weight: 600; cursor: pointer; }
+#player.kbopen .kb-close { display: block; }

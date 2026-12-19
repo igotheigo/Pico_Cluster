@@ -510,6 +510,7 @@
     if (t.dataset && t.dataset.chk) { P.dev[t.dataset.chk] = t.checked; P.applyDev(); }
     if (t.id === 'rt') savePref('reduce_transparency', t.checked);
     if (t.id === 'rm') savePref('reduce_motion', t.checked);
+    if (t.id === 'm-mouse') window.PicoPlayer.setMouse(t.checked);
     if (t.id === 'so') api('/api/admin/settings', { method: 'PUT', body: { signup_open: t.checked } }).catch(function (x) { toast(x.message); });
   });
   document.addEventListener('change', function (e) {
@@ -519,7 +520,8 @@
 
   /* ---------- player: HTML e menus ---------- */
   function playerHtml() {
-    return '<div class="stage"><iframe title="Jogo" allow="autoplay; gamepad; fullscreen"></iframe><div class="loading"></div></div>' +
+    return '<div class="stage"><div class="mouse-layer" aria-label="Toque como mouse"></div><input class="kb-input" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Teclado do jogo">' +
+      '<button class="kb-close" data-pl="kbclose">Fechar teclado</button><iframe title="Jogo" allow="autoplay; gamepad; fullscreen"></iframe><div class="loading"></div></div>' +
       '<div class="hud l"><button class="hbtn" data-pl="home" aria-label="Menu Home">⌂</button></div>' +
       '<div class="hud r"><button class="hbtn" data-pl="pause" aria-label="Pausar (menu do PICO-8)">❚❚</button></div>' +
       '<div class="pad"><div class="ctl dpad" aria-label="Direcional"><div class="dp-core"><svg viewBox="0 0 100 100"><path class="dp-shape" stroke-linejoin="round" d="M35 4h30a3 3 0 0 1 3 3v28h28a3 3 0 0 1 3 3v24a3 3 0 0 1-3 3H68v28a3 3 0 0 1-3 3H35a3 3 0 0 1-3-3V65H4a3 3 0 0 1-3-3V38a3 3 0 0 1 3-3h28V7a3 3 0 0 1 3-3z"/></svg>' +
@@ -534,6 +536,8 @@
       '<div class="row"><span>Turbo</span><div class="seg" data-dev="turbo" id="m-turbo"></div></div>' +
       '<div class="row"><span>Tamanho</span><input type="range" min="0.7" max="1.5" step="0.05" data-range="scale" id="m-scale" aria-label="Tamanho"></div><div class="row"><span>Opacidade</span><input type="range" min="0.3" max="1" step="0.05" data-range="opacity" id="m-op" aria-label="Opacidade"></div>' +
       '<div class="row"><span>Inverter A e B</span><label class="switch"><input type="checkbox" data-chk="swap" id="m-swap" aria-label="Inverter A e B"></label></div><div class="row"><span>Vibração</span><label class="switch"><input type="checkbox" data-chk="haptic" id="m-hap" aria-label="Vibração"></label></div>' +
+      '<div class="row"><div><span>Toque como mouse</span><div class="small">Tocar clica; arrastar segura; segurar o dedo = clique direito.</div></div><label class="switch"><input type="checkbox" id="m-mouse" aria-label="Toque como mouse"></label></div>' +
+      '<div class="row"><span>Teclado</span><button class="btn sm" data-pl="kb">Abrir teclado</button></div>' +
       '<div class="row"><span>Tela sempre acesa</span><label class="switch"><input type="checkbox" data-chk="awake" id="m-awake" aria-label="Tela sempre acesa"></label></div>' +
       '<div class="row"><span class="small">Emulador: PICO-8 nativo. Save state existe só em núcleos alternativos (em breve).</span></div>' +
       '<div class="actions"><button class="btn danger" data-pl="exit">Sair para o PicoCluster</button></div></div>';
@@ -544,7 +548,7 @@
     $('#m-style').innerHTML = mk([['transparente', 'Transparente'], ['translucido', 'Translúcido']], d.style);
     $('#m-stick').innerHTML = mk([['dpad', 'D-pad'], ['analog', 'Analógico']], d.stick);
     $('#m-turbo').innerHTML = mk([['off', 'Desligado'], ['add', 'A, B + turbo'], ['only', 'Só turbo']], d.turbo);
-    $('#m-scale').value = d.scale; $('#m-op').value = d.opacity; $('#m-swap').checked = d.swap; $('#m-hap').checked = d.haptic; $('#m-awake').checked = d.awake;
+    $('#m-scale').value = d.scale; $('#m-op').value = d.opacity; $('#m-swap').checked = d.swap; $('#m-hap').checked = d.haptic; $('#m-awake').checked = d.awake; $('#m-mouse').checked = window.PicoPlayer.mouseOn();
   }
   function closeMenu() { var m = $('#player .homemenu'); m.classList.remove('on'); window.PicoPlayer.blockPads(false); if (document.activeElement && m.contains(document.activeElement)) document.activeElement.blur(); }
   function playerAct(a) {
@@ -555,6 +559,8 @@
     if (a === 'restart') { closeMenu(); return P.restart(); }
     if (a === 'sound') return P.toggleSound();
     if (a === 'full') return P.fullscreen();
+    if (a === 'kb') { closeMenu(); return P.openKeyboard(); }
+    if (a === 'kbclose') return P.closeKeyboard();
     if (a === 'exit') { closeMenu(); var id = P.game && P.game.id; return P.stop(false).then(function () { if (id) { history.replaceState(null, '', '#/jogo/' + id); } }); }
   }
 

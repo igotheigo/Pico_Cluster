@@ -371,6 +371,8 @@
     document.documentElement.classList.add('playing');
     el.classList.add('on');
     el.querySelector('.homemenu').classList.remove('on');
+    var touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+    P.setMouse(touch && (game.tags || []).indexOf('mouse') >= 0);   // liga sozinho em jogo de mouse no celular
     P.applyDev();
     Awake.start();
     status('Preparando o jogo…', true);
@@ -434,11 +436,94 @@
       }
     } catch (e) { /* ok */ }
   };
+  /* ---------- toque como mouse (jogos com mouse no celular) ----------
+     Uma camada transparente sobre a tela do jogo recebe o toque e escreve pico8_mouse = [x, y, botoes] no iframe
+     (x, y de 0 a 127 na tela do PICO-8; botoes: 1 = esquerdo, 2 = direito). Tocar = clique; arrastar = segurando;
+     segurar parado 500 ms = clique direito. */
+  var Mouse = { on: false, id: null, timer: 0, x0: 0, y0: 0 };
+  function mouseWrite(x, y, b) {
+    var w = win(); if (!w) return;
+    try { w.pico8_mouse = [x, y, b]; } catch (e) { /* ok */ }
+  }
+  function mousePos(e) {
+    var r = Mouse.layer.getBoundingClientRect();
+    var x = Math.floor((e.clientX - r.left) / r.width * 128), y = Math.floor((e.clientY - r.top) / r.height * 128);
+    return [Math.max(0, Math.min(127, x)), Math.max(0, Math.min(127, y))];
+  }
+  function wireMouse(root) {
+    var L = Mouse.layer = root.querySelector('.mouse-layer');
+    L.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    L.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); if (Mouse.id !== null) return;
+      L.setPointerCapture(e.pointerId); Mouse.id = e.pointerId; Mouse.x0 = e.clientX; Mouse.y0 = e.clientY;
+      var q = mousePos(e), btn = e.pointerType === 'mouse' && e.button === 2 ? 2 : 1;
+      Mouse.btn = btn; mouseWrite(q[0], q[1], btn); buzz();
+      clearTimeout(Mouse.timer);
+      if (e.pointerType !== 'mouse') Mouse.timer = setTimeout(function () { Mouse.btn = 2; var p = Mouse.last || q; mouseWrite(p[0], p[1], 2); buzz(); }, 500);
+    });
+    L.addEventListener('pointermove', function (e) {
+      var q = mousePos(e); Mouse.last = q;
+      if (Mouse.id === null) { mouseWrite(q[0], q[1], 0); return; }   // mouse de verdade passando por cima
+      if (e.pointerId !== Mouse.id) return;
+      if (Math.abs(e.clientX - Mouse.x0) + Math.abs(e.clientY - Mouse.y0) > 10) clearTimeout(Mouse.timer);   // arrastando: nao vira clique direito
+      mouseWrite(q[0], q[1], Mouse.btn);
+    });
+    function up(e) {
+      if (e.pointerId !== Mouse.id) return;
+      clearTimeout(Mouse.timer); Mouse.id = null;
+      var q = mousePos(e); mouseWrite(q[0], q[1], 0);
+    }
+    L.addEventListener('pointerup', up); L.addEventListener('pointercancel', up);
+  }
+  P.setMouse = function (on) {
+    Mouse.on = !!on;
+    var el = stage(); el.classList.toggle('mousemode', Mouse.on);
+    if (!Mouse.on) { clearTimeout(Mouse.timer); Mouse.id = null; }
+  };
+  P.mouseOn = function () { return Mouse.on; };
+
+  /* ---------- teclado virtual: abre o teclado do aparelho e manda as teclas para o jogo ---------- */
+  var KEYS = { Enter: 13, Backspace: 8, Tab: 9, Escape: 27, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Delete: 46 };
+  function sendKey(key, code, ch) {
+    var w = win(); if (!w) return;
+    var doc = w.document;
+    function fire(type, extra) {
+      var ev = new w.KeyboardEvent(type, { key: key, bubbles: true, cancelable: true });
+      Object.defineProperty(ev, 'keyCode', { get: function () { return extra.keyCode; } });
+      Object.defineProperty(ev, 'which', { get: function () { return extra.keyCode || extra.charCode; } });
+      Object.defineProperty(ev, 'charCode', { get: function () { return extra.charCode || 0; } });
+      doc.dispatchEvent(ev);
+    }
+    fire('keydown', { keyCode: code });
+    if (ch) fire('keypress', { keyCode: ch, charCode: ch });
+    fire('keyup', { keyCode: code });
+  }
+  function wireKeyboard(root) {
+    var inp = root.querySelector('.kb-input');
+    inp.addEventListener('keydown', function (e) {
+      if (KEYS[e.key]) { e.preventDefault(); sendKey(e.key, KEYS[e.key], e.key === 'Enter' ? 13 : 0); }
+    });
+    inp.addEventListener('input', function () {
+      var t = inp.value; inp.value = '';
+      for (var i = 0; i < t.length; i++) {
+        var c = t[i], up = c.toUpperCase().charCodeAt(0);
+        sendKey(c, (up >= 65 && up <= 90) || (up >= 48 && up <= 57) ? up : c.charCodeAt(0), c.charCodeAt(0));
+      }
+    });
+    inp.addEventListener('blur', function () { stage().classList.remove('kbopen'); });
+  }
+  P.openKeyboard = function () {
+    var el = stage(), inp = el.querySelector('.kb-input');
+    el.classList.add('kbopen'); inp.value = ''; inp.focus({ preventScroll: true });
+  };
+  P.closeKeyboard = function () { var inp = stage().querySelector('.kb-input'); inp.blur(); };
+  P.sendKey = sendKey;
+
   P.fullscreen = function () {
     var el = stage();
     if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(function () {});
   };
-  P.wire = function () { wireControls(stage()); };
+  P.wire = function () { wireControls(stage()); wireMouse(stage()); wireKeyboard(stage()); };
   P.awakeMode = function () { return Awake.mode; };
   P.snapshotAll = snapshotAll; P.wipeAndRestore = wipeAndRestore; P.BTN = BTN;
   P.hidePageSave = function () { if (P.on) flushSave(false); };

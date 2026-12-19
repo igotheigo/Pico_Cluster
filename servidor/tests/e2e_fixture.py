@@ -57,7 +57,8 @@ FAKE_HTML = ('<!DOCTYPE html><html><head><meta charset="utf-8"><title>cart</titl
              '<div id="p8_container" style="background:#222;padding:40px;display:table;margin:auto"><div id="p8_playarea" style="position:relative">'
              '<canvas id="canvas" width="128" height="128" style="width:576px;height:576px"></canvas>'
              '<div id="p8_menu_buttons" style="position:absolute;left:600px;top:0;width:44px;height:300px;background:#555"></div></div></div>'
-             '<script>var pico8_buttons=[0,0,0,0,0,0,0,0];var pico8_state=[];</script>'
+             '<script>var pico8_buttons=[0,0,0,0,0,0,0,0];var pico8_state=[];var pico8_mouse=[];window.__keys=[];'
+             '["keydown","keypress","keyup"].forEach(function(t){document.addEventListener(t,function(e){window.__keys.push(t+":"+e.key+":"+e.keyCode+":"+(e.charCode||0));});});</script>'
              '<script async type="text/javascript" src="game.js"></script></body></html>')
 
 
@@ -68,6 +69,7 @@ def build(base: Path):
     for i, n in enumerate(NAMES):
         make_cart(carts / (n + ".p8.png"), i + 1)
     (carts / "84521.p8").write_text("pico-8 cartridge // http://www.pico-8.com\nversion 42\n__lua__\n-- star harvest\n-- by nova team\ncartdata(\"sh\")\nif btn(0,1) then end\nprint(1)\n")
+    (carts / "mouse_paint.p8").write_text("pico-8 cartridge\n__lua__\n-- mouse paint\n-- by teste\npoke(0x5f2d,1)\nx=stat(32)\n")
     (pbin / "game.html.tpl").write_text(FAKE_HTML)
     (pbin / "game.js.tpl").write_text(FAKE_JS)
     exe = pbin / "pico8"

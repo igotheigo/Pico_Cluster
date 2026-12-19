@@ -67,7 +67,7 @@ try:
         page.screenshot(path=str(SHOTS / "02-lobby-preto.png"))
         page.click("[data-go=biblioteca]")
         page.wait_for_selector(".grid .card")
-        check(page.locator(".grid .card").count() == 9, "biblioteca lista os 9 cartuchos")
+        check(page.locator(".grid .card").count() == 10, "biblioteca lista os 10 cartuchos")
         check(page.locator("[data-upload]").count() == 1, "admin ve o botao Adicionar cartuchos")
         st = page.locator(".card", has_text="Star Harvest")
         check(st.count() == 1 and "Nova Team" in st.inner_text(), "titulo e autor lidos de dentro do cartucho (84521.p8 -> Star Harvest / Nova Team)")
@@ -91,11 +91,11 @@ try:
         page.click("[data-size=M]")
         # tags automaticas e colecoes
         chips = page.inner_text("#chips")
-        check("Save" in chips and "2 jogadores" in chips and "Mouse" not in chips, "filtros de tags aparecem so para tags existentes (%s)" % chips.replace("\n", " "))
+        check("Save" in chips and "2 jogadores" in chips and "Mouse" in chips, "filtros de tags aparecem para as tags existentes (%s)" % chips.replace("\n", " "))
         page.click("[data-filt='tag:save']"); page.wait_for_timeout(200)
         check(page.locator(".grid .card").count() == 1 and "Star Harvest" in page.inner_text("#gal"), "filtro Save mostra so os jogos com save")
         page.click("[data-filt='tag:save']"); page.wait_for_timeout(200)
-        check(page.locator(".grid .card").count() == 9, "tocar de novo no filtro limpa")
+        check(page.locator(".grid .card").count() == 10, "tocar de novo no filtro limpa")
         page.locator(".card", has_text="Dank Tomb").click(); page.wait_for_selector("#sheet.on"); page.wait_for_timeout(400)
         page.click("[data-newcollfor]"); page.fill("#ask", "Sofa com a galera"); page.click(".modal button[type=submit]"); page.wait_for_timeout(500)
         check("✓ Sofa com a galera" in page.inner_text("#sh-cols"), "criar colecao na tela do jogo ja inclui o jogo")
@@ -446,6 +446,45 @@ try:
         pt.evaluate("PicoPlayer.dev.menuKey = 'hold_select'"); pt.evaluate("window.__gp.b[8] = true"); pt.wait_for_timeout(1100); pt.evaluate("window.__gp.b[8] = false"); pt.wait_for_timeout(300)
         check(pt.locator("#player .homemenu.on").count() == 1, "Modo TV: atalho configuravel (segurar Select)")
         ct.close()
+        # ---- toque como mouse e teclado virtual (celular) ----
+        cmz = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True)
+        pz = cmz.new_page(); pz.on("pageerror", lambda e: errors.append(str(e))); login(pz, "igor", "segredo1")
+        pz.goto(URL + "/#/biblioteca"); pz.wait_for_selector(".grid .card"); pz.locator(".card", has_text="Mouse Paint").click(); pz.wait_for_selector("#sheet.on"); pz.click("#sheet [data-play]")
+        fz = None
+        for _ in range(60):
+            fz = [x for x in pz.frames if "/frame/game.html" in x.url]
+            if fz and fz[0].evaluate("window.__ready === true"):
+                break
+            pz.wait_for_timeout(250)
+        check(pz.evaluate("document.getElementById('player').classList.contains('mousemode')"), "jogo com tag Mouse liga o toque como mouse sozinho no celular")
+        lb = pz.locator(".mouse-layer").bounding_box()
+        pz.mouse.move(lb["x"] + lb["width"] / 2, lb["y"] + lb["height"] / 2); pz.mouse.down(); pz.wait_for_timeout(80)
+        m1 = fz[0].evaluate("pico8_mouse.slice()")
+        pz.mouse.move(lb["x"] + lb["width"] * 0.25, lb["y"] + lb["height"] * 0.75, steps=4); pz.wait_for_timeout(80)
+        m2 = fz[0].evaluate("pico8_mouse.slice()")
+        pz.mouse.up(); pz.wait_for_timeout(80)
+        m3 = fz[0].evaluate("pico8_mouse.slice()")
+        check(m1 == [64, 64, 1] and m2 == [32, 96, 1] and m3[2] == 0, "toque vira mouse: centro=[64,64,clique], arrastar segura, soltar solta (%s %s %s)" % (m1, m2, m3))
+        cdp = cmz.new_cdp_session(pz)   # toque de verdade (pointerType touch) para o "segurar"
+        pt0 = [{"x": lb["x"] + 10, "y": lb["y"] + 10}]
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": pt0}); pz.wait_for_timeout(700)
+        m4 = fz[0].evaluate("pico8_mouse.slice()")
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); pz.wait_for_timeout(60)
+        check(m4[2] == 2, "segurar o dedo parado vira clique direito (%s)" % m4)
+        pz.click("[data-pl=home]"); pz.wait_for_timeout(400)
+        check(pz.evaluate("document.getElementById('m-mouse').checked"), "menu Home mostra o interruptor ligado")
+        pz.click("label:has(#m-mouse)"); pz.wait_for_timeout(200)
+        check(not pz.locator(".mouse-layer").is_visible(), "desligar no menu tira a camada de mouse")
+        pz.click("[data-pl=kb]"); pz.wait_for_timeout(300)
+        check(pz.evaluate("document.activeElement.classList.contains('kb-input')") and pz.locator(".kb-close").is_visible(), "Abrir teclado foca o campo e mostra Fechar teclado")
+        pz.keyboard.type("aZ1"); pz.keyboard.press("Enter"); pz.wait_for_timeout(200)
+        keys = fz[0].evaluate("window.__keys.slice()")
+        want = ["keypress:a:97:97", "keypress:Z:90:90", "keypress:1:49:49", "keydown:Enter:13:0"]
+        check(all(k in keys for k in want) and "keydown:a:65:0" in keys, "teclas chegam ao jogo (keydown/keypress/keyup) (%s)" % keys[:8])
+        pz.screenshot(path=str(SHOTS / "22-teclado.png"))
+        pz.click(".kb-close"); pz.wait_for_timeout(200)
+        check(not pz.evaluate("document.activeElement.classList.contains('kb-input')"), "Fechar teclado tira o foco")
+        cmz.close()
         ci = br.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True,
                             user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1")
         ci.add_init_script("Object.defineProperty(Navigator.prototype, 'vibrate', {value: undefined}); window.__sw = 0; document.addEventListener('click', function (e) { if (e.target.matches && e.target.matches('input[switch]')) window.__sw++; }, true);")
