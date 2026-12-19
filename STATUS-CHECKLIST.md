@@ -20,7 +20,7 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Trocar D-pad por analogico | FEITO | Ajustes e menu Home, por aparelho, 2 estilos de vidro, 8 direcoes |
 | Tamanho dos botoes pelo usuario | PARCIAL | tamanho e opacidade gerais; falta mover/ajustar cada botao |
 | Vibracao 10-15 ms | FEITO | 12 ms (iPhone/Safari nao suporta vibracao) |
-| Modo TV / navegacao so com controle | FALTA | |
+| Modo TV / navegacao so com controle | FEITO | direcional/analogico move, A escolhe, B volta, LB/RB abas; atalho do menu no jogo: Select+Start, Home ou segurar Select |
 | Layouts Retrato e Paisagem | FEITO | |
 | O que sincroniza x o que e local | FEITO | |
 | Tags automaticas e colecoes | FALTA | |
