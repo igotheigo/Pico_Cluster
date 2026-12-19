@@ -365,3 +365,23 @@ o que fez, como, problemas, próximo passo) e faça commit.
     Instalador: 20 testes de colagem ok; tarball real do GitHub confere com o manifesto (13 arquivos).
 - PROXIMO: Igor testar no aparelho: Loja (Adicionar, Atualizar), e Into Ruins (deve baixar o intoruins_main sozinho, se o usuario tem
   Loja). Depois: parte 2 = filtro "Melhores" na biblioteca.
+
+### 2026-12-19 19:25 - Retorno do Igor: Loja OK; quer SETAS no lugar da barra de rolagem; Into Ruins ainda "DOWNLOAD FAILED"
+- SETAS (feito): toda .row-scroll (Loja e Lobby) ganha 2 botoes redondos de vidro ao lado do titulo (‹ ›), anda uma pagina de cartoes
+  inteiros com rolagem suave (instantanea com Reduzir movimento), seta apagada no comeco/fim, sem setas se tudo cabe; barra de
+  rolagem escondida; dedo continua arrastando no celular. Area de toque 44 px. Ligado por MutationObserver (qualquer fileira nova).
+  Recarregar uma fileira da Loja nao volta a outra ao comeco.
+- INTO RUINS - causa provavel achada lendo (sem rodar) o player exportado do repo publico do autor (github.com/Woflox/intoruins,
+  intoruins_html/intoruins.js, PICO-8 0.2.6b, memoria em base64): para load("#nome") o player PRIMEIRO pergunta a versao em
+  "/bbs/cpost_lister3.php?nfo=1&version=..&lid=nome" e SO DEPOIS chama get_cart.php com o lid versionado. O nosso interceptador so
+  desviava o get_cart -> o pedido de versao ia para o PicoCluster em /bbs/cpost_lister3.php (404) -> DOWNLOAD FAILED.
+  Resposta real da Lexaloffle (curl): "lid:intoruins_main-7\nmid:intoruins_main\ntitle:Into Ruins\nauthor:ericb\nts:...\ncatsub:1792".
+  O export desse repo tambem mostra que o PICO-8 embute cartuchos extras no html (_cartname=[intoruins.p8, intoruins_main.p8],
+  32768 bytes cada) quando exportado com "export x.html extra.p8" -> alternativa futura.
+- Tentei rodar esse player num Chromium local para ver os pedidos ao vivo: BLOQUEADO pelo modo automatico (codigo baixado de
+  terceiros). Nao contornado. Conclusao veio so da leitura das strings.
+- Feito: FRAME_JS desvia XHR e fetch: get_cart.php -> /api/bbs/cart e cpost_lister3.php?nfo=1 -> /api/bbs/nfo. GET /api/bbs/nfo?lid=
+  responde no formato da Lexaloffle: pasta (lid = nome do arquivo) > Lexaloffle (so com Loja; cache 10 min em data/bbscache/<lid>.nfo)
+  > cache > 404. bbs.parse_nfo/make_nfo/fetch_nfo. Logs INFO "bbs nfo/cart ..." (docker logs picocluster) para diagnosticar.
+  Testes: 106 ok; e2e (nfo + cart + fetch desviados; setas). Instalador fixado em 26d9679.
+- PROXIMO: Igor atualizar e abrir Into Ruins. Se ainda falhar: pedir "docker logs picocluster 2>&1 | grep bbs | tail" para ver os pedidos.
