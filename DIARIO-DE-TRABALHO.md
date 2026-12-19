@@ -385,3 +385,18 @@ o que fez, como, problemas, próximo passo) e faça commit.
   > cache > 404. bbs.parse_nfo/make_nfo/fetch_nfo. Logs INFO "bbs nfo/cart ..." (docker logs picocluster) para diagnosticar.
   Testes: 106 ok; e2e (nfo + cart + fetch desviados; setas). Instalador fixado em 26d9679.
 - PROXIMO: Igor atualizar e abrir Into Ruins. Se ainda falhar: pedir "docker logs picocluster 2>&1 | grep bbs | tail" para ver os pedidos.
+
+### 2026-12-19 19:39 - Into Ruins ABRIU o 2o cartucho (correcao do nfo funcionou); agora da erro de versao. Lista de ATUALIZACOES - FEITO
+- Into Ruins: o pedido de versao + cartucho extra funcionou; o erro agora e de versao do PICO-8 (cartucho feito em versao mais nova
+  que a 0.2.5g da VM). Igor vai ver depois: solucao = enviar pico-8_0.2.7_amd64.zip para /root/media e rodar o bloco (usa o zip mais novo).
+- Pedido do Igor: lista de jogos com atualizacao pendente + botao "Atualizar todos". Feito:
+  * GET /api/store/updates (precisa Loja): procura em segundo plano (thread) a versao mais nova de cada jogo cujo nome de arquivo tem
+    cara de id da Lexaloffle (1 pergunta "nfo" por nome-base, pausa 0,3 s). Versao no nome (driftmania-5): atualizacao se o numero da
+    Lexaloffle for maior. Sem versao (celeste.p8.png): so se o TITULO bater e o CONTEUDO for diferente (evita trocar por outro jogo).
+    Resultado guardado em data/atualizacoes.json; refaz sozinho depois de 6 h; ?force=1 = "Procurar de novo". Devolve progresso
+    (feito/total) enquanto procura e tira da lista o que ja foi atualizado.
+  * Tela (Busca > Loja, antes de Melhores): "Atualizacoes" com contador, fileira com capa (so o rotulo do cartucho, pixelado),
+    "versao 5 -> 6", botao Atualizar em cada um e "Atualizar todos" no titulo (um por vez, mostra "Atualizando 2 de 5...", avisa no
+    fim). Enquanto procura: "Procurando versoes novas... 12 de 80" com indicador (parado com Reduzir movimento). Sem nada pendente:
+    "Seus jogos estao na versao mais nova - conferido em ... - Procurar de novo". O jogo atualizado continua o mesmo (saves etc.).
+  * Testes: 2 novos na API (108 ok); e2e: lista mostra Driftmania 5->6, Atualizar todos, mesmo id. Instalador fixado em f50b224.
