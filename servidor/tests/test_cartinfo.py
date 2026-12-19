@@ -222,7 +222,7 @@ def test_audio_from_png(tmp_path):
     assert s3["notes"][0] == [33, 3, 5, 2, 0] and s3["notes"][1] == [12, 6, 7, 0, 1]
     assert a["music"][2] == {"flags": 1 | 4, "ch": [3, -1, -1, -1]}
     assert a["music"][0] == {"flags": 0, "ch": [0, 0, 0, 0]}
-    assert cartinfo.has_music(a)
+    assert cartinfo.best_song(a) is None    # so um trecho de 4 s que para: jingle, nao musica
 
 
 def test_audio_from_p8_text(tmp_path):
@@ -233,7 +233,7 @@ def test_audio_from_p8_text(tmp_path):
     assert a["sfx"][0]["speed"] == 16 and a["sfx"][0]["ls"] == 4 and a["sfx"][0]["le"] == 8
     assert a["sfx"][0]["notes"][0] == [33, 3, 5, 0, 0] and a["sfx"][0]["notes"][1] == [12, 7, 7, 0, 1]
     assert a["music"][0] == {"flags": 5, "ch": [0, -1, -1, -1]} and a["music"][1] == {"flags": 2, "ch": [-1, -1, -1, -1]}
-    assert cartinfo.has_music(a)
+    assert not cartinfo.has_music(a)        # trecho curto que para
 
 
 def test_no_music(tmp_path):
@@ -242,3 +242,44 @@ def test_no_music(tmp_path):
     assert not cartinfo.has_music(cartinfo.read_audio(p))
     q = tmp_path / "t.p8"; q.write_text("pico-8 cartridge\n__lua__\n-- t\n")
     assert not cartinfo.has_music(cartinfo.read_audio(q))
+
+
+def _audio(sfx_specs, patterns):
+    """sfx_specs: {indice: (speed, ls, le)} com 32 notas audiveis; patterns: lista de (flags, [4 canais])."""
+    sfx = [{"speed": 16, "ls": 0, "le": 0, "notes": [[0, 0, 0, 0, 0]] * 32} for _ in range(64)]
+    for i, (sp, ls, le) in sfx_specs.items():
+        sfx[i] = {"speed": sp, "ls": ls, "le": le, "notes": [[30, 3, 5, 0, 0]] * 32}
+    music = [{"flags": 0, "ch": [-1, -1, -1, -1]} for _ in range(64)]
+    for i, (fl, ch) in enumerate(patterns):
+        music[i] = {"flags": fl, "ch": ch}
+    return {"sfx": sfx, "music": music}
+
+
+PAT = 32 * 16 * 183 / 22050   # um padrao com velocidade 16 dura ~4,25 s
+
+
+def test_best_song_picks_longest_not_first_jingle():
+    # padrao 0: jingle curto que para; padrao 1 vazio; padroes 2-5: tema longo em loop
+    a = _audio({0: (16, 0, 0), 1: (16, 0, 0)}, [(4, [0, -1, -1, -1]), (0, [-1, -1, -1, -1]), (1, [1, -1, -1, -1]), (0, [1, -1, -1, -1]),
+                                                (0, [1, -1, -1, -1]), (2, [1, -1, -1, -1])])
+    b = cartinfo.best_song(a)
+    assert b["start"] == 2 and b["loops"] and abs(b["seconds"] - 4 * PAT) < 0.05
+
+
+def test_short_songs_are_ignored():
+    jingle = _audio({0: (16, 0, 0)}, [(4, [0, -1, -1, -1])])                              # 4,25 s sem loop
+    assert cartinfo.best_song(jingle) is None and not cartinfo.has_music(jingle)
+    two = _audio({0: (16, 0, 0)}, [(4, [0, -1, -1, -1]), (0, [-1, -1, -1, -1]), (4, [0, -1, -1, -1])])
+    assert cartinfo.best_song(two) is None
+    loop2 = _audio({0: (16, 0, 0)}, [(1, [0, -1, -1, -1]), (2, [0, -1, -1, -1])])          # loop de 8,5 s: musica de verdade
+    assert cartinfo.best_song(loop2) == {"start": 0, "seconds": round(2 * PAT, 2), "loops": True}
+    loop1 = _audio({0: (16, 0, 0)}, [(3, [0, -1, -1, -1])])                              # loop de 4,25 s: curto demais
+    assert cartinfo.best_song(loop1) is None
+    long3 = _audio({0: (16, 0, 0)}, [(0, [0, -1, -1, -1]), (0, [0, -1, -1, -1]), (4, [0, -1, -1, -1])])   # 12,7 s sem loop
+    assert cartinfo.best_song(long3)["seconds"] > 10
+
+
+def test_pattern_length_uses_first_non_looping_channel():
+    a = _audio({0: (16, 0, 8), 1: (32, 0, 0)}, [(4, [0, 1, -1, -1])])   # canal 0 em loop; manda o canal 1 (velocidade 32)
+    sec, loops = cartinfo.song_from(a, 0)
+    assert abs(sec - 2 * PAT) < 0.05 and not loops

@@ -257,14 +257,85 @@ def _audio_from_p8(path):
     return sfx, music
 
 
+TICK, RATE = 183, 22050          # o PICO-8 avanca as notas em passos de 183 amostras a 22050 Hz
+MIN_SONG, MIN_LOOP = 10.0, 6.0   # musicas mais curtas que isso costumam ser jingles/efeitos: nao entram no mini-player
+
+
+def _sfx_len(s):
+    if s["le"] == 0 and s["ls"] > 0:
+        return s["ls"], False
+    return 32, s["le"] > s["ls"]
+
+
+def _silent(audio, pat):
+    return all(c < 0 or all(n[2] == 0 for n in audio["sfx"][c]["notes"]) for c in pat["ch"])
+
+
+def _pattern_len(audio, pat):
+    """Amostras do padrao: termina quando acaba o 1o canal (da esquerda) que nao fica em loop."""
+    first = 0
+    for c in pat["ch"]:
+        if c < 0:
+            continue
+        s = audio["sfx"][c]
+        n, loops = _sfx_len(s)
+        ln = n * max(1, s["speed"]) * TICK
+        if not first:
+            first = ln
+        if not loops:
+            return ln
+    return first
+
+
+def song_from(audio, start):
+    """(segundos de uma passada, repete?) tocando a partir do padrao `start`, seguindo as marcas de loop e parada."""
+    music, i, total, seen = audio["music"], start, 0, set()
+    while 0 <= i < 64:
+        pat = music[i]
+        if _silent(audio, pat):
+            break
+        if i in seen:
+            return total / RATE, True
+        seen.add(i)
+        ln = _pattern_len(audio, pat)
+        if ln <= 0:
+            break
+        total += ln
+        if pat["flags"] & 4:
+            break
+        if pat["flags"] & 2:
+            j = i
+            while j > 0 and not (music[j]["flags"] & 1):
+                j -= 1
+            if j in seen:
+                return total / RATE, True
+            i = j
+            continue
+        i += 1
+    return total / RATE, False
+
+
+def best_song(audio):
+    """A musica mais longa do cartucho: {'start', 'seconds', 'loops'} ou None se nao houver nenhuma longa o bastante."""
+    music = audio["music"]
+    starts = set()
+    for i in range(64):
+        if _silent(audio, music[i]):
+            continue
+        if i == 0 or music[i]["flags"] & 1 or _silent(audio, music[i - 1]) or music[i - 1]["flags"] & 4:
+            starts.add(i)
+    best = None
+    for st in sorted(starts):
+        sec, loops = song_from(audio, st)
+        ok = sec >= MIN_SONG or (loops and sec >= MIN_LOOP)
+        if ok and (best is None or sec > best["seconds"] + 1e-6):
+            best = {"start": st, "seconds": round(sec, 2), "loops": loops}
+    return best
+
+
 def has_music(audio):
-    """Existe pelo menos um padrao de musica com um canal tocando alguma nota com volume?"""
-    sfx, music = audio["sfx"], audio["music"]
-    for pat in music:
-        for ch in pat["ch"]:
-            if ch >= 0 and any(n[2] > 0 for n in sfx[ch]["notes"]):
-                return True
-    return False
+    """Tem uma musica de verdade (longa o bastante) para o mini-player?"""
+    return best_song(audio) is not None
 
 
 def read_audio(path):

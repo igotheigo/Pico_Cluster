@@ -103,7 +103,8 @@
     if (!pick) { M.game = null; ui(); return Promise.resolve(); }
     M.busy = true;
     return M.api('/api/games/' + pick.id + '/audio').then(function (A) {
-      var st = firstPattern(A); if (st < 0) throw new Error('sem musica');
+      if (!A.song) throw new Error('sem musica longa');   // o servidor escolhe a musica mais longa do cartucho
+      var st = A.song.start;
       var r = render(A, st, 180);
       var buf = M.ctx.createBuffer(1, r.data.length, SR); buf.copyToChannel(r.data, 0);
       stopSrc();
@@ -111,10 +112,10 @@
       if (r.loopStart >= 0) { s.loop = true; s.loopStart = r.loopStart / SR; s.loopEnd = r.data.length / SR; }
       else s.onended = function () { next(); };
       s.connect(M.gain); s.start();
-      M.src = s; M.game = pick; M.busy = false; ui();
+      M.src = s; M.game = pick; M.busy = false; M.tries = 0; ui();
       M.gain.gain.setValueAtTime(0, M.ctx.currentTime);
       if (!M.muted && !M.paused) fadeTo(0.5, 2.5);   // entra suave
-    }).catch(function () { M.busy = false; return next(pick.id); });
+    }).catch(function () { M.busy = false; M.tries = (M.tries || 0) + 1; if (M.tries < 6) return next(pick.id); M.tries = 0; });
   }
   function next(avoid) {
     var q = '/api/music/pick' + ((avoid || (M.game && M.game.id)) ? '?not=' + encodeURIComponent(avoid || M.game.id) : '');

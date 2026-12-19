@@ -35,7 +35,7 @@ THEMES = ("branco", "preto", "picocluster")
 USER_RE = re.compile(r"^[a-z0-9_.-]{3,32}$")
 MAX_SAVE_BYTES = 4 * 1024 * 1024
 KEEP_BACKUPS = 5
-META_V = 3  # versao da leitura de titulo/autor/tags; subir para reler todos os cartuchos (2 = tags, 3 = tag oculta musica)
+META_V = 4  # versao da leitura de titulo/autor/tags; subir para reler todos os cartuchos (2 = tags, 3 = tag musica, 4 = so musica longa)
 FRAME_CSS = ("<style id=\"pc-frame\">html,body{margin:0 !important;padding:0 !important;width:100%;height:100%;overflow:hidden !important;"
              "background:#000 !important}body *{visibility:hidden !important}"
              "#canvas{visibility:visible !important;position:fixed !important;inset:0 !important;margin:auto !important;"
@@ -699,7 +699,9 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
         key = r["sha"] or r["id"]
         if key not in audio_cache:
             try:
-                audio_cache[key] = cartinfo.read_audio(Path(app.config["CARTS"]) / r["relpath"])
+                a = cartinfo.read_audio(Path(app.config["CARTS"]) / r["relpath"])
+                a["song"] = cartinfo.best_song(a)   # qual musica tocar (a mais longa); None = nenhuma serve
+                audio_cache[key] = a
             except Exception:
                 abort(404, "Nao consegui ler o som deste cartucho.")
             if len(audio_cache) > 64:
