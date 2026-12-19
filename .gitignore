@@ -1,0 +1,15 @@
+# Arquivos pagos do PICO-8 e derivados: NUNCA versionar (repositório público)
+pico8
+pico8.dat
+pico8_*
+pico-8*
+*.zip
+*.p8
+*.p8.png
+*.p8d.txt
+exports/
+data/
+roms/
+.env
+__pycache__/
+*.pyc
