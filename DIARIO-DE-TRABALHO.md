@@ -155,3 +155,8 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - 15:20 Igor: ainda sem movimento; quer MENOS estrelas e TODAS se movendo. Feito: 22-55 estrelas, velocidade 0,45-0,95 px/quadro
   (~27-57 px/s), e o "reduzir movimento" do sistema NAO para mais as estrelas (decisao do Igor); so o ajuste "Reduzir movimento" do
   PicoCluster para (ficam paradas e visiveis). e2e mede que 100% das estrelas andam > 15 px em 1 s.
+
+### 2026-12-19 15:24 - ITEM 3: analogico no lugar do D-pad - EM ANDAMENTO
+- Igor aprovou as estrelas ("ficou top"). Plano: ajuste por aparelho `stick` (dpad|analog), elemento `.stick` (base + botao) no mesmo
+  lugar do D-pad, 2 estilos de vidro, botao segue o dedo 1:1 limitado ao raio, 8 direcoes com zona morta, volta ao centro com mola
+  ao soltar (APPLE.md 2/3/4), vibracao ao mudar de direcao. Troca em Ajustes e no menu Home.
