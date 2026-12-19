@@ -18,7 +18,7 @@ MUTS = [
     ('  if [ -n "$BKAPP" ]; then mv "$BKAPP" "$BASE/app"; fi', '  :'),
     ('if [ -d "$BASE/app" ]; then BKAPP="$BASE/app.bak-$STAMP"; mv "$BASE/app" "$BKAPP"; fi', 'rm -rf "$BASE/app"'),
     ('      - "$IP:$PORT:8090"', '      - "$PORT:8090"'),
-    ('      - $CARTS:/carts:ro', '      - $CARTS:/carts'),
+    ('      - $CARTS:/carts          #', '      - $CARTS:/carts:ro          #'),
     ('    network_mode: bridge', '    restart: always'),
     ('chmod 755 "$TMP/pico8/pico8"', ':'),
     ('desfazer; exit 1; fi\nOK=0', 'exit 1; fi\nOK=0'),

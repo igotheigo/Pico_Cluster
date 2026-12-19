@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=be77ebfd7fcaacfcdebe02bac15577949a5ce16b
+REV=2009d9ef851bee404ef5a2b1c65f6087d77d0fc3
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
@@ -34,12 +34,12 @@ mkdir -p "$TMP/src"
 tar -xzf "$TMP/src.tgz" -C "$TMP/src" --strip-components=2 --wildcards '*/servidor/app.py' '*/servidor/cartinfo.py' '*/servidor/requirements.txt' \
   '*/servidor/Dockerfile' '*/servidor/static/*' 2>/dev/null
 cat > "$TMP/manifest" <<'MANIFESTO'
-1986924eb96ca12e934a6c8f4d3d59ccbb0339c9a5af9c3f0c12e2cab448a8a4  Dockerfile
-52ee55032f26f92a8a59b436638eaa86ad541aa0f476cb02b1a209ba3f1ad71b  app.py
+19d84ded81b3a336474f3f14517b796d7a799a968c0d956248b5a5ed1b1aa6d7  Dockerfile
+0e30b7f6291eb9b240ce702c2e5fec5f6c32c35988a755ef0e61a5d19032f8b3  app.py
 3ae83204b4209a2d0cd4e3874e0c9ea4d66ec8b37652b6e880c0bb5ed3401215  cartinfo.py
 b9b4d56308f91387a86f28d4cac4369c1425423aa7383bcc1f6bfa7308dd9871  requirements.txt
-f531a1bdf7d2717863280132e0f8f7b0be63e2e7ea94cf92ed68b09594c391d4  static/app.css
-bb69d1a147e1fe6c3df30acbd6603296a2596aa2295cb73f6ac73d4001b93ec4  static/app.js
+8ddb415570f9761eb3fdb6fffbee52e9398c2154c53d40d438dbbf907acb6aea  static/app.css
+6726f13f1599e5521aa72239912afde0e94ee0df6e9cea6b1d715d8b31f462e8  static/app.js
 b3564bc6ba9493d483ac7290c2d0114fb68b7c9c0dc73e8ee100427d64f77b9c  static/awake.mp4
 5f02a2686bf765a25a2f1107c9171b288cb92a3d5a11c2b8eadee610f48015e0  static/awake.webm
 a0e77ff6e9935d0429e9350fa926813accb14ce3f3146b59a0aca7f4dbc0eb78  static/index.html
@@ -75,7 +75,7 @@ services:
     volumes:
       - $BASE/data:/data
       - $BASE/pico8:/pico8:ro
-      - $CARTS:/carts:ro
+      - $CARTS:/carts          # gravavel: o admin pode enviar cartuchos pelo navegador
 COMPOSE
 health() { curl -fsS --max-time 4 "http://$IP:$PORT/healthz" > /dev/null 2>&1; }
 if [ -n "$RUNNING" ] && diff -rq "$TMP/src" "$BASE/app" > /dev/null 2>&1 && diff -rq "$TMP/pico8" "$BASE/pico8" > /dev/null 2>&1 && health; then

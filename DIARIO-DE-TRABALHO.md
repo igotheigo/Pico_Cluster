@@ -195,4 +195,13 @@ o que fez, como, problemas, próximo passo) e faça commit.
   Pasta: Igor nao escolheu; usei a MESMA pasta do RomM (/root/media/roms/roms/pico) -> o volume /carts deixa de ser :ro.
   So o envio grava; nome limpo, sem sobrescrever, sem duplicata (hash).
 
-### 2026-12-19 15:53 - ITEM 5: envio pelo navegador (admin) + deteccao automatica - EM ANDAMENTO
+### 2026-12-19 15:53 - ITEM 5: envio pelo navegador (admin) + deteccao automatica - FEITO, aguardando teste do Igor
+- Backend: POST /api/admin/upload (so admin; multipart `files`; .p8 precisa comecar com "pico-8 cartridge", .p8.png precisa ser PNG
+  160x205; .zip: so membros .p8/.p8.png, ate 500, cada um ate 1 MB; nome limpo e so o nome-base (sem ../), nunca sobrescreve (-2, -3...),
+  grava via arquivo temporario + rename, ignora repetidos pelo hash); 409 se a pasta for somente leitura; GET /api/admin/can-upload.
+  Vigia: thread (PICO_WATCH=1 na imagem, intervalo 30 s) compara assinatura (caminho, tamanho, mtime) e varre so se mudou; varreduras
+  serializadas por `scan_lock`. Upload ate 64 MB por envio.
+- Frontend: botao "+ Adicionar cartuchos" na aba Jogos so para admin; janela com area de arrastar/tocar, lista de resultado
+  (adicionado / ja estava na biblioteca / nao e cartucho); ao fechar a biblioteca atualiza.
+- Instalador: volume /carts sem :ro. Testes: 7 novos na API + mutacoes; e2e envia pelo navegador, repetido avisado, arquivo copiado
+  direto na pasta aparece sozinho, usuario comum nao ve o botao.
