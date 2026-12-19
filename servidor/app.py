@@ -25,6 +25,7 @@ from pathlib import Path
 from flask import Flask, Response, abort, g, jsonify, request, send_file, send_from_directory, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
+import bbs
 import cartinfo
 
 HERE = Path(__file__).resolve().parent
@@ -36,6 +37,13 @@ USER_RE = re.compile(r"^[a-z0-9_.-]{3,32}$")
 MAX_SAVE_BYTES = 4 * 1024 * 1024
 KEEP_BACKUPS = 5
 META_V = 4  # versao da leitura de titulo/autor/tags; subir para reler todos os cartuchos (2 = tags, 3 = tag musica, 4 = so musica longa)
+# Jogos de varios cartuchos: o player do PICO-8 pede o cartucho extra a Lexaloffle (.../bbs/get_cart.php?...&lid=X), o que falha no
+# navegador. Este script, posto antes do game.js, desvia esse pedido para o PicoCluster (/api/bbs/cart), que entrega o arquivo da
+# pasta ou baixa da Lexaloffle (se o usuario tiver a permissao da Loja).
+FRAME_JS = ("<script id=\"pc-bbs\">(function(){var o=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){"
+            "try{var s=String(u);if(s.indexOf('/bbs/get_cart.php')>=0){var l=(s.match(/[?&]lid=([^&#]*)/)||[])[1]||'';"
+            "arguments[1]='/api/bbs/cart?lid='+l;window.__pcBbs=(window.__pcBbs||[]).concat([l]);}}catch(e){}"
+            "return o.apply(this,arguments);};})();</script>")
 FRAME_CSS = ("<style id=\"pc-frame\">html,body{margin:0 !important;padding:0 !important;width:100%;height:100%;overflow:hidden !important;"
              "background:#000 !important}body *{visibility:hidden !important}"
              "#canvas{visibility:visible !important;position:fixed !important;inset:0 !important;margin:auto !important;"
@@ -74,6 +82,7 @@ def create_app(config=None):
         "BIN": os.environ.get("PICO_BIN", "/pico8"),
         "EXPORT_TIMEOUT": 120,
         "SCAN_ON_START": True,
+        "BBS_FETCH": None,                                       # testes trocam a funcao que busca na Lexaloffle
         "WATCH": os.environ.get("PICO_WATCH", "0") == "1",       # vigia a pasta de cartuchos (ligado na imagem Docker)
         "WATCH_INTERVAL": float(os.environ.get("PICO_WATCH_INTERVAL", "30")),
     }
@@ -703,6 +712,104 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
         g2 = db().execute("SELECT * FROM games WHERE id=?", (gid,)).fetchone()
         return jsonify({"ok": True, "title": g2["title"], "author": g2["author"], "manual": bool(g2["title_manual"])})
 
+    # ---------------- Loja (Lexaloffle) e cartuchos extras ----------------
+    def lib_index():
+        """{nome-do-arquivo-sem-extensao: id} e {nome-base-sem-versao: [(versao, nome, id)]} da biblioteca."""
+        by_stem, by_base = {}, {}
+        for r in db().execute("SELECT id, relpath FROM games WHERE present=1"):
+            stem = re.sub(r"\.p8(\.png)?$", "", Path(r["relpath"]).name, flags=re.I).lower()
+            by_stem[stem] = r["id"]
+            m = re.search(r"-(\d+)$", stem)
+            by_base.setdefault(bbs.base_lid(stem), []).append((int(m.group(1)) if m else -1, stem, r["id"]))
+        return by_stem, by_base
+
+    def bbs_fetch():
+        return app.config["BBS_FETCH"]
+
+    @app.get("/api/store")
+    def store_list():
+        need_store()
+        kind = request.args.get("kind", "melhores")
+        if kind not in bbs.ORDERS:
+            abort(400, "Lista desconhecida.")
+        try:
+            page = int(request.args.get("page", "1"))
+        except ValueError:
+            page = 1
+        q = re.sub(r"\s+", " ", request.args.get("q", "")).strip()
+        try:
+            items = bbs.list_carts(kind, page, q, fetch=bbs_fetch())
+        except Exception as e:
+            app.logger.warning("loja: %s", e)
+            return jsonify({"error": "Nao consegui falar com a Lexaloffle agora. Tente de novo em instantes.", "code": 502}), 502
+        by_stem, by_base = lib_index()
+        out = []
+        for it in items:
+            it = dict(it)
+            if it["lid"] in by_stem:
+                it["status"], it["game_id"] = "na_biblioteca", by_stem[it["lid"]]
+            elif bbs.base_lid(it["lid"]) in by_base:
+                it["status"], it["game_id"] = "atualizar", sorted(by_base[bbs.base_lid(it["lid"])])[-1][2]
+            else:
+                it["status"], it["game_id"] = "novo", None
+            out.append(it)
+        return jsonify({"items": out, "page": page, "more": len(items) >= 30})
+
+    @app.post("/api/store/install")
+    def store_install():
+        need_store()
+        lid = str(body().get("lid") or "").lower()
+        if not bbs.LID_RE.match(lid):
+            abort(400, "Cartucho invalido.")
+        root = Path(app.config["CARTS"])
+        if not root.is_dir() or not os.access(root, os.W_OK):
+            abort(409, "A pasta de cartuchos esta somente leitura. Rode o instalador novo.")
+        try:
+            data_ = bbs.download_cart(lid, fetch=bbs_fetch())
+        except Exception as e:
+            app.logger.warning("loja: download %s: %s", lid, e)
+            return jsonify({"error": "Nao consegui baixar o cartucho da Lexaloffle.", "code": 502}), 502
+        known = {r["sha"] or r["id"] for r in db().execute("SELECT id, sha FROM games WHERE present=1")}
+        st, final = store_cart(lid + ".p8.png", data_, known)
+        if st == "invalido":
+            return jsonify({"error": "A Lexaloffle devolveu algo que nao e um cartucho.", "code": 502}), 502
+        scan_library()
+        sha = hashlib.sha1(data_).hexdigest()[:12]
+        row = db().execute("SELECT id, title FROM games WHERE present=1 AND (sha=? OR id=?)", (sha, sha)).fetchone()
+        return jsonify({"ok": True, "status": st, "game_id": row["id"] if row else None, "title": row["title"] if row else lid})
+
+    @app.get("/api/bbs/cart")
+    def bbs_cart():
+        """Cartucho extra pedido por um jogo de varios cartuchos (o player chama get_cart.php; o frame desvia para ca)."""
+        u = need_user()
+        lid = (request.args.get("lid") or "").lower()
+        if not bbs.LID_RE.match(lid):
+            abort(404)
+        root = Path(app.config["CARTS"])
+        by_stem, by_base = lib_index()
+        gid = by_stem.get(lid)
+        if gid is None and bbs.base_lid(lid) in by_base:
+            gid = sorted(by_base[bbs.base_lid(lid)])[-1][2]     # sem versao: a mais nova da pasta
+        if gid is not None:
+            r = game_row(gid)
+            return send_file(root / r["relpath"], mimetype="image/png" if r["kind"] == "png" else "text/plain", max_age=0)
+        cache = data / "bbscache"
+        cache.mkdir(exist_ok=True)
+        f = cache / (lid + ".p8.png")
+        if not f.is_file():
+            if not (u["is_admin"] or u["store"]):
+                abort(404, "Cartucho extra nao esta na pasta.")
+            try:
+                data_ = bbs.download_cart(lid, fetch=bbs_fetch())
+            except Exception:
+                abort(404, "Nao consegui baixar o cartucho extra.")
+            if check_cart("x.p8.png", data_) != "png":
+                abort(404)
+            tmpf = cache / (".tmp-" + secrets.token_hex(4))
+            tmpf.write_bytes(data_)
+            os.replace(tmpf, f)
+        return send_file(f, mimetype="image/png", max_age=0)
+
     # ---------------- musicas dos cartuchos (mini-player do lobby) ----------------
     audio_cache = {}
 
@@ -1004,7 +1111,8 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
         html = re.sub(r"""(["'])(?:\./)?game\.js\1""", lambda m: m.group(1) + "/frame/game.js?g=" + gid + m.group(1), html)
         # Mostra so a tela do jogo: esconde a moldura cinza, a coluna de botoes e os controles de toque do proprio PICO-8
         # (os controles sao os nossos, de vidro) e tira as barras de rolagem.
-        html = FRAME_CSS + html if "<head" not in html.lower() else re.sub(r"(<head[^>]*>)", lambda m: m.group(1) + FRAME_CSS, html, count=1, flags=re.I)
+        inject = FRAME_CSS + FRAME_JS
+        html = inject + html if "<head" not in html.lower() else re.sub(r"(<head[^>]*>)", lambda m: m.group(1) + inject, html, count=1, flags=re.I)
         return Response(html, mimetype="text/html", headers={"Cache-Control": "no-store"})
 
     @app.get("/frame/game.js")

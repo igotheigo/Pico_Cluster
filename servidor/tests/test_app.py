@@ -819,3 +819,91 @@ def test_store_permission_flag(env):
     assert lj.get("/api/admin/users").status_code == 403                 # loja nao da poderes de admin
     c.patch("/api/admin/users/%d" % uid, json={"store": False}, headers=H)
     assert not lj.get("/api/state").get_json()["user"]["can_store"]
+
+
+def _store_env(env, monkeypatch=None):
+    import io
+    from PIL import Image
+    import bbs as _b
+    from test_bbs import lister_html, row
+    app, c, tmp = env
+    calls = []
+
+    def png(seed):
+        b = io.BytesIO(); Image.new("RGBA", (160, 205), (seed, 1, 2, 255)).save(b, "PNG"); return b.getvalue()
+    pages = {"featured": lister_html([row("1", 10, "Driftmania", "/bbs/thumbs/pico8_driftmania-5.png", "mot"),
+                                      row("2", 11, "Driftmania Seis", "/bbs/thumbs/pico8_driftmania-6.png", "mot"),
+                                      row("3", 12, "Jogo Novo", "/bbs/thumbs/pico8_jogo_novo-1.png", "ana")]),
+             "ts": lister_html([row("4", 13, "Fresquinho", "/bbs/thumbs/pico8_fresco-0.png", "bia")])}
+    carts = {"jogo_novo-1": png(7), "intoruins_main": png(9), "fresco-0": png(11)}
+
+    def fake(url):
+        calls.append(url)
+        if "lister.php" in url:
+            return pages["ts" if "orderby=ts" in url else "featured"].encode()
+        for k, v in carts.items():
+            if url.endswith("/" + k + ".p8.png") or url.endswith("lid=" + k):
+                return v
+        raise IOError("404")
+    _b._cache.clear()
+    app.config["BBS_FETCH"] = fake
+    return app, c, tmp, calls
+
+
+def test_store_list_status_and_permission(env):
+    app, c, tmp, calls = _store_env(env)
+    setup_admin(c)
+    j = c.get("/api/store?kind=melhores").get_json()
+    st = {x["lid"]: x["status"] for x in j["items"]}
+    # a pasta tem driftmania-5.p8.png: mesma versao = na biblioteca; versao nova = atualizar; outro = novo
+    assert st == {"driftmania-5": "na_biblioteca", "driftmania-6": "atualizar", "jogo_novo-1": "novo"}, st
+    assert [x["title"] for x in c.get("/api/store?kind=novos").get_json()["items"]] == ["Fresquinho"]
+    assert c.get("/api/store?kind=hackers").status_code == 400
+    c.post("/api/admin/users", json={"username": "sem", "password": "senha123"}, headers=H)
+    sem, _ = login(app, "sem", "senha123")
+    assert sem.get("/api/store").status_code == 403
+    assert sem.post("/api/store/install", json={"lid": "jogo_novo-1"}, headers=H).status_code == 403
+
+
+def test_store_install_and_lexaloffle_down(env):
+    app, c, tmp, calls = _store_env(env)
+    setup_admin(c)
+    r = c.post("/api/store/install", json={"lid": "jogo_novo-1"}, headers=H).get_json()
+    assert r["ok"] and r["status"] == "adicionado" and (tmp / "carts" / "jogo_novo-1.p8.png").is_file()
+    assert r["game_id"] in [g["id"] for g in c.get("/api/games").get_json()["games"]]
+    assert {x["lid"]: x["status"] for x in c.get("/api/store?kind=melhores").get_json()["items"]}["jogo_novo-1"] in ("na_biblioteca",)
+    assert c.post("/api/store/install", json={"lid": "jogo_novo-1"}, headers=H).get_json()["status"] == "repetido"
+    assert c.post("/api/store/install", json={"lid": "nao_existe-1"}, headers=H).status_code == 502
+    assert c.post("/api/store/install", json={"lid": "../x"}, headers=H).status_code == 400
+    import bbs as _b
+    _b._cache.clear()
+    app.config["BBS_FETCH"] = lambda u: (_ for _ in ()).throw(IOError("fora do ar"))
+    r = c.get("/api/store?kind=melhores")
+    assert r.status_code == 502 and "Lexaloffle" in r.get_json()["error"]
+
+
+def test_extra_cart_for_multicart_games(env):
+    app, c, tmp, calls = _store_env(env)
+    setup_admin(c)
+    r = c.get("/api/bbs/cart?lid=driftmania")                      # sem versao: acha driftmania-5 na pasta
+    assert r.status_code == 200 and r.data == (tmp / "carts" / "driftmania-5.p8.png").read_bytes()
+    r = c.get("/api/bbs/cart?lid=intoruins_main")                  # nao esta na pasta: baixa (admin tem Loja) e guarda no cache
+    assert r.status_code == 200 and r.mimetype == "image/png"
+    assert (tmp / "data" / "bbscache" / "intoruins_main.p8.png").is_file()
+    assert not (tmp / "carts" / "intoruins_main.p8.png").exists()    # cartucho extra nao vira jogo na biblioteca
+    n = len(calls); c.get("/api/bbs/cart?lid=intoruins_main"); assert len(calls) == n   # segunda vez do cache
+    c.post("/api/admin/users", json={"username": "sem", "password": "senha123"}, headers=H)
+    sem, _ = login(app, "sem", "senha123")
+    assert sem.get("/api/bbs/cart?lid=intoruins_main").status_code == 200   # ja esta no cache: serve
+    assert sem.get("/api/bbs/cart?lid=fresco-0").status_code == 404         # sem Loja nao baixa
+    assert sem.get("/api/bbs/cart?lid=../../x").status_code == 404
+    assert app.test_client().get("/api/bbs/cart?lid=driftmania").status_code == 401
+
+
+def test_frame_has_bbs_interceptor(env):
+    app, c, tmp = env
+    setup_admin(c)
+    g = gid(c)
+    c.post("/api/games/%s/export" % g, headers=H)
+    body = c.get("/frame/game.html?g=" + g).get_data(as_text=True)
+    assert 'id="pc-bbs"' in body and body.index('id="pc-bbs"') < body.index("game.js")
