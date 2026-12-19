@@ -240,3 +240,9 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - AVALIACAO DE COMPATIBILIDADE por emulador (proposta enviada, aguardando ok): so admin avalia; todos veem e filtram; 4 niveis com
   emoji: ⚪ Nao testado (padrao) / 🔴 Nao funciona / 🟡 Funciona com falhas (+ observacao opcional) / 🟢 Perfeito. Hoje so o nucleo
   nativo; cada emulador futuro ganha sua avaliacao.
+
+### 2026-12-19 16:32 - ITEM 8: avaliacao de compatibilidade + papel Curador - EM ANDAMENTO
+- Igor aprovou, com carinhas: 🤔 Nao testado / 😵 Nao funciona / 😕 Funciona com falhas (+ observacao) / 😄 Perfeito.
+- Novo papel "Curador" (users.curator): avalia compatibilidade; NAO mexe em usuarios, senhas, configuracoes. Admin liga/desliga
+  na lista de usuarios. Admin tambem pode avaliar. Tabela compat(game_id, core, level, note, updated_by, updated_at); hoje core
+  'nativo'. Selo no cartao, secao na tela do jogo, filtros na biblioteca.
