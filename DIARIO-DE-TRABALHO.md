@@ -295,3 +295,6 @@ o que fez, como, problemas, próximo passo) e faça commit.
   por aparelho (Ajustes e menu Home). e2e: CRT desenha com cantos escuros; Suave transforma a diagonal em linha (mais pixels brancos que
   a ampliacao simples); Nenhum tira a camada. NAO testado com o PICO-8 real: se o canvas do PICO-8 for WebGL sem preserveDrawingBuffer,
   a leitura pode vir vazia (ai aparece o aviso).
+- 17:23 Igor: filtros "rodaram simplesmente perfeito" no PICO-8 real (a leitura do #canvas do iframe funciona). Perguntou por mais
+  filtros retro; sugeridos: LCD de portatil (grade + rastro), Game Boy verde (paleta de 4 tons), Suave HD (xBR), Brilho/bloom,
+  CRT arcade/NTSC. Aguardando ele escolher.
