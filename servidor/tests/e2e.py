@@ -186,6 +186,19 @@ try:
             page.goto(URL + "/#/biblioteca"); page.wait_for_selector(".grid .card"); page.wait_for_timeout(500)
             page.screenshot(path=str(SHOTS / ("09-biblioteca-%s.png" % t)))
             page.goto(URL + "/#/ajustes"); page.wait_for_selector("#themes")
+        page.click("[data-pick=picocluster]"); page.wait_for_timeout(800)
+        lit = """() => { const c = document.getElementById('stars'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+            let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 60) n++; return n; }"""
+        st1 = page.evaluate("window.__stars.state()"); n1 = page.evaluate(lit)
+        check(st1["animando"] and st1["estrelas"] >= 40 and n1 > 2000, "tema PicoCluster: estrelas visiveis e animando (%s, %d px acesos)" % (st1, n1))
+        check(page.evaluate("getComputedStyle(document.getElementById('stars')).opacity") == "1", "canvas das estrelas visivel")
+        page.emulate_media(reduced_motion="reduce"); page.wait_for_timeout(400)
+        page.goto(URL + "/#/biblioteca"); page.wait_for_selector(".grid .card"); page.wait_for_timeout(600)
+        st2 = page.evaluate("window.__stars.state()"); a = page.evaluate(lit); page.wait_for_timeout(500); b = page.evaluate(lit)
+        check((not st2["animando"]) and a > 2000 and a == b, "reduzir movimento do sistema: estrelas paradas mas visiveis (%s, %d/%d px)" % (st2, a, b))
+        page.screenshot(path=str(SHOTS / "15-estrelas-paradas.png"))
+        page.emulate_media(reduced_motion="no-preference")
+        page.goto(URL + "/#/ajustes"); page.wait_for_selector("#themes")
         page.click("[data-pick=preto]")
         # celular: retrato e paisagem com toque
         for name, vp in (("retrato", {"width": 390, "height": 844}), ("paisagem", {"width": 844, "height": 390})):

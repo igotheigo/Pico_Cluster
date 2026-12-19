@@ -37,7 +37,7 @@ body {
 }
 #stars { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: 0; transition: opacity .6s var(--spring); }
 html[data-theme="picocluster"] #stars { opacity: 1; }
-html.rm #stars, html.playing #stars { display: none; }
+html.playing #stars { display: none; }   /* com reduzir movimento as estrelas ficam paradas (app.js), nao somem */
 #app { position: relative; z-index: 1; }
 h1, h2, h3 { margin: 0; font-optical-sizing: auto; }
 h1 { font-size: clamp(1.9rem, 5vw, 2.8rem); line-height: 1.05; letter-spacing: -.025em; font-weight: 700; }
