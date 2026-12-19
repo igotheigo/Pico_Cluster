@@ -97,3 +97,11 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - 1a tentativa na VM (Igor, 14:27): `failed to create network picocluster_default: all predefined address pools have been fully subnetted`.
   O desfazer funcionou ("Deixei a VM como estava"). Causa: a VM tem redes Docker demais. Correcao: `network_mode: bridge` no compose
   (usa a rede padrao, nao cria rede nova). Teste e mutacao novos cobrem isso. Bloco regenerado; aguardando 2a tentativa.
+- 2a tentativa (14:35): INSTALADO e funcionando em http://100.80.17.50:8097 (um jogo rodou). Dois problemas relatados:
+  1) "future version: 42 could not load": cartucho feito em PICO-8 mais novo (a VM tem 0.2.5g; a atual e 0.2.7, segundo o changelog da
+     Lexaloffle). Correcao: exportacao sempre com `-accept_future 1` (flag existe desde 0.1.12) e mensagem clara se ainda falhar.
+     Instalador agora usa o zip `pico-8_*_amd64.zip` MAIS NOVO que achar e limpa o cache de exportacao quando o pico8 muda.
+  2) Moldura cinza e barra de rolagem: era o fundo e a coluna de botoes do HTML do PICO-8. Correcao: `/frame/game.html` injeta CSS
+     (`#pc-frame`) que esconde tudo menos `#canvas`, deixa o canvas quadrado ocupando o quadro, fundo preto, sem rolagem.
+     e2e mede: sem rolagem, canvas = lado do quadro, botoes do PICO-8 invisiveis.
+- `instalacao/fixar_versao.py` fixa REV + manifesto a partir de um commit. Bloco novo aponta para c841cc1.

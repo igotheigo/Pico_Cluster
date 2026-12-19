@@ -7,6 +7,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "instalar.sh"
 MUTS = [
+    ("sort -V -k1,1 | tail -1", "sort -k1,1 | head -1"),
+    ('rm -rf "$BASE/data/exports"; echo', ': ; echo'),
+    ('if cmp -s "$BKP8/pico8" "$BASE/pico8/pico8" && cmp', 'if false && cmp'),
     ('sha256sum --quiet -c "$TMP/manifest"', 'true'),
     ('if [ "$N" -eq "$M" ]; then :;', 'if true; then :;'),
     ('if [ -z "$RUNNING" ] && ss -ltnH', 'if false && ss -ltnH'),

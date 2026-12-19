@@ -1,14 +1,14 @@
 # PicoCluster - instala o servico na VM (porta 8097 no Tailscale). Cole tudo e de Enter.
 bash <<'INSTALAR'
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=88043c2c425b734e7fadf3d68c83219ae9ca432f
+REV=c841cc11624e79514b4e1a820a9eb0b8a7b822f9
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
 BASE=${PC_BASE:-/root/picocluster}
 CARTS=${PC_CARTS:-/root/media/roms/roms/pico}
 MEDIA=${PC_MEDIA:-/root/media}
-ZIPNAME=pico-8_0.2.5g_amd64.zip
+
 STAMP=$(date +%Y%m%d-%H%M%S)
 echo "== PicoCluster: instalacao =="
 if command -v docker >/dev/null 2>&1; then :; else echo "ERRO: docker nao encontrado. Nada foi alterado."; exit 1; fi
@@ -17,9 +17,9 @@ if docker compose version >/dev/null 2>&1 < /dev/null; then DC="docker compose"
 elif command -v docker-compose >/dev/null 2>&1; then DC="docker-compose"
 else echo "ERRO: docker compose nao encontrado. Nada foi alterado."; exit 1; fi
 if [ -d "$CARTS" ]; then :; else echo "ERRO: pasta de cartuchos $CARTS nao existe. Nada foi alterado."; exit 1; fi
-ZIP="$MEDIA/$ZIPNAME"
-if [ -f "$ZIP" ]; then :; else ZIP=$(find /root "$MEDIA" -maxdepth 4 -name "$ZIPNAME" 2>/dev/null | head -1); fi
-if [ -z "$ZIP" ]; then echo "ERRO: nao achei $ZIPNAME. Nada foi alterado."; exit 1; fi
+# usa o zip amd64 MAIS NOVO que achar (ex.: 0.2.7 ganha de 0.2.5g)
+ZIP=$(find /root "$MEDIA" -maxdepth 4 -name 'pico-8_*_amd64.zip' 2>/dev/null | sed 's#^\(.*/\)\(pico-8_[^/]*\)$#\2 \1\2#' | sort -V -k1,1 | tail -1 | cut -d' ' -f2-)
+if [ -z "$ZIP" ]; then echo "ERRO: nao achei nenhum pico-8_*_amd64.zip. Nada foi alterado."; exit 1; fi
 echo "Zip do PICO-8: $ZIP"
 echo "Cartuchos: $CARTS ($(find "$CARTS" -maxdepth 3 \( -name '*.p8' -o -name '*.p8.png' \) | wc -l) arquivos)"
 RUNNING=$(docker ps -q -f name=^picocluster$ < /dev/null)
@@ -36,7 +36,7 @@ tar -xzf "$TMP/src.tgz" -C "$TMP/src" --strip-components=2 --wildcards '*/servid
   '*/servidor/Dockerfile' '*/servidor/static/*' 2>/dev/null
 cat > "$TMP/manifest" <<'MANIFESTO'
 6a3449e6e3bde6b18ff7dbb3c4d22c544e54bebd0196698a2233432b61e8787c  Dockerfile
-49dc1b3cdd1ad0616923b9167d6af1e3bcb0ed660a693bbe1e7052b35f62305f  app.py
+05ef9f6d1df3bd044190f72ab4dd70f5c48805f38d86c59eccdc76d744b08a23  app.py
 8a0b8c6a95406e7ebde41ee70788bdef4fae4ab2c79a0b98155361d85130f8cc  requirements.txt
 d6358c3aec163322f4e6200c2b9ed9d3434803ba9b09b32059cc91bb5bce7233  static/app.css
 4ab967b40810afadce86e89d6c5de4515d8ce6157d2d4f50b1c483e82aa74a6e  static/app.js
@@ -98,6 +98,10 @@ desfazer() {
 }
 mkdir -p "$BASE/data"
 if cp -r "$TMP/src" "$BASE/app" && cp -rp "$TMP/pico8" "$BASE/pico8"; then :; else echo "ERRO: falha ao gravar arquivos."; desfazer; exit 1; fi
+if [ -n "$BKP8" ] && [ -d "$BASE/data/exports" ]; then
+  if cmp -s "$BKP8/pico8" "$BASE/pico8/pico8" && cmp -s "$BKP8/pico8.dat" "$BASE/pico8/pico8.dat"; then :; else
+    rm -rf "$BASE/data/exports"; echo "   PICO-8 mudou: cache de jogos exportados limpo (serao exportados de novo)"; fi
+fi
 cmp -s "$TMP/src/app.py" "$BASE/app/app.py" && cmp -s "$TMP/pico8/pico8" "$BASE/pico8/pico8" || { echo "ERRO: copia nao confere."; desfazer; exit 1; }
 echo "-- 4/5 montando e subindo o container (a primeira vez demora alguns minutos)"
 if (cd "$BASE/app" && $DC -p picocluster up -d --build < /dev/null > "$TMP/up.log" 2>&1); then :; else

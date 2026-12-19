@@ -116,7 +116,7 @@ def test_zip_missing(env):
     tmp, _ = env
     (tmp / "media" / "pico-8_0.2.5g_amd64.zip").unlink()
     out = run(env)
-    assert "nao achei pico-8_0.2.5g_amd64.zip" in out and not (tmp / "pc").exists(), out
+    assert "nao achei nenhum pico-8_*_amd64.zip" in out and not (tmp / "pc").exists(), out
 
 
 def test_tampered_download_refused(env):
@@ -174,3 +174,24 @@ def test_same_version_but_unhealthy_is_not_nothing_to_do(env):
     out = run(env, FAKE_NOHEALTH="1")
     assert "Nada a fazer" not in out and "nao respondeu" in out, out
     assert (tmp / "pc" / "app" / "app.py").is_file()
+
+
+def test_picks_newest_zip_and_clears_export_cache(env):
+    tmp, _ = env
+    run(env)
+    ex = tmp / "pc" / "data" / "exports" / "abc"; ex.mkdir(parents=True); (ex / "game.html").write_text("velho")
+    with zipfile.ZipFile(tmp / "media" / "pico-8_0.2.7_amd64.zip", "w") as z:
+        z.writestr("pico-8/pico8", "#!/bin/sh\n# 0.2.7\n"); z.writestr("pico-8/pico8.dat", "dat 0.2.7")
+    out = run(env)
+    assert "pico-8_0.2.7_amd64.zip" in out and "cache de jogos exportados limpo" in out, out
+    assert "0.2.7" in (tmp / "pc" / "pico8" / "pico8.dat").read_text()
+    assert not (tmp / "pc" / "data" / "exports").exists()
+
+
+def test_same_pico8_keeps_export_cache(env):
+    tmp, _ = env
+    run(env)
+    ex = tmp / "pc" / "data" / "exports" / "abc"; ex.mkdir(parents=True); (ex / "game.html").write_text("ok")
+    (tmp / "pc" / "app" / "app.py").write_text("velho")
+    out = run(env)
+    assert "PRONTO" in out and (ex / "game.html").is_file(), out
