@@ -179,6 +179,10 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - Igor aprovou D-pad e Home. Vibracao: nao funcionou. Investigar depois: qual celular/navegador, se apareceu o aviso, testar
   navigator.vibrate direto numa pagina simples, Brave (pode bloquear), modo silencioso/economia de bateria.
 
-### 2026-12-19 15:41 - ITEM 4: botoes turbo - EM ANDAMENTO
+### 2026-12-19 15:41 - ITEM 4: botoes turbo - FEITO, aguardando teste do Igor
 - Checklist: At verde, Bt amarelo, mesmo padrao de vidro; opcao por aparelho turbo = off | add (4 botoes) | only (so turbo, com aviso
   de que nao serve para jogos de precisao). Turbo ~10 Hz (50 ms ligado / 50 ms desligado) enquanto segura; respeita inverter A/B.
+- Feito: .btnab.At/.Bt; classes turbo-add (4 botoes, coluna mais alta) e turbo-only no #player; ajuste `turbo` em Ajustes e menu Home;
+  aviso ao escolher "So turbo"; turbo alterna 50 ms (setInterval) enquanto segura, respeita inverter A/B. Avisos (toast) vao para o topo
+  durante o jogo. e2e: 4 botoes sem sobreposicao e dentro da tela (retrato e paisagem), turbo alterna 0/16 e solta limpo, so turbo esconde
+  A/B e avisa. Instalador fixado no novo commit.

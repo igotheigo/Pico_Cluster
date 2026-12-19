@@ -16,7 +16,7 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Lobby: jogando, concluidos, escolha do dia, estatisticas | FEITO | estatisticas: hoje, 7 dias, total, mais jogados (sem grafico) |
 | Esconder botoes com controle fisico + botao para esconder | FEITO | Automatico/Ligado/Desligado |
 | Dois estilos de botoes de vidro | FEITO | |
-| Botoes Pausa e Home | PARCIAL | feito: sair, tamanho, opacidade, inverter A/B, analogico; falta: turbo |
+| Botoes Pausa e Home | FEITO | sair, tamanho, opacidade, inverter A/B, analogico, turbo (save state so com outros emuladores) |
 | Trocar D-pad por analogico | FEITO | Ajustes e menu Home, por aparelho, 2 estilos de vidro, 8 direcoes |
 | Tamanho dos botoes pelo usuario | PARCIAL | tamanho e opacidade gerais; falta mover/ajustar cada botao |
 | Vibracao 10-15 ms | FEITO | 12 ms (iPhone/Safari nao suporta vibracao) |
@@ -31,7 +31,7 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 |---|---|---|
 | Outros emuladores (Retro8, Fake-08, Open8) e troca facil | FALTA | so o seletor visual |
 | Leitor de musicas dos cartuchos no lobby | FALTA | |
-| Botoes turbo | FALTA | |
+| Botoes turbo | FEITO | Aᵗ verde, Bᵗ amarelo; desligado / A, B + turbo / so turbo (com aviso); ~10 Hz |
 | Filtros CRT / suavizacao | FALTA | |
 | Save compativel entre nucleos | FALTA | depende dos outros emuladores |
 | Integracao com o BBS da Lexaloffle | FALTA | |
