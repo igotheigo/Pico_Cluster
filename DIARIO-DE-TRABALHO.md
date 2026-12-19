@@ -251,3 +251,5 @@ o que fez, como, problemas, próximo passo) e faça commit.
   UI: selo de carinha no cartao (so avaliados), filtros por nivel (com contagem), secao na tela do jogo (todos veem; admin/curador
   avaliam com 4 botoes + observacao salva ao sair do campo), Admin: pill curador, Tornar/Remover curador, checkbox Curador ao criar.
   Testes API (curador avalia; 403 em tudo de admin incl. renomear; comum so ve), mutacoes, e2e (admin, curador, comum).
+- 16:43 Igor: filtros colados na barra de busca. Causa: `.chips{margin:0 -2px}` anulava o espacamento da pagina. Corrigido
+  (#page > .chips margem 14 px; galeria 18 px abaixo), medido no navegador. Instalador fixado.
