@@ -335,3 +335,12 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - Jogos de varios cartuchos: ideia = injetar no /frame/game.html um interceptador de fetch/XHR que manda os pedidos de cartucho da
   Lexaloffle para o nosso servidor (que serve o arquivo local, ou baixa da Lexaloffle se o usuario tiver Loja). Precisa saber qual
   URL o player exportado chama -> ver strings "lexaloffle" dentro do game.js exportado.
+- 18:06 Igor liberou www.lexaloffle.com: acesso OK. DESCOBERTAS:
+  * Listas: https://www.lexaloffle.com/bbs/lister.php?use_hurl=1&cat=7&sub=2&page=N&mode=carts&orderby=featured (Melhores) ou
+    orderby=ts (Novos), &search=termo. HTML com <script id=cart_data_script> pdat=[ ['pid', tid, `titulo`,"/bbs/thumbs/pico8_<lid>.png",
+    256,170.6,"criado",uid,"autor","atualizado",...,[tags],...], ...] (30 por pagina). O lid (id do cartucho) sai do nome da miniatura.
+  * Download: https://carts.lexaloffle.com/<lid>.p8.png (tambem /bbs/cposts/<2 letras>/<lid>.p8.png) -> PNG 160x205 valido.
+  * Player web do PICO-8 (/play/pico8_0207.js, strings no inicializador de memoria): baixa cartucho com
+    "%s/bbs/get_cart.php?cat=7&play_src=%d&lid=%s" via XHR (emscripten_async_wget_data); guarda em /user_data/bbs/carts/%s.p8.png;
+    checa versao com "/bbs/cpost_lister3.php?nfo=1&version=..&lid=..". Plano multi-cartucho: injetar no frame um interceptador de
+    XMLHttpRequest.open que troca get_cart.php por /api/bbs/cart?lid= (servido da pasta ou baixado se o usuario tiver Loja).
