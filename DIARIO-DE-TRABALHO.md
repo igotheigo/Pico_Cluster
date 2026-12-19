@@ -220,8 +220,15 @@ o que fez, como, problemas, próximo passo) e faça commit.
   Select+Start abre menu e bloqueia o jogo, B fecha e devolve, atalhos Home e segurar Select. Instalador fixado.
 - NAO testado com controle Bluetooth real (mapeamento pode variar por controle/navegador).
 
-### 2026-12-19 16:08 - ITEM 7: tags automaticas e colecoes - EM ANDAMENTO
+### 2026-12-19 16:08 - ITEM 7: tags automaticas e colecoes - FEITO, aguardando teste do Igor
 - Tags lidas do codigo (cartinfo.tags): mouse (0x5f2d / 24365 / stat(32..34)), 2 jogadores (btn/btnp com 2o argumento 1..7),
   save (cartdata). Coluna games.tags; META_V sobe para 2 (rele tudo; nome manual continua, so as tags atualizam).
 - Colecoes por usuario: tabelas collections/collection_games; API CRUD; chips na tela do jogo para incluir/tirar; filtros na
   biblioteca (tags + colecoes); gerenciar (renomear/apagar) em Ajustes.
+- Feito: cartinfo.detect_tags/read_full; coluna games.tags; META_V=2 (rele tudo na 1a varredura; nome manual fica, tags atualizam);
+  tabelas collections/collection_games; API /api/collections (GET, POST, PATCH, DELETE, PUT/DELETE jogo), nomes 1-40, sem repetir
+  (ignora maiusculas), limite 100, so do dono. UI: chips de filtro na biblioteca (tags que existem, com contagem; colecoes; + Nova),
+  tocar de novo limpa; tela do jogo mostra tags (etiquetas) e colecoes (marcar/desmarcar, + Nova ja inclui o jogo); Ajustes: renomear
+  e apagar (com confirmacao). Testes: 11 de tags no leitor, 4 na API, mutacoes; e2e do fluxo todo.
+- ACHADO (pendencia): o id do jogo e o hash do conteudo; se o arquivo for substituido por outra versao, vira outro jogo e os
+  saves/favoritos/colecoes ficam no antigo. Anotado em STATUS-CHECKLIST (pendencias).

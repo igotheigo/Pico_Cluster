@@ -23,7 +23,7 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Modo TV / navegacao so com controle | FEITO | direcional/analogico move, A escolhe, B volta, LB/RB abas; atalho do menu no jogo: Select+Start, Home ou segurar Select |
 | Layouts Retrato e Paisagem | FEITO | |
 | O que sincroniza x o que e local | FEITO | |
-| Tags automaticas e colecoes | FALTA | |
+| Tags automaticas e colecoes | FEITO | tags Mouse, 2 jogadores, Save lidas do codigo; colecoes por usuario; filtros na biblioteca |
 | Volume/mudo e reiniciar no Home | FEITO | volume = liga/desliga som |
 
 ## Secundarios
@@ -56,4 +56,5 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 |---|---|
 | Jogos de varios cartuchos (ex.: Into Ruins) | o 1o cartucho carrega o 2o (`load("#intoruins_main")`) -> "DOWNLOAD FAILED". Falta o 2o arquivo na pasta e falta exportar juntando cartuchos |
 | Vibracao nao funciona no celular do Igor | investigar aparelho/navegador (Brave?), aviso de bloqueio, iOS |
+| Arquivo de cartucho alterado vira outro jogo | o id e o hash do conteudo: substituir um .p8.png por versao nova perde saves/favoritos/colecoes do antigo |
 | Jogos feitos no PICO-8 mais novo | alguns abrem com erro de sintaxe na 0.2.5g; resolve atualizando para 0.2.7 |
