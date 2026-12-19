@@ -105,3 +105,5 @@ o que fez, como, problemas, próximo passo) e faça commit.
      (`#pc-frame`) que esconde tudo menos `#canvas`, deixa o canvas quadrado ocupando o quadro, fundo preto, sem rolagem.
      e2e mede: sem rolagem, canvas = lado do quadro, botoes do PICO-8 invisiveis.
 - `instalacao/fixar_versao.py` fixa REV + manifesto a partir de um commit. Bloco novo aponta para c841cc1.
+- 14:44: Igor confirmou que rodou perfeitamente (atualizacao com accept_future e tela sem moldura OK). Criado `STATUS-CHECKLIST.md`
+  com o que esta FEITO/PARCIAL/FALTA de cada item do checklist. Proximo: Igor escolhe as proximas prioridades.

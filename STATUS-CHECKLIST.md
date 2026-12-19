@@ -1,0 +1,52 @@
+# Status do checklist (atualizado em 19/12/2026, depois da instalacao na VM)
+
+Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PICOCLUSTER_CHECKLIST.md`.
+
+## Principal
+| Item | Status | Observacao |
+|---|---|---|
+| Estilo Apple (vidro, transparencia) | FEITO | molas sem quique, sheet arrastavel com projecao de velocidade |
+| Usuarios: admin, criar, inativar, trocar senha | FEITO | 1o acesso cria admin; cadastro aberto opcional |
+| Saves separados por usuario | FEITO | + 5 backups por jogo; savestate e N-A no nativo |
+| Tela do jogo (info, nucleo, baixar, favoritar) | FEITO | nucleo: so nativo (outros aparecem "em breve") |
+| Abas Busca e Favoritos | FEITO | |
+| Temas Branco, Preto, PicoCluster (estrelas) | FEITO | |
+| Rodar o PICO-8 nativo | FEITO | com -accept_future 1 |
+| Biblioteca bonita, capa nitida, tamanhos P/M/G | FEITO | |
+| Lobby: jogando, concluidos, escolha do dia, estatisticas | FEITO | estatisticas: hoje, 7 dias, total, mais jogados (sem grafico) |
+| Esconder botoes com controle fisico + botao para esconder | FEITO | Automatico/Ligado/Desligado |
+| Dois estilos de botoes de vidro | FEITO | |
+| Botoes Pausa e Home | PARCIAL | feito: sair, tamanho, opacidade, inverter A/B; falta: turbo, analogico |
+| Trocar D-pad por analogico | FALTA | |
+| Tamanho dos botoes pelo usuario | PARCIAL | tamanho e opacidade gerais; falta mover/ajustar cada botao |
+| Vibracao 10-15 ms | FEITO | 12 ms (iPhone/Safari nao suporta vibracao) |
+| Modo TV / navegacao so com controle | FALTA | |
+| Layouts Retrato e Paisagem | FEITO | |
+| O que sincroniza x o que e local | FEITO | |
+| Tags automaticas e colecoes | FALTA | |
+| Volume/mudo e reiniciar no Home | FEITO | volume = liga/desliga som |
+
+## Secundarios
+| Item | Status | Observacao |
+|---|---|---|
+| Outros emuladores (Retro8, Fake-08, Open8) e troca facil | FALTA | so o seletor visual |
+| Leitor de musicas dos cartuchos no lobby | FALTA | |
+| Botoes turbo | FALTA | |
+| Filtros CRT / suavizacao | FALTA | |
+| Save compativel entre nucleos | FALTA | depende dos outros emuladores |
+| Integracao com o BBS da Lexaloffle | FALTA | |
+| Nome real do jogo lido do cartucho | FALTA | hoje o titulo vem do nome do arquivo |
+| Backup/exportacao de saves | FEITO | ZIP por usuario (sem WebDAV) |
+| Remapear controle / 2 jogadores locais | FALTA | o HTML do PICO-8 ja aceita varios controles fisicos; nao testado |
+| Toque como mouse / teclado virtual | FALTA | |
+| Reduzir transparencia/movimento, pausar efeitos no jogo | FEITO | |
+| Status "Quero jogar" e notas por jogo | FEITO | |
+| Modo offline (PWA) | FALTA | |
+
+## Outras solicitacoes
+| Item | Status | Observacao |
+|---|---|---|
+| Upload pela web, pasta monitorada, sem duplicatas | PARCIAL | sem duplicatas (hash) e botao "Atualizar biblioteca"; falta upload e monitoramento automatico |
+| Status do binario e limpar cache | FEITO | nao mostra a versao do PICO-8 |
+| Blindagem de toque e tela | PARCIAL | sem rolagem/zoom no jogo; falta manter a tela acesa (Wake Lock) |
+| Tela de conflito de saves | FEITO | |
