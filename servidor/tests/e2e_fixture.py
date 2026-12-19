@@ -67,6 +67,7 @@ def build(base: Path):
     pbin.mkdir(parents=True, exist_ok=True)
     for i, n in enumerate(NAMES):
         make_cart(carts / (n + ".p8.png"), i + 1)
+    (carts / "84521.p8").write_text("pico-8 cartridge // http://www.pico-8.com\nversion 42\n__lua__\n-- star harvest\n-- by nova team\nprint(1)\n")
     (pbin / "game.html.tpl").write_text(FAKE_HTML)
     (pbin / "game.js.tpl").write_text(FAKE_JS)
     exe = pbin / "pico8"

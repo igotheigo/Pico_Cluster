@@ -1,0 +1,175 @@
+"""Leitor de titulo/autor: cartuchos gerados aqui mesmo, com um codificador proprio dos 3 formatos do .p8.png."""
+import random
+import sys
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import cartinfo  # noqa: E402
+from cartinfo import CartError  # noqa: E402
+
+CODE = ("-- celeste classic\n-- by maddy thorson\n" + "".join(
+    "function f%d(x)\n  local y=x*%d\n  if y>10 then return y end\n  return x\nend\n" % (i, i) for i in range(120))
+    + "-- glifos p8scii: \x80\x81\x8e\x97 fim\n")
+
+
+class BitW:
+    def __init__(self):
+        self.out, self.acc, self.n = bytearray(), 0, 0
+
+    def put(self, v, k):
+        for i in range(k):
+            self.acc |= ((v >> i) & 1) << self.n
+            self.n += 1
+            if self.n == 8:
+                self.out.append(self.acc); self.acc, self.n = 0, 0
+
+    def done(self):
+        if self.n:
+            self.out.append(self.acc)
+        return bytes(self.out)
+
+
+def enc_pxa(code, raw_block=False):
+    data = code.encode("latin-1")
+    w, mtf, i = BitW(), list(range(256)), 0
+    if raw_block:  # bloco cru: copia com deslocamento 1 em 10 bits
+        w.put(0, 1); w.put(1, 1); w.put(0, 1); w.put(0, 10)
+        for c in data[:5]:
+            w.put(c, 8)
+        w.put(0, 8)
+        i = 5
+    while i < len(data):
+        best, boff = 0, 0
+        for off in range(1, min(i, 32767) + 1):
+            n = 0
+            while i + n < len(data) and data[i + n - off] == data[i + n] and n < 200:
+                n += 1
+            if n > best:
+                best, boff = n, off
+        if best >= 3 and not (boff == 1 and False):
+            w.put(0, 1)
+            if boff - 1 < 32:
+                w.put(1, 1); w.put(1, 1); w.put(boff - 1, 5)
+            elif boff - 1 < 1024 and boff != 1:
+                w.put(1, 1); w.put(0, 1); w.put(boff - 1, 10)
+            else:
+                w.put(0, 1); w.put(boff - 1, 15)
+            rem = best - 3
+            while rem >= 7:
+                w.put(7, 3); rem -= 7
+            w.put(rem, 3)
+            i += best
+        else:
+            c = data[i]; idx = mtf.index(c)
+            e = 0
+            while idx > ((1 << e) - 1) * 16 + (1 << (4 + e)) - 1:
+                e += 1
+            w.put(1, 1)
+            for _ in range(e):
+                w.put(1, 1)
+            w.put(0, 1)
+            w.put(idx - ((1 << e) - 1) * 16, 4 + e)
+            mtf.pop(idx); mtf.insert(0, c)
+            i += 1
+    body = w.done()
+    return b"\0pxa" + len(data).to_bytes(2, "big") + (8 + len(body)).to_bytes(2, "big") + body
+
+
+def enc_old(code):
+    table = {ch: i for i, ch in enumerate(cartinfo.OLD_TABLE) if ch}
+    data, out, i = code, bytearray(), 0
+    while i < len(data):
+        best, boff = 0, 0
+        for off in range(1, min(i, 3135) + 1):
+            n = 0
+            while i + n < len(data) and data[i + n - off] == data[i + n] and n < 17 and n < off:
+                n += 1
+            if n > best:
+                best, boff = n, off
+        if best >= 3:
+            out += bytes([0x3c + (boff >> 4), ((best - 2) << 4) | (boff & 0xf)]); i += best
+        elif data[i] in table:
+            out.append(table[data[i]]); i += 1
+        else:
+            out += bytes([0, ord(data[i])]); i += 1
+    out += b"\0\0"
+    return b":c:\0" + len(data).to_bytes(2, "big") + b"\0\0" + bytes(out)
+
+
+def make_png(path, codebytes, size=(160, 205)):
+    rom = bytearray(random.Random(1).randbytes(0x4300)) + codebytes
+    rom += bytes(0x8000 - len(rom))
+    im = Image.new("RGBA", size)
+    r = random.Random(2)
+    px = []
+    for k in range(size[0] * size[1]):
+        b = rom[k] if k < len(rom) else 0
+        base = [r.randrange(256) & ~3 for _ in range(4)]
+        px.append((base[0] | ((b >> 4) & 3), base[1] | ((b >> 2) & 3), base[2] | (b & 3), (base[3] | 0xfc) & ~3 | ((b >> 6) & 3)))
+    im.putdata(px)
+    im.save(path)
+    return path
+
+
+@pytest.mark.parametrize("fmt", ["raw", "old", "pxa", "pxa_bloco_cru"])
+def test_roundtrip_all_formats(tmp_path, fmt):
+    code = CODE if fmt != "old" else CODE.replace("\x80\x81\x8e\x97", "")
+    blob = {"raw": code.encode("latin-1") + b"\0", "old": enc_old(code) if fmt == "old" else b"",
+            "pxa": enc_pxa(code), "pxa_bloco_cru": enc_pxa(code, raw_block=True)}[fmt]
+    assert len(blob) < 0x8000 - 0x4300, "codigo de teste grande demais"
+    p = make_png(tmp_path / "c.p8.png", blob)
+    got = cartinfo.code_from_rom(cartinfo.rom_from_png(p))
+    assert got == code
+    assert cartinfo.read_info(p) == ("Celeste Classic", "Maddy Thorson")
+
+
+def test_compression_really_used():
+    assert len(enc_pxa(CODE)) < len(CODE) / 3  # garante que o teste passa por copias, nao so literais
+    assert len(enc_old(CODE.replace("\x80\x81\x8e\x97", ""))) < len(CODE) / 2
+
+
+@pytest.mark.parametrize("code,expect", [
+    ("-- celeste classic\n-- by maddy thorson\n", ("Celeste Classic", "Maddy Thorson")),
+    ("-- Driftmania\n-- By Mot\nx=1", ("Driftmania", "Mot")),
+    ("--driftmania 5\n--mot\n", ("Driftmania 5", "Mot")),
+    ("-- dank tomb\nfunction _init() end", ("Dank Tomb", "")),
+    ("x=1\n-- not a title", ("", "")),
+    ("--[[ bloco ]]\n-- autor", ("", "")),
+    ("-------------\n-- please see the bbs\n", ("", "")),
+    ("\n-- linha 2", ("", "")),
+    ("-- \x80\x81 super \x97 jogo\n-- por \x8eana\n", ("Super Jogo", "Ana")),
+    ("-- " + "a" * 200 + "\n", ("A" + "a" * 59, "")),
+    ("-- tetris\r\n-- by alguem\r\n", ("Tetris", "Alguem")),
+])
+def test_title_author_rules(code, expect):
+    assert cartinfo.title_author(code) == expect
+
+
+def test_p8_text_file(tmp_path):
+    p = tmp_path / "x.p8"
+    p.write_text("pico-8 cartridge // http://www.pico-8.com\nversion 42\n__lua__\n-- pico racer\n-- by zep\nprint(1)\n__gfx__\n0000\n")
+    assert cartinfo.read_info(p) == ("Pico Racer", "Zep")
+    q = tmp_path / "y.p8"
+    q.write_text("sem secao lua")
+    assert cartinfo.read_info(q) == ("", "")
+
+
+def test_bad_inputs(tmp_path):
+    img = tmp_path / "grande.p8.png"
+    Image.new("RGBA", (300, 300)).save(img)
+    with pytest.raises(CartError):
+        cartinfo.read_info(img)
+    w = BitW(); w.put(0, 1); w.put(0, 1); w.put(100, 15)   # 1o simbolo ja copia de 101 bytes atras: invalido
+    bad = b"\0pxa" + (50).to_bytes(2, "big") + (20).to_bytes(2, "big") + w.done()
+    with pytest.raises(CartError):
+        cartinfo.read_info(make_png(tmp_path / "invalido.p8.png", bad))
+    bad_old = b":c:\0" + (50).to_bytes(2, "big") + b"\0\0" + bytes([0x3c + 5, 0x20])
+    with pytest.raises(CartError):
+        cartinfo.read_info(make_png(tmp_path / "invalido_antigo.p8.png", bad_old))
+    junk = tmp_path / "lixo.p8.png"
+    junk.write_bytes(b"nao e png")
+    with pytest.raises(Exception):
+        cartinfo.read_info(junk)

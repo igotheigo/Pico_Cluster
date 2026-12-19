@@ -20,6 +20,7 @@ def env(tmp_path):
     (carts / "driftmania-5.p8.png").write_bytes(b"\x89PNG-fake-1")
     (carts / "sub" / "copia.p8.png").write_bytes(b"\x89PNG-fake-1")  # mesmo conteudo: nao duplica
     (carts / "Celeste_Classic.p8").write_text("pico-8 cartridge\n")
+    (carts / "1234567.p8").write_text("pico-8 cartridge\nversion 42\n__lua__\n-- pico racer\n-- by zep\nprint(1)\n")
     pbin = tmp_path / "bin"
     pbin.mkdir()
     exe = pbin / "pico8"
@@ -140,8 +141,9 @@ def test_library_scan_dedup_and_titles(env):
     app, c, _ = env
     setup_admin(c)
     games = c.get("/api/games").get_json()["games"]
-    assert len(games) == 2  # a copia identica nao entra
-    assert {g["title"] for g in games} == {"Driftmania 5", "Celeste Classic"}
+    assert len(games) == 3  # a copia identica nao entra
+    assert {g["title"] for g in games} == {"Driftmania 5", "Celeste Classic", "Pico Racer"}
+    assert {g["author"] for g in games if g["title"] == "Pico Racer"} == {"Zep"}
 
 
 def test_scan_marks_missing(env):
@@ -149,7 +151,7 @@ def test_scan_marks_missing(env):
     setup_admin(c)
     (tmp / "carts" / "Celeste_Classic.p8").unlink()
     assert c.post("/api/admin/scan", headers=H).get_json()["ok"]
-    assert len(c.get("/api/games").get_json()["games"]) == 1
+    assert len(c.get("/api/games").get_json()["games"]) == 2
 
 
 def test_cover_png_and_placeholder(env):
@@ -347,3 +349,41 @@ def test_frame_css_goes_inside_head(env):
     c.post("/api/games/%s/export" % g, headers=H)
     body = c.get("/frame/game.html?g=" + g).get_data(as_text=True)
     assert body.startswith("<html><head><style id=\"pc-frame\">")
+
+
+def test_old_rows_get_title_from_cart_and_changed_file_rereads(env):
+    import sqlite3
+    app, c, tmp = env
+    setup_admin(c)
+    db = sqlite3.connect(str(tmp / "data" / "picocluster.db"))
+    db.execute("UPDATE games SET title='1234567', author='', meta_v=0")   # como estava antes desta versao
+    db.commit()
+    c.post("/api/admin/scan", headers=H)
+    titles = {g["title"] for g in c.get("/api/games").get_json()["games"]}
+    assert "Pico Racer" in titles and "1234567" not in titles
+    f = tmp / "carts" / "1234567.p8"
+    f.write_text("pico-8 cartridge\n__lua__\n-- pico racer 2\n-- by zep\n")
+    os.utime(f, (1, 1))
+    c.post("/api/admin/scan", headers=H)
+    assert "Pico Racer 2" in {g["title"] for g in c.get("/api/games").get_json()["games"]}
+
+
+def test_broken_cart_falls_back_to_filename(env):
+    app, c, tmp = env
+    setup_admin(c)
+    (tmp / "carts" / "quebrado_demais.p8.png").write_bytes(b"isto nao e png")
+    c.post("/api/admin/scan", headers=H)
+    assert "Quebrado Demais" in {g["title"] for g in c.get("/api/games").get_json()["games"]}
+
+
+def test_old_database_is_migrated(tmp_path):
+    import sqlite3
+    d = tmp_path / "data"; d.mkdir()
+    db = sqlite3.connect(str(d / "picocluster.db"))
+    db.executescript("CREATE TABLE games(id TEXT PRIMARY KEY, title TEXT NOT NULL, relpath TEXT NOT NULL, kind TEXT NOT NULL,"
+                     " size INTEGER NOT NULL, mtime REAL NOT NULL, present INTEGER NOT NULL DEFAULT 1, added_at REAL NOT NULL);"
+                     "INSERT INTO games VALUES('abc','Velho','x.p8','p8',1,1,1,1);")
+    db.commit(); db.close()
+    create_app({"DATA": str(d), "CARTS": str(tmp_path / "nada"), "BIN": str(tmp_path), "SCAN_ON_START": False})
+    cols = {r[1] for r in sqlite3.connect(str(d / "picocluster.db")).execute("PRAGMA table_info(games)")}
+    assert {"author", "meta_v"} <= cols

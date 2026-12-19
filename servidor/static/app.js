@@ -127,7 +127,7 @@
   function gameById(id) { for (var i = 0; i < S.games.length; i++) if (S.games[i].id === id) return S.games[i]; return null; }
   function card(g) {
     return '<button class="card glass" data-game="' + g.id + '" aria-label="' + esc(g.title) + '"><img class="cover" loading="lazy" decoding="async" alt="" src="/api/games/' + g.id + '/cover">' +
-      (g.favorite ? '<span class="badge" aria-hidden="true">★</span>' : '') + '<span class="t">' + esc(g.title) + '</span></button>';
+      (g.favorite ? '<span class="badge" aria-hidden="true">★</span>' : '') + '<span class="t">' + esc(g.title) + '</span>' + (g.author ? '<span class="a">' + esc(g.author) + '</span>' : '') + '</button>';
   }
   function emptyMsg(t) { return '<div class="empty glass">' + t + '</div>'; }
 
@@ -153,11 +153,11 @@
   function viewLibrary(page, mode) {
     var size = (S.prefs && S.prefs.library_size) || 'M';
     var title = { all: 'Jogos', search: 'Busca', fav: 'Favoritos' }[mode];
-    page.innerHTML = '<div class="page-head"><h1>' + title + '</h1></div><div class="toolbar"><input class="grow" type="search" id="q" placeholder="Buscar por nome" value="' + esc(S.qs[mode] || '') + '" aria-label="Buscar"><div class="seg" role="group" aria-label="Tamanho da galeria">' +
+    page.innerHTML = '<div class="page-head"><h1>' + title + '</h1></div><div class="toolbar"><input class="grow" type="search" id="q" placeholder="Buscar por nome ou autor" value="' + esc(S.qs[mode] || '') + '" aria-label="Buscar"><div class="seg" role="group" aria-label="Tamanho da galeria">' +
       ['P', 'M', 'G'].map(function (k) { return '<button data-size="' + k + '" aria-pressed="' + (k === size) + '" aria-label="Tamanho ' + k + '">' + k + '</button>'; }).join('') + '</div></div><div id="gal"></div>';
     var q = $('#q'); if (mode === 'search') q.focus({ preventScroll: true });
     function draw() {
-      var term = (S.qs[mode] || '').trim().toLowerCase(), list = S.games.filter(function (g) { return (mode !== 'fav' || g.favorite) && (!term || g.title.toLowerCase().indexOf(term) >= 0); });
+      var term = (S.qs[mode] || '').trim().toLowerCase(), list = S.games.filter(function (g) { return (mode !== 'fav' || g.favorite) && (!term || (g.title + ' ' + (g.author || '')).toLowerCase().indexOf(term) >= 0); });
       if (mode === 'search' && !term) { $('#gal').innerHTML = emptyMsg('Digite o nome de um jogo.'); return; }
       var cur = (S.prefs && S.prefs.library_size) || 'M';
       $('#gal').innerHTML = list.length ? '<div class="grid" data-size="' + cur + '">' + list.map(card).join('') + '</div>' : emptyMsg(mode === 'fav' ? 'Nenhum favorito ainda. Abra um jogo e toque em ★.' : (S.games.length ? 'Nada encontrado.' : 'A biblioteca está vazia. O administrador pode atualizar a biblioteca em Admin.'));
@@ -170,7 +170,7 @@
 
   /* ---------- detalhe do jogo (sheet, arrastavel) ---------- */
   function sheetHtml(g) {
-    return '<div class="grab" aria-hidden="true"></div><div class="sheet-head"><img class="cover" alt="" src="/api/games/' + g.id + '/cover"><div class="stack"><div><div class="eyebrow">Cartucho PICO-8</div><h2 id="sh-t">' + esc(g.title) + '</h2></div>' +
+    return '<div class="grab" aria-hidden="true"></div><div class="sheet-head"><img class="cover" alt="" src="/api/games/' + g.id + '/cover"><div class="stack"><div><div class="eyebrow">Cartucho PICO-8</div><h2 id="sh-t">' + esc(g.title) + '</h2>' + (g.author ? '<div class="byline">por ' + esc(g.author) + '</div>' : '') + '</div>' +
       '<div class="muted small">Tempo jogado: <b>' + fmtTime(g.seconds) + '</b>' + (g.last_played ? ' · último: ' + fmtDate(g.last_played) : '') + '</div>' +
       '<div class="actions"><button class="btn primary" data-play="' + g.id + '">Jogar</button><button class="btn" data-fav="' + g.id + '" aria-pressed="' + g.favorite + '">' + (g.favorite ? '★ Favorito' : '☆ Favoritar') + '</button><a class="btn" href="/api/games/' + g.id + '/download">Baixar</a></div></div></div>' +
       '<div class="stack" style="margin-top:1.2rem"><div><div class="eyebrow" style="margin-bottom:.4rem">Status</div><div class="seg" data-statusseg>' + STATUS.map(function (s) { return '<button data-status="' + s[0] + '" aria-pressed="' + (g.status === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div></div>' +

@@ -25,12 +25,15 @@ from pathlib import Path
 from flask import Flask, Response, abort, g, jsonify, request, send_file, send_from_directory, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
+import cartinfo
+
 HERE = Path(__file__).resolve().parent
 STATUSES = ("jogando", "concluido", "quero_jogar")
 THEMES = ("branco", "preto", "picocluster")
 USER_RE = re.compile(r"^[a-z0-9_.-]{3,32}$")
 MAX_SAVE_BYTES = 4 * 1024 * 1024
 KEEP_BACKUPS = 5
+META_V = 1  # versao da leitura de titulo/autor; subir para reler todos os cartuchos
 FRAME_CSS = ("<style id=\"pc-frame\">html,body{margin:0 !important;padding:0 !important;width:100%;height:100%;overflow:hidden !important;"
              "background:#000 !important}body *{visibility:hidden !important}"
              "#canvas{visibility:visible !important;position:fixed !important;inset:0 !important;margin:auto !important;"
@@ -103,6 +106,11 @@ def create_app(config=None):
     with sqlite3.connect(str(data / "picocluster.db")) as c0:
         c0.executescript(SCHEMA)
         c0.execute("PRAGMA journal_mode=WAL")
+        cols = {r[1] for r in c0.execute("PRAGMA table_info(games)")}
+        if "author" not in cols:
+            c0.execute("ALTER TABLE games ADD COLUMN author TEXT NOT NULL DEFAULT ''")
+        if "meta_v" not in cols:
+            c0.execute("ALTER TABLE games ADD COLUMN meta_v INTEGER NOT NULL DEFAULT 0")
 
     def setting(key, default=""):
         r = db().execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
@@ -349,6 +357,14 @@ def create_app(config=None):
         t = re.sub(r"(?<=\w)-(?=\w)", " ", t).strip()
         return t.title() if t == t.lower() else t
 
+    def cart_meta(p):
+        """Titulo e autor lidos de dentro do cartucho; se nao houver, o titulo vem do nome do arquivo."""
+        try:
+            t, a = cartinfo.read_info(p)
+        except Exception:  # cartucho estranho/corrompido: nao derruba a varredura
+            t, a = "", ""
+        return (t or pretty_title(p.name)), a
+
     def scan_library():
         root = Path(app.config["CARTS"])
         found = 0
@@ -367,7 +383,8 @@ def create_app(config=None):
                 rel = str(p.relative_to(root))
                 st = p.stat()
                 k = known.get(rel)
-                if k and k["size"] == st.st_size and abs(k["mtime"] - st.st_mtime) < 1e-3:
+                same = bool(k and k["size"] == st.st_size and abs(k["mtime"] - st.st_mtime) < 1e-3)
+                if same:
                     gid = k["id"]
                 else:
                     gid = hashlib.sha1(p.read_bytes()).hexdigest()[:12]
@@ -376,12 +393,17 @@ def create_app(config=None):
                 seen_ids.add(gid)
                 seen_paths.add(rel)
                 kind = "png" if p.name.lower().endswith(".png") else "p8"
-                if c.execute("SELECT 1 FROM games WHERE id=?", (gid,)).fetchone():
+                row = c.execute("SELECT meta_v FROM games WHERE id=?", (gid,)).fetchone()
+                if row is not None:
                     c.execute("UPDATE games SET relpath=?, kind=?, size=?, mtime=?, present=1 WHERE id=?",
                               (rel, kind, st.st_size, st.st_mtime, gid))
+                    if row["meta_v"] < META_V or not same:
+                        title, author = cart_meta(p)
+                        c.execute("UPDATE games SET title=?, author=?, meta_v=? WHERE id=?", (title, author, META_V, gid))
                 else:
-                    c.execute("INSERT INTO games(id,title,relpath,kind,size,mtime,added_at) VALUES(?,?,?,?,?,?,?)",
-                              (gid, pretty_title(p.name), rel, kind, st.st_size, st.st_mtime, time.time()))
+                    title, author = cart_meta(p)
+                    c.execute("INSERT INTO games(id,title,author,meta_v,relpath,kind,size,mtime,added_at) VALUES(?,?,?,?,?,?,?,?,?)",
+                              (gid, title, author, META_V, rel, kind, st.st_size, st.st_mtime, time.time()))
                     found += 1
             if seen_ids:
                 c.execute("UPDATE games SET present=0 WHERE id NOT IN (%s)" % ",".join("?" * len(seen_ids)), tuple(seen_ids))
@@ -405,7 +427,7 @@ def create_app(config=None):
 
     def game_json(r, ug=None):
         ug = ug or {}
-        return {"id": r["id"], "title": r["title"], "kind": r["kind"], "favorite": bool(ug.get("favorite")),
+        return {"id": r["id"], "title": r["title"], "author": r["author"], "kind": r["kind"], "favorite": bool(ug.get("favorite")),
                 "status": ug.get("status") or "", "seconds": ug.get("seconds") or 0,
                 "last_played": ug.get("last_played") or 0, "notes": ug.get("notes") or "",
                 "added_at": r["added_at"]}

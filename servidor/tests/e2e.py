@@ -66,10 +66,16 @@ try:
         page.screenshot(path=str(SHOTS / "02-lobby-preto.png"))
         page.click("[data-go=biblioteca]")
         page.wait_for_selector(".grid .card")
-        check(page.locator(".grid .card").count() == 8, "biblioteca lista os 8 cartuchos")
+        check(page.locator(".grid .card").count() == 9, "biblioteca lista os 9 cartuchos")
+        st = page.locator(".card", has_text="Star Harvest")
+        check(st.count() == 1 and "Nova Team" in st.inner_text(), "titulo e autor lidos de dentro do cartucho (84521.p8 -> Star Harvest / Nova Team)")
         check(page.evaluate("getComputedStyle(document.querySelector('.cover')).imageRendering") in ("pixelated", "crisp-edges"), "capas com image-rendering nitido (checklist)")
         page.wait_for_timeout(400)
         page.screenshot(path=str(SHOTS / "03-biblioteca-M.png"))
+        page.locator(".card", has_text="Star Harvest").click(); page.wait_for_selector("#sheet.on"); page.wait_for_timeout(600)
+        check("por Nova Team" in page.inner_text("#sheet"), "tela do jogo mostra o autor")
+        page.screenshot(path=str(SHOTS / "04b-detalhe-autor.png"))
+        page.keyboard.press("Escape"); page.wait_for_timeout(500)
         for sz in "PG":
             page.click("[data-size=%s]" % sz); page.wait_for_timeout(250)
             page.screenshot(path=str(SHOTS / ("03-biblioteca-%s.png" % sz)))
@@ -77,6 +83,8 @@ try:
         # busca
         page.click("[data-go=busca]"); page.wait_for_selector("h1:has-text('Busca')"); page.fill("#q", "dank"); page.wait_for_timeout(300)
         check(page.locator(".grid .card").count() == 1, "busca filtra por nome")
+        page.fill("#q", "nova team"); page.wait_for_timeout(300)
+        check(page.locator(".grid .card").count() == 1, "busca acha pelo autor")
         # detalhe
         page.click("[data-go=biblioteca]"); page.wait_for_selector(".grid .card")
         page.locator(".card", has_text="Celeste Classic").click()

@@ -7,6 +7,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "app.py"
 MUTS = [
+    ('return (t or pretty_title(p.name)), a', 'return pretty_title(p.name), a'),
+    ('if row["meta_v"] < META_V or not same:', 'if not same:'),
+    ('"author": r["author"], ', ''),
+    ('        if "author" not in cols:', '        if False:'),
     ('fut = ["-accept_future", "1"]', 'fut = []'),
     ('if "future version" in log:', 'if False:'),
     ('lambda m: m.group(1) + FRAME_CSS, html', 'lambda m: m.group(1), html'),
