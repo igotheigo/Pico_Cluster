@@ -232,3 +232,11 @@ o que fez, como, problemas, próximo passo) e faça commit.
   e apagar (com confirmacao). Testes: 11 de tags no leitor, 4 na API, mutacoes; e2e do fluxo todo.
 - ACHADO (pendencia): o id do jogo e o hash do conteudo; se o arquivo for substituido por outra versao, vira outro jogo e os
   saves/favoritos/colecoes ficam no antigo. Anotado em STATUS-CHECKLIST (pendencias).
+
+### 2026-12-19 16:29 - IDEIAS NOVAS DO IGOR (anotadas)
+- LOJA tera DUAS secoes: "Melhores" e "Novos" (listas do BBS da Lexaloffle). E um FILTRO "Melhores" na biblioteca puxando a mesma
+  base. Fazer JUNTO com a Loja: exige casar cartucho local <-> id do BBS (muitos arquivos ja tem o id no nome, ex. 43486.p8.png,
+  driftmania-5; os outros precisam de outra pista).
+- AVALIACAO DE COMPATIBILIDADE por emulador (proposta enviada, aguardando ok): so admin avalia; todos veem e filtram; 4 niveis com
+  emoji: ⚪ Nao testado (padrao) / 🔴 Nao funciona / 🟡 Funciona com falhas (+ observacao opcional) / 🟢 Perfeito. Hoje so o nucleo
+  nativo; cada emulador futuro ganha sua avaliacao.
