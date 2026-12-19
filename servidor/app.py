@@ -35,7 +35,7 @@ THEMES = ("branco", "preto", "picocluster")
 USER_RE = re.compile(r"^[a-z0-9_.-]{3,32}$")
 MAX_SAVE_BYTES = 4 * 1024 * 1024
 KEEP_BACKUPS = 5
-META_V = 2  # versao da leitura de titulo/autor/tags; subir para reler todos os cartuchos (2 = tags)
+META_V = 3  # versao da leitura de titulo/autor/tags; subir para reler todos os cartuchos (2 = tags, 3 = tag oculta musica)
 FRAME_CSS = ("<style id=\"pc-frame\">html,body{margin:0 !important;padding:0 !important;width:100%;height:100%;overflow:hidden !important;"
              "background:#000 !important}body *{visibility:hidden !important}"
              "#canvas{visibility:visible !important;position:fixed !important;inset:0 !important;margin:auto !important;"
@@ -304,7 +304,7 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
             if j["library_size"] not in ("P", "M", "G"):
                 abort(400, "Tamanho invalido.")
             prefs["library_size"] = j["library_size"]
-        for k in ("reduce_transparency", "reduce_motion"):
+        for k in ("reduce_transparency", "reduce_motion", "music"):
             if k in j:
                 prefs[k] = bool(j[k])
         db().execute("UPDATE users SET prefs=? WHERE id=?", (json.dumps(prefs), u["id"]))
@@ -393,6 +393,11 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
             t, a, tags = cartinfo.read_full(p)
         except Exception:  # cartucho estranho/corrompido: nao derruba a varredura
             t, a, tags = "", "", []
+        try:
+            if cartinfo.has_music(cartinfo.read_audio(p)):
+                tags = list(tags) + ["musica"]   # tag interna: o leitor de musicas do lobby sorteia entre estes
+        except Exception:
+            pass
         return (t or pretty_title(p.name)), a, ",".join(tags)
 
     scan_lock = threading.Lock()
@@ -683,6 +688,36 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
         db().commit()
         g2 = db().execute("SELECT * FROM games WHERE id=?", (gid,)).fetchone()
         return jsonify({"ok": True, "title": g2["title"], "author": g2["author"], "manual": bool(g2["title_manual"])})
+
+    # ---------------- musicas dos cartuchos (mini-player do lobby) ----------------
+    audio_cache = {}
+
+    @app.get("/api/games/<gid>/audio")
+    def game_audio(gid):
+        need_user()
+        r = game_row(gid)
+        key = r["sha"] or r["id"]
+        if key not in audio_cache:
+            try:
+                audio_cache[key] = cartinfo.read_audio(Path(app.config["CARTS"]) / r["relpath"])
+            except Exception:
+                abort(404, "Nao consegui ler o som deste cartucho.")
+            if len(audio_cache) > 64:
+                audio_cache.pop(next(iter(audio_cache)))
+        resp = jsonify(audio_cache[key])
+        resp.headers["Cache-Control"] = "private, max-age=86400"
+        return resp
+
+    @app.get("/api/music/pick")
+    def music_pick():
+        need_user()
+        avoid = request.args.get("not", "")
+        rows = [r for r in db().execute("SELECT id, title, author, tags FROM games WHERE present=1")
+                if "musica" in (r["tags"] or "").split(",") and r["id"] != avoid]
+        if not rows:
+            return jsonify({"game": None})
+        r = random.choice(rows)
+        return jsonify({"game": {"id": r["id"], "title": r["title"], "author": r["author"]}})
 
     # ---------------- compatibilidade (admin ou curador avalia; todos veem) ----------------
     @app.put("/api/games/<gid>/compat")

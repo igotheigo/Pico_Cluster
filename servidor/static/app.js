@@ -255,7 +255,7 @@
       '<div class="stack" style="margin-top:1.2rem"><div><div class="eyebrow" style="margin-bottom:.4rem">Status</div><div class="seg" data-statusseg>' + STATUS.map(function (s) { return '<button data-status="' + s[0] + '" aria-pressed="' + (g.status === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div></div>' +
       '<div class="field"><label for="core">Núcleo / emulador</label><select id="core"><option>PICO-8 nativo (oficial)</option><option disabled>Retro8 — em breve</option><option disabled>Fake-08 — em breve</option><option disabled>Open8 — em breve</option></select></div>' +
       '<div class="field"><label for="notes">Anotações pessoais</label><textarea id="notes" placeholder="Senhas, controles, onde parou…" maxlength="2000">' + esc(g.notes) + '</textarea></div>' +
-      (g.tags.length ? '<div><div class="eyebrow" style="margin-bottom:.4rem">Tags automáticas</div><div class="chips static">' + g.tags.map(function (t) { return '<span class="chip on">' + (TAGS[t] || t) + '</span>'; }).join('') + '</div></div>' : '') +
+      (g.tags.filter(function (t) { return TAGS[t]; }).length ? '<div><div class="eyebrow" style="margin-bottom:.4rem">Tags automáticas</div><div class="chips static">' + g.tags.filter(function (t) { return TAGS[t]; }).map(function (t) { return '<span class="chip on">' + TAGS[t] + '</span>'; }).join('') + '</div></div>' : '') +
       '<div id="sh-compat">' + compatHtml(g) + '</div>' +
       '<div><div class="eyebrow" style="margin-bottom:.4rem">Coleções</div><div class="chips" id="sh-cols">' + sheetColls(g) + '</div></div>' +
       '<div class="actions"><button class="btn sm" data-backups="' + g.id + '">Backups do save</button></div><div id="bk"></div></div>';
@@ -346,7 +346,8 @@
   function startPlay(id) {
     var g = gameById(id); if (!g) { go('#/biblioteca'); return; }
     closeSheet(true);
-    window.PicoPlayer.start(g, function () { history.replaceState(null, '', '#/jogo/' + id); onRoute(); stars.sync(); });
+    window.PicoMusic.pause();
+    window.PicoPlayer.start(g, function () { history.replaceState(null, '', '#/jogo/' + id); onRoute(); stars.sync(); window.PicoMusic.resume(); });
     stars.sync();
   }
 
@@ -436,6 +437,7 @@
     page.innerHTML = '<div class="page-head"><div><div class="eyebrow">' + esc(S.user.username) + '</div><h1>Ajustes</h1></div></div>' +
       '<section><h2 style="margin-bottom:.8rem">Aparência <span class="small">(da sua conta)</span></h2><div class="swatches" id="themes">' + THEMES.map(function (t) { return '<button class="swatch sw-' + t[0] + '" data-pick="' + t[0] + '" aria-pressed="' + ((p.theme || 'preto') === t[0]) + '"><i></i>' + t[1] + '</button>'; }).join('') + '</div>' +
       '<div class="list glass" style="margin-top:14px"><div class="li"><span>Reduzir transparência</span><label class="switch"><input type="checkbox" id="rt"' + (p.reduce_transparency ? ' checked' : '') + ' aria-label="Reduzir transparência"></label></div>' +
+      '<div class="li"><div><span>Música dos cartuchos no fundo</span><div class="small">Toca uma música de um jogo da biblioteca; começa no primeiro toque.</div></div><label class="switch"><input type="checkbox" id="mus"' + (p.music === false ? '' : ' checked') + ' aria-label="Música dos cartuchos no fundo"></label></div>' +
       '<div class="li"><span>Reduzir movimento (pausa as estrelas e animações)</span><label class="switch"><input type="checkbox" id="rm"' + (p.reduce_motion ? ' checked' : '') + ' aria-label="Reduzir movimento"></label></div></div></section>' +
       '<section><h2 style="margin-bottom:.2rem">Controles na tela <span class="small">(só neste aparelho)</span></h2><p class="muted" style="margin:0 0 .8rem">Cada aparelho guarda o próprio estilo, tamanho e opacidade.</p><div class="list glass">' +
       '<div class="li"><span>Mostrar controles</span>' + seg('ctl', [['auto', 'Automático'], ['on', 'Ligado'], ['off', 'Desligado']], d.ctl) + '</div>' +
@@ -511,6 +513,7 @@
     if (t.dataset && t.dataset.chk) { P.dev[t.dataset.chk] = t.checked; P.applyDev(); }
     if (t.id === 'rt') savePref('reduce_transparency', t.checked);
     if (t.id === 'rm') savePref('reduce_motion', t.checked);
+    if (t.id === 'mus') { savePref('music', t.checked); window.PicoMusic.setEnabled(t.checked); }
     if (t.id === 'm-mouse') window.PicoPlayer.setMouse(t.checked);
     if (t.id === 'so') api('/api/admin/settings', { method: 'PUT', body: { signup_open: t.checked } }).catch(function (x) { toast(x.message); });
   });
@@ -675,12 +678,14 @@
       S.setup = st.setup_needed; S.signup = st.signup_open; S.user = st.user;
       if (S.user) { S.prefs = S.user.prefs || {}; }
       applyPrefs();
+      window.PicoMusic.setEnabled(!!S.user && S.prefs.music !== false);
       if (!S.user) return renderAuth();
       return loadGames().then(function () { if (!location.hash || location.hash === '#/') history.replaceState(null, '', '#/lobby'); onRoute(); });
     }).catch(function (e) { $('#app').innerHTML = '<div class="center-wrap"><div class="login-card glass glass-thick"><h2>Sem conexão com o servidor</h2><p class="muted">' + esc(e.message) + '</p><button class="btn primary" onclick="location.reload()">Tentar de novo</button></div></div>'; });
   }
   var pl = document.createElement('div'); pl.id = 'player'; pl.innerHTML = playerHtml(); document.body.appendChild(pl);
   window.PicoPlayer.init(api, toast); window.PicoPlayer.wire(); window.PicoPlayer.applyDev();
+  window.PicoMusic.init(api, $('#mplayer'));
   applyPrefs();
   boot();
   navStart();

@@ -196,3 +196,87 @@ def read_full(path):
 def read_info(path):
     """Devolve (titulo, autor); ('', '') se o cartucho nao seguir a convencao. Levanta CartError se o arquivo for invalido."""
     return title_author(read_code(path))
+
+
+# ---------------- audio: efeitos (sfx) e musica gravados no cartucho ----------------
+SFX_BASE, MUSIC_BASE = 0x3200, 0x3100
+
+
+def _sfx_from_rom(rom):
+    out = []
+    for i in range(64):
+        b = SFX_BASE + i * 68
+        notes = []
+        for n in range(32):
+            v = rom[b + 2 * n] | (rom[b + 2 * n + 1] << 8)
+            notes.append([v & 63, (v >> 6) & 7, (v >> 9) & 7, (v >> 12) & 7, (v >> 15) & 1])
+        out.append({"speed": rom[b + 65], "ls": rom[b + 66], "le": rom[b + 67], "notes": notes})
+    return out
+
+
+def _music_from_rom(rom):
+    out = []
+    for i in range(64):
+        b = rom[MUSIC_BASE + i * 4: MUSIC_BASE + i * 4 + 4]
+        flags = ((b[0] >> 7) & 1) | (((b[1] >> 7) & 1) << 1) | (((b[2] >> 7) & 1) << 2)
+        out.append({"flags": flags, "ch": [-1 if (x & 0x40) else (x & 0x3f) for x in b]})
+    return out
+
+
+def _section(text, name):
+    m = re.search(r"^__%s__[ \t]*\r?\n" % name, text, flags=re.M)
+    if not m:
+        return []
+    rest = text[m.end():]
+    nxt = re.search(r"^__[a-z0-9]+__[ \t]*$", rest, flags=re.M)
+    return [l.strip() for l in (rest[:nxt.start()] if nxt else rest).splitlines() if l.strip()]
+
+
+def _audio_from_p8(path):
+    text = Path(path).read_bytes()[:MAX_FILE].decode("utf-8", "replace")
+    sfx = [{"speed": 16, "ls": 0, "le": 0, "notes": [[0, 0, 0, 0, 0]] * 32} for _ in range(64)]
+    for i, l in enumerate(_section(text, "sfx")[:64]):
+        try:
+            sp, ls, le = int(l[2:4], 16), int(l[4:6], 16), int(l[6:8], 16)
+            notes = []
+            for n in range(32):
+                s = l[8 + 5 * n: 13 + 5 * n]
+                w = int(s[2], 16)
+                notes.append([int(s[0:2], 16) & 63, w & 7, int(s[3], 16) & 7, int(s[4], 16) & 7, 1 if w >= 8 else 0])
+            sfx[i] = {"speed": sp, "ls": ls, "le": le, "notes": notes}
+        except (ValueError, IndexError):
+            continue
+    music = [{"flags": 0, "ch": [-1, -1, -1, -1]} for _ in range(64)]
+    for i, l in enumerate(_section(text, "music")[:64]):
+        try:
+            fl, chs = l.split()[:2]
+            vals = [int(chs[2 * k: 2 * k + 2], 16) for k in range(4)]
+            music[i] = {"flags": int(fl, 16) & 7, "ch": [-1 if (v & 0x40) else (v & 0x3f) for v in vals]}
+        except (ValueError, IndexError):
+            continue
+    return sfx, music
+
+
+def has_music(audio):
+    """Existe pelo menos um padrao de musica com um canal tocando alguma nota com volume?"""
+    sfx, music = audio["sfx"], audio["music"]
+    for pat in music:
+        for ch in pat["ch"]:
+            if ch >= 0 and any(n[2] > 0 for n in sfx[ch]["notes"]):
+                return True
+    return False
+
+
+def read_audio(path):
+    """{'sfx': [64 x {speed, ls, le, notes: [[pitch, onda, volume, efeito, instrumento]...32]}], 'music': [64 x {flags, ch: [4]}]}.
+    flags: 1 = inicio do loop, 2 = fim do loop (volta), 4 = para. ch = -1 e canal desligado."""
+    p = Path(path)
+    if p.stat().st_size > MAX_FILE:
+        raise CartError("arquivo grande demais")
+    if p.name.lower().endswith(".png"):
+        rom = rom_from_png(p)
+        if len(rom) < 0x4300:
+            raise CartError("cartucho curto demais")
+        return {"sfx": _sfx_from_rom(rom), "music": _music_from_rom(rom)}
+    sfx, music = _audio_from_p8(p)
+    return {"sfx": sfx, "music": music}

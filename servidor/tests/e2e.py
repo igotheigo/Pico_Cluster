@@ -67,7 +67,7 @@ try:
         page.screenshot(path=str(SHOTS / "02-lobby-preto.png"))
         page.click("[data-go=biblioteca]")
         page.wait_for_selector(".grid .card")
-        check(page.locator(".grid .card").count() == 10, "biblioteca lista os 10 cartuchos")
+        check(page.locator(".grid .card").count() == 11, "biblioteca lista os 11 cartuchos")
         check(page.locator("[data-upload]").count() == 1, "admin ve o botao Adicionar cartuchos")
         st = page.locator(".card", has_text="Star Harvest")
         check(st.count() == 1 and "Nova Team" in st.inner_text(), "titulo e autor lidos de dentro do cartucho (84521.p8 -> Star Harvest / Nova Team)")
@@ -89,13 +89,34 @@ try:
             page.click("[data-size=%s]" % sz); page.wait_for_timeout(250)
             page.screenshot(path=str(SHOTS / ("03-biblioteca-%s.png" % sz)))
         page.click("[data-size=M]")
+        # musica dos cartuchos: sintetizador (frequencia certa) e mini-player
+        hz = page.evaluate("""() => { const n = []; for (let i = 0; i < 32; i++) n.push([33, 3, 7, 0, 0]);
+            const sfx = []; for (let i = 0; i < 64; i++) sfx.push({speed: 32, ls: 0, le: 0, notes: i === 0 ? n : n.map(x => [0, 0, 0, 0, 0])});
+            const music = []; for (let i = 0; i < 64; i++) music.push({flags: i === 0 ? 4 : 0, ch: i === 0 ? [0, -1, -1, -1] : [-1, -1, -1, -1]});
+            const r = PicoMusic.render({sfx, music}, 0); let z = 0; const d = r.data;
+            for (let i = 4001; i < 26051; i++) if ((d[i - 1] < 0) !== (d[i] < 0)) z++;
+            return {hz: z / 2 / (22050 / 22050), len: d.length, loop: r.loopStart}; }""")
+        check(abs(hz["hz"] - 440) < 15 and hz["len"] == 32 * 32 * 183 and hz["loop"] == -1, "sintetizador: nota 33 = 440 Hz, duracao certa, sem loop (%s)" % hz)
+        page.mouse.click(5, 300); page.wait_for_timeout(1500)
+        ms = page.evaluate("PicoMusic.state()")
+        check(ms["started"] and ms["game"] and ms["game"]["title"] == "Cancao Teste" and ms["loop"] and ms["dur"] > 1 and page.locator("#mplayer").is_visible(),
+              "mini-player toca a musica do cartucho apos o 1o toque, em loop (%s)" % ms)
+        check("Cancao Teste" in page.inner_text("#mplayer"), "mini-player mostra o nome do jogo")
+        page.screenshot(path=str(SHOTS / "24-mini-player.png"))
+        page.click("[data-mp=mute]"); page.wait_for_timeout(700)
+        ms2 = page.evaluate("PicoMusic.state()")
+        check(ms2["muted"] and ms2["gain"] < 0.02 and page.evaluate("localStorage.getItem('pc.musicMuted')") == "1", "botao silenciar abaixa a musica e lembra no aparelho (%s)" % ms2)
+        page.click("[data-mp=mute]"); page.wait_for_timeout(300)
+        page.click("[data-mp=next]"); page.wait_for_timeout(800)
+        check(page.evaluate("PicoMusic.state().game.title") == "Cancao Teste", "proxima com uma so musica repete a mesma")
+        check("musica" not in page.inner_text("#chips").lower(), "tag interna de musica nao aparece nos filtros")
         # tags automaticas e colecoes
         chips = page.inner_text("#chips")
         check("Save" in chips and "2 jogadores" in chips and "Mouse" in chips, "filtros de tags aparecem para as tags existentes (%s)" % chips.replace("\n", " "))
         page.click("[data-filt='tag:save']"); page.wait_for_timeout(200)
         check(page.locator(".grid .card").count() == 1 and "Star Harvest" in page.inner_text("#gal"), "filtro Save mostra so os jogos com save")
         page.click("[data-filt='tag:save']"); page.wait_for_timeout(200)
-        check(page.locator(".grid .card").count() == 10, "tocar de novo no filtro limpa")
+        check(page.locator(".grid .card").count() == 11, "tocar de novo no filtro limpa")
         page.locator(".card", has_text="Dank Tomb").click(); page.wait_for_selector("#sheet.on"); page.wait_for_timeout(400)
         page.click("[data-newcollfor]"); page.fill("#ask", "Sofa com a galera"); page.click(".modal button[type=submit]"); page.wait_for_timeout(500)
         check("✓ Sofa com a galera" in page.inner_text("#sh-cols"), "criar colecao na tela do jogo ja inclui o jogo")
@@ -182,6 +203,7 @@ try:
         check(abs(geo["cw"] - min(geo["w"], geo["h"])) < 2, "tela do jogo ocupa todo o quadro (%s)" % geo)
         check(geo["menu"] == "hidden" and geo["bg"] == "rgb(0, 0, 0)", "moldura e botoes do PICO-8 escondidos (%s)" % geo)
         check(page.evaluate("document.documentElement.classList.contains('nopad')"), "no desktop (sem toque) controles somem no modo Automatico")
+        check(not page.locator("#mplayer").is_visible() and page.evaluate("PicoMusic.state().ctx") in ("suspended", None), "musica pausa durante o jogo")
         page.wait_for_timeout(600)
         mode = page.evaluate("PicoPlayer.awakeMode()")
         check(mode in ("wakelock", "video"), "tela acesa ligada durante o jogo (modo: %s)" % mode)
@@ -210,6 +232,8 @@ try:
         page.screenshot(path=str(SHOTS / "06-menu-home.png"))
         page.click("[data-pl=exit]"); page.wait_for_selector("#sheet.on", timeout=8000)
         check(page.evaluate("PicoPlayer.awakeMode() === '' && document.querySelector('video.awake') === null"), "ao sair do jogo a tela volta a poder apagar")
+        page.wait_for_timeout(600)
+        check(page.evaluate("PicoMusic.state().ctx") == "running" and page.locator("#mplayer").is_visible(), "musica volta ao sair do jogo")
         # outro "aparelho": contexto novo, mesmo usuario -> contador continua no 2
         ctx2 = br.new_context(viewport={"width": 1280, "height": 800})
         ctx2.add_init_script("Object.defineProperty(Navigator.prototype, 'wakeLock', {get: function () { return undefined; }})")  # como em http
@@ -260,6 +284,9 @@ try:
         # temas
         page.goto(URL + "/#/ajustes"); page.wait_for_selector("#themes")
         check("Sofa com a galera" in page.inner_text("#page") and "2 jogo(s)" in page.inner_text("#page"), "Ajustes lista as colecoes")
+        page.click("label:has(#mus)"); page.wait_for_timeout(500)
+        check(not page.locator("#mplayer").is_visible(), "desligar a musica em Ajustes esconde o mini-player")
+        page.click("label:has(#mus)"); page.wait_for_timeout(300)
         page.click("[data-colren]"); page.fill("#ask", "Sofa"); page.click(".modal button[type=submit]"); page.wait_for_timeout(500)
         check("Sofa" in page.inner_text("#page") and "galera" not in page.inner_text("#page"), "renomear colecao")
         page.click("[data-coldel]"); page.click("#cf-ok"); page.wait_for_timeout(500)

@@ -71,6 +71,8 @@ def build(base: Path):
         make_cart(carts / (n + ".p8.png"), i + 1)
     (carts / "84521.p8").write_text("pico-8 cartridge // http://www.pico-8.com\nversion 42\n__lua__\n-- star harvest\n-- by nova team\ncartdata(\"sh\")\nif btn(0,1) then end\nprint(1)\n")
     (carts / "mouse_paint.p8").write_text("pico-8 cartridge\n__lua__\n-- mouse paint\n-- by teste\npoke(0x5f2d,1)\nx=stat(32)\n")
+    (carts / "cancao.p8").write_text("pico-8 cartridge\n__lua__\n-- cancao teste\n-- by banda\n__sfx__\n00200000" + "21550" * 8 + "25550" * 8 + "28550" * 8 + "2d550" * 8
+                                    + "\n__music__\n01 00414243\n02 00414243\n")
     (pbin / "game.html.tpl").write_text(FAKE_HTML)
     (pbin / "game.js.tpl").write_text(FAKE_JS)
     exe = pbin / "pico8"

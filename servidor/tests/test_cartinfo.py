@@ -196,3 +196,49 @@ def test_read_full_from_png(tmp_path):
     code = "-- jogo duplo\n-- by ana\ncartdata('jd')\nif btn(0,1) then end\n"
     p = make_png(tmp_path / "d.p8.png", enc_pxa(code))
     assert cartinfo.read_full(p) == ("Jogo Duplo", "Ana", ["2p", "save"])
+
+
+def _rom_with_audio():
+    rom = bytearray(0x8000)
+    b = 0x3200 + 3 * 68                      # sfx 3: nota 0 = pitch 33, onda 3 (quadrada), volume 5, efeito 2, sem instrumento
+    v = 33 | (3 << 6) | (5 << 9) | (2 << 12)
+    rom[b], rom[b + 1] = v & 255, v >> 8
+    v2 = 12 | (6 << 6) | (7 << 9) | (0 << 12) | (1 << 15)   # nota 1: instrumento proprio (bit 15)
+    rom[b + 2], rom[b + 3] = v2 & 255, v2 >> 8
+    rom[b + 65], rom[b + 66], rom[b + 67] = 16, 4, 8
+    m = 0x3100 + 2 * 4                       # padrao 2: canal 0 = sfx 3, outros desligados; inicio do loop + parar
+    rom[m:m + 4] = bytes([3 | 0x80, 0x41, 0x42 | 0x80, 0x43])
+    return bytes(rom)
+
+
+def test_audio_from_png(tmp_path):
+    rom = _rom_with_audio()
+    im = Image.new("RGBA", (160, 205))
+    im.putdata([(((x >> 4) & 3) | 0x40, ((x >> 2) & 3) | 0x40, (x & 3) | 0x40, 0xfc | ((x >> 6) & 3)) for x in list(rom) + [0] * (160 * 205 - len(rom))])
+    p = tmp_path / "a.p8.png"; im.save(p)
+    a = cartinfo.read_audio(p)
+    s3 = a["sfx"][3]
+    assert s3["speed"] == 16 and s3["ls"] == 4 and s3["le"] == 8
+    assert s3["notes"][0] == [33, 3, 5, 2, 0] and s3["notes"][1] == [12, 6, 7, 0, 1]
+    assert a["music"][2] == {"flags": 1 | 4, "ch": [3, -1, -1, -1]}
+    assert a["music"][0] == {"flags": 0, "ch": [0, 0, 0, 0]}
+    assert cartinfo.has_music(a)
+
+
+def test_audio_from_p8_text(tmp_path):
+    sfx0 = "00100408" + "21350" + "0cf70" + "00000" * 30
+    p = tmp_path / "m.p8"
+    p.write_text("pico-8 cartridge\n__lua__\n-- m\n__sfx__\n" + sfx0 + "\n__music__\n05 00414243\n02 41424344\n")
+    a = cartinfo.read_audio(p)
+    assert a["sfx"][0]["speed"] == 16 and a["sfx"][0]["ls"] == 4 and a["sfx"][0]["le"] == 8
+    assert a["sfx"][0]["notes"][0] == [33, 3, 5, 0, 0] and a["sfx"][0]["notes"][1] == [12, 7, 7, 0, 1]
+    assert a["music"][0] == {"flags": 5, "ch": [0, -1, -1, -1]} and a["music"][1] == {"flags": 2, "ch": [-1, -1, -1, -1]}
+    assert cartinfo.has_music(a)
+
+
+def test_no_music(tmp_path):
+    p = tmp_path / "s.p8"
+    p.write_text("pico-8 cartridge\n__lua__\n-- s\n__sfx__\n" + "00100000" + "21300" * 32 + "\n__music__\n00 00414243\n")  # volume 0
+    assert not cartinfo.has_music(cartinfo.read_audio(p))
+    q = tmp_path / "t.p8"; q.write_text("pico-8 cartridge\n__lua__\n-- t\n")
+    assert not cartinfo.has_music(cartinfo.read_audio(q))

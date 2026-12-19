@@ -358,3 +358,20 @@ html.padnav .switch input:focus { outline-offset: 4px; }
 .stage canvas.fx { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; display: none; pointer-events: none; image-rendering: pixelated; background: #000; }
 .stage canvas.fx.on { display: block; }
 .stage canvas.fx.smooth { image-rendering: auto; }
+
+/* ---------- mini-player da musica dos cartuchos ---------- */
+.mplayer { position: fixed; z-index: 30; right: calc(var(--safe-r) + 16px); bottom: calc(var(--safe-b) + 16px); display: flex; align-items: center; gap: .55rem;
+  max-width: min(360px, calc(100% - 32px)); padding: 6px 6px 6px 14px; border-radius: 999px; animation: rise .6s var(--spring) both; }
+.mplayer[hidden] { display: none; }
+.mp-t { min-width: 0; flex: 1; font-size: .82rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-t span { color: var(--text2); }
+.mp-b { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--fill); cursor: pointer; font-size: .95rem; display: grid; place-items: center; transition: transform 110ms var(--spring); }
+.mp-b:active { transform: scale(.92); }
+.mp-eq { display: flex; align-items: flex-end; gap: 2px; height: 14px; flex: none; }
+.mp-eq i { width: 3px; background: var(--accent); border-radius: 2px; animation: eq 1s ease-in-out infinite; height: 40%; }
+.mp-eq i:nth-child(2) { animation-delay: -.35s; } .mp-eq i:nth-child(3) { animation-delay: -.7s; }
+.mplayer.muted .mp-eq i { animation: none; height: 25%; opacity: .5; }
+@keyframes eq { 0%, 100% { height: 30%; } 50% { height: 100%; } }
+html.rm .mp-eq i { animation: none; height: 60%; }
+html.playing .mplayer { display: none; }
+@media (max-width: 760px) { .mplayer { bottom: calc(var(--safe-b) + 84px); right: 12px; } }

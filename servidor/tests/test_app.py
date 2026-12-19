@@ -781,3 +781,20 @@ def test_sha_migration(tmp_path):
     db.commit(); db.close()
     create_app({"DATA": str(d), "CARTS": str(tmp_path / "nada"), "BIN": str(tmp_path), "SCAN_ON_START": False})
     assert sqlite3.connect(str(d / "picocluster.db")).execute("SELECT sha FROM games").fetchone()[0] == "abc123abc123"
+
+
+SONG = "pico-8 cartridge\n__lua__\n-- cancao\n__sfx__\n00100000" + "21350" * 32 + "\n__music__\n00 00414243\n"
+
+
+def test_music_tag_audio_api_and_pick(env):
+    app, c, tmp = env
+    setup_admin(c)
+    (tmp / "carts" / "cancao.p8").write_text(SONG)
+    c.post("/api/admin/scan", headers=H)
+    g = [x for x in c.get("/api/games").get_json()["games"] if x["title"] == "Cancao"][0]
+    assert "musica" in g["tags"]
+    a = c.get("/api/games/%s/audio" % g["id"]).get_json()
+    assert a["music"][0]["ch"] == [0, -1, -1, -1] and a["sfx"][0]["notes"][0] == [33, 3, 5, 0, 0]
+    assert c.get("/api/music/pick").get_json()["game"]["id"] == g["id"]
+    assert c.get("/api/music/pick?not=" + g["id"]).get_json()["game"] is None
+    assert app.test_client().get("/api/music/pick").status_code == 401
