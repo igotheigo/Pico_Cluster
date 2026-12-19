@@ -320,3 +320,18 @@ html.padnav :focus { outline: 3px solid var(--accent) !important; outline-offset
 html.padnav .card:focus { transform: scale(1.05); z-index: 2; }
 html.padnav .swatch:focus, html.padnav .tab:focus { transform: scale(1.06); }
 html.padnav .switch input:focus { outline-offset: 4px; }
+
+/* ---------- filtros (tags e colecoes) ---------- */
+.chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; margin: 0 -2px; scrollbar-width: none; align-items: center; flex-wrap: nowrap; }
+.chips::-webkit-scrollbar { display: none; }
+.sheet .chips, .chips.static { flex-wrap: wrap; overflow: visible; }
+.chip { flex: none; border: 1px solid var(--edge); background: var(--fill); color: var(--text2); min-height: 34px; padding: 0 .85rem; border-radius: 999px;
+  font-weight: 600; font-size: .86rem; cursor: pointer; white-space: nowrap; transition: background .25s var(--spring), color .2s, transform 110ms var(--spring); display: inline-flex; align-items: center; gap: .35rem; }
+.chip span { font-weight: 500; opacity: .7; font-variant-numeric: tabular-nums; }
+.chip:active { transform: scale(.96); }
+.chip[aria-pressed=true], .chip.on { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+.chip.add { background: transparent; border-style: dashed; }
+.chip-sep { flex: none; width: 1px; height: 22px; background: var(--edge); margin: 0 2px; }
+.chips.static .chip { cursor: default; min-height: 28px; font-size: .8rem; }
+/* tags automaticas sao etiquetas (informacao), nao botoes selecionados */
+.chips.static .chip.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }

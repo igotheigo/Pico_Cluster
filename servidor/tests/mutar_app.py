@@ -7,6 +7,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "app.py"
 MUTS = [
+    ('"tags": [t for t in (r["tags"] or "").split(",") if t],', '"tags": [],'),
+    ('r = db().execute("SELECT * FROM collections WHERE id=? AND user_id=?", (cid, uid)).fetchone()', 'r = db().execute("SELECT * FROM collections WHERE id=?", (cid,)).fetchone()'),
+    ('INSERT OR IGNORE INTO collection_games', 'INSERT OR REPLACE INTO collection_games'),
+    ('SELECT 1 FROM collections WHERE user_id=? AND name=? COLLATE NOCASE", (u["id"], name)', 'SELECT 1 FROM collections WHERE user_id=? AND name=?", (u["id"], name)'),
+    ('if not name or len(name) > 40:', 'if not name:'),
     ('        while final.exists():', '        while False:'),
     ('        if gid in known_ids:\n            return "repetido", name', '        if False:\n            return "repetido", name'),
     ('return "png" if im.format == "PNG" and im.size == (160, 205) else None', 'return "png"'),
@@ -14,12 +19,12 @@ MUTS = [
     ('        need_admin()\n        root = Path(app.config["CARTS"])\n        if not root.is_dir() or not os.access', '        need_user()\n        root = Path(app.config["CARTS"])\n        if not root.is_dir() or not os.access'),
     ('        if sig == watch_state["sig"]:\n            return False', '        if True:\n            return False'),
     # (o teste do tamanho declarado no zip e so protecao contra zip-bomba; o store_cart ja recusa > 1 MB: mutacao equivalente)
-    ('and not row["title_manual"]:', ':'),
+    ('                        if row["title_manual"]:   # nome', '                        if False:   # nome'),
     ('db().execute("UPDATE games SET title=?, author=?, title_manual=1 WHERE id=?"', 'db().execute("UPDATE games SET title=?, author=?, title_manual=0 WHERE id=?"'),
     ('if len(title) > 80 or len(author) > 60:', 'if False:'),
     ('        need_admin()\n        r = game_row(gid)\n        j = body()\n        title', '        need_user()\n        r = game_row(gid)\n        j = body()\n        title'),
     ('return (t or pretty_title(p.name)), a', 'return pretty_title(p.name), a'),
-    ('if (row["meta_v"] < META_V or not same) and not', 'if (not same) and not'),
+    ('if row["meta_v"] < META_V or not same:', 'if not same:'),
     ('"author": r["author"], ', ''),
     ('        if "author" not in cols:', '        if False:'),
     ('fut = ["-accept_future", "1"]', 'fut = []'),

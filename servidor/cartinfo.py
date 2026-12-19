@@ -163,13 +163,36 @@ def title_author(code):
     return title, author
 
 
-def read_info(path):
-    """Devolve (titulo, autor); ('', '') se o cartucho nao seguir a convencao. Levanta CartError se o arquivo for invalido."""
+TAG_RULES = (
+    # mouse/teclado do "devkit": poke(0x5f2d,1) (24365 em decimal) e leitura com stat(32), stat(33), stat(34)
+    ("mouse", re.compile(r"0x5f2d|\b24365\b|stat\s*\(\s*3[234]\s*\)", re.I)),
+    # 2 jogadores: btn/btnp com o 2o argumento sendo o jogador 1..7 (o jogador 0 e o principal)
+    ("2p", re.compile(r"\bbtnp?\s*\(\s*[^(),\n]{1,12}?\s*,\s*[1-7]\s*\)")),
+    # save: cartdata("id") abre os 64 numeros que o jogo guarda entre partidas
+    ("save", re.compile(r"\bcartdata\s*[(\"']")),
+)
+
+
+def detect_tags(code):
+    return [name for name, rx in TAG_RULES if rx.search(code)]
+
+
+def read_code(path):
     p = Path(path)
     if p.stat().st_size > MAX_FILE:
         raise CartError("arquivo grande demais")
     if p.name.lower().endswith(".png"):
-        code = code_from_rom(rom_from_png(p))
-    else:
-        code = code_from_p8(p)
-    return title_author(code)
+        return code_from_rom(rom_from_png(p))
+    return code_from_p8(p)
+
+
+def read_full(path):
+    """(titulo, autor, tags). Levanta CartError se o arquivo for invalido."""
+    code = read_code(path)
+    t, a = title_author(code)
+    return t, a, detect_tags(code)
+
+
+def read_info(path):
+    """Devolve (titulo, autor); ('', '') se o cartucho nao seguir a convencao. Levanta CartError se o arquivo for invalido."""
+    return title_author(read_code(path))

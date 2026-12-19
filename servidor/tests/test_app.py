@@ -542,3 +542,66 @@ def test_watch_thread_runs(tmp_path):
             break
         _t.sleep(0.1)
     assert "Zeta" in {g["title"] for g in c.get("/api/games").get_json()["games"]}
+
+
+def test_tags_in_games_and_manual_title_keeps_tags_fresh(env):
+    import sqlite3
+    app, c, tmp = env
+    setup_admin(c)
+    f = tmp / "carts" / "duplo.p8"
+    f.write_text("pico-8 cartridge\n__lua__\n-- duplo\ncartdata('d')\nif btn(0,1) then end\n")
+    c.post("/api/admin/scan", headers=H)
+    g = [x for x in c.get("/api/games").get_json()["games"] if x["title"] == "Duplo"][0]
+    assert g["tags"] == ["2p", "save"]
+    c.patch("/api/admin/games/" + g["id"], json={"title": "Duplo Manual"}, headers=H)
+    db = sqlite3.connect(str(tmp / "data" / "picocluster.db"))
+    db.execute("UPDATE games SET tags='', meta_v=1 WHERE id=?", (g["id"],)); db.commit()   # versao anterior, sem tags
+    c.post("/api/admin/scan", headers=H)
+    g2 = [x for x in c.get("/api/games").get_json()["games"] if x["id"] == g["id"]][0]
+    assert g2["title"] == "Duplo Manual" and g2["tags"] == ["2p", "save"]   # nome manual ficou, tags atualizaram
+
+
+def test_old_rows_get_tags_on_upgrade(env):
+    import sqlite3
+    app, c, tmp = env
+    setup_admin(c)
+    (tmp / "carts" / "velho.p8").write_text("pico-8 cartridge\n__lua__\n-- velho\ncartdata('v')\n")
+    c.post("/api/admin/scan", headers=H)
+    db = sqlite3.connect(str(tmp / "data" / "picocluster.db"))
+    db.execute("UPDATE games SET tags='', meta_v=1"); db.commit()   # como estava na versao anterior
+    c.post("/api/admin/scan", headers=H)
+    assert [x for x in c.get("/api/games").get_json()["games"] if x["title"] == "Velho"][0]["tags"] == ["save"]
+
+
+def test_collections_crud_and_isolation(env):
+    app, c, _ = env
+    setup_admin(c)
+    g = gid(c)
+    r = c.post("/api/collections", json={"name": "  Celular   leve "}, headers=H)
+    assert r.status_code == 200 and r.get_json()["name"] == "Celular leve"
+    cid = r.get_json()["id"]
+    assert c.post("/api/collections", json={"name": "celular LEVE"}, headers=H).status_code == 409
+    assert c.post("/api/collections", json={"name": ""}, headers=H).status_code == 400
+    assert c.post("/api/collections", json={"name": "x" * 41}, headers=H).status_code == 400
+    assert c.put("/api/collections/%d/games/%s" % (cid, g), headers=H).status_code == 200
+    assert c.put("/api/collections/%d/games/%s" % (cid, g), headers=H).status_code == 200   # repetir nao duplica
+    assert c.put("/api/collections/%d/games/naoexiste" % cid, headers=H).status_code == 404
+    L = c.get("/api/collections").get_json()["collections"]
+    assert L == [{"id": cid, "name": "Celular leve", "games": [g]}]
+    import time as _t
+    g2 = [x["id"] for x in c.get("/api/games").get_json()["games"] if x["id"] != g][0]
+    _t.sleep(0.01); c.put("/api/collections/%d/games/%s" % (cid, g2), headers=H)
+    _t.sleep(0.01); c.put("/api/collections/%d/games/%s" % (cid, g), headers=H)   # readicionar nao muda a ordem
+    assert c.get("/api/collections").get_json()["collections"][0]["games"] == [g, g2]
+    c.delete("/api/collections/%d/games/%s" % (cid, g2), headers=H)
+    c.post("/api/admin/users", json={"username": "ana", "password": "senha123"}, headers=H)
+    ana, _ = login(app, "ana", "senha123")
+    assert ana.get("/api/collections").get_json()["collections"] == []
+    assert ana.put("/api/collections/%d/games/%s" % (cid, g), headers=H).status_code == 404
+    assert ana.delete("/api/collections/%d" % cid, headers=H).status_code == 404
+    assert ana.patch("/api/collections/%d" % cid, json={"name": "hack"}, headers=H).status_code == 404
+    assert c.patch("/api/collections/%d" % cid, json={"name": "Sofa"}, headers=H).status_code == 200
+    assert c.delete("/api/collections/%d/games/%s" % (cid, g), headers=H).status_code == 200
+    assert c.get("/api/collections").get_json()["collections"][0] == {"id": cid, "name": "Sofa", "games": []}
+    assert c.delete("/api/collections/%d" % cid, headers=H).status_code == 200
+    assert c.get("/api/collections").get_json()["collections"] == []

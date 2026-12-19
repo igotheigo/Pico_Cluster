@@ -33,7 +33,7 @@ THEMES = ("branco", "preto", "picocluster")
 USER_RE = re.compile(r"^[a-z0-9_.-]{3,32}$")
 MAX_SAVE_BYTES = 4 * 1024 * 1024
 KEEP_BACKUPS = 5
-META_V = 1  # versao da leitura de titulo/autor; subir para reler todos os cartuchos
+META_V = 2  # versao da leitura de titulo/autor/tags; subir para reler todos os cartuchos (2 = tags)
 FRAME_CSS = ("<style id=\"pc-frame\">html,body{margin:0 !important;padding:0 !important;width:100%;height:100%;overflow:hidden !important;"
              "background:#000 !important}body *{visibility:hidden !important}"
              "#canvas{visibility:visible !important;position:fixed !important;inset:0 !important;margin:auto !important;"
@@ -115,6 +115,12 @@ def create_app(config=None):
             c0.execute("ALTER TABLE games ADD COLUMN meta_v INTEGER NOT NULL DEFAULT 0")
         if "title_manual" not in cols:  # 1 = nome dado pelo admin; a varredura nao sobrescreve
             c0.execute("ALTER TABLE games ADD COLUMN title_manual INTEGER NOT NULL DEFAULT 0")
+        if "tags" not in cols:          # tags automaticas lidas do codigo: "mouse,2p,save"
+            c0.execute("ALTER TABLE games ADD COLUMN tags TEXT NOT NULL DEFAULT ''")
+        c0.executescript("""
+CREATE TABLE IF NOT EXISTS collections(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, name TEXT NOT NULL, created_at REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game_id TEXT NOT NULL, added_at REAL NOT NULL,
+  PRIMARY KEY(collection_id, game_id));""")
 
     def setting(key, default=""):
         r = db().execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
@@ -362,12 +368,12 @@ def create_app(config=None):
         return t.title() if t == t.lower() else t
 
     def cart_meta(p):
-        """Titulo e autor lidos de dentro do cartucho; se nao houver, o titulo vem do nome do arquivo."""
+        """Titulo, autor e tags lidos de dentro do cartucho; sem titulo, vem do nome do arquivo."""
         try:
-            t, a = cartinfo.read_info(p)
+            t, a, tags = cartinfo.read_full(p)
         except Exception:  # cartucho estranho/corrompido: nao derruba a varredura
-            t, a = "", ""
-        return (t or pretty_title(p.name)), a
+            t, a, tags = "", "", []
+        return (t or pretty_title(p.name)), a, ",".join(tags)
 
     scan_lock = threading.Lock()
 
@@ -407,13 +413,16 @@ def create_app(config=None):
                 if row is not None:
                     c.execute("UPDATE games SET relpath=?, kind=?, size=?, mtime=?, present=1 WHERE id=?",
                               (rel, kind, st.st_size, st.st_mtime, gid))
-                    if (row["meta_v"] < META_V or not same) and not row["title_manual"]:
-                        title, author = cart_meta(p)
-                        c.execute("UPDATE games SET title=?, author=?, meta_v=? WHERE id=?", (title, author, META_V, gid))
+                    if row["meta_v"] < META_V or not same:
+                        title, author, tags = cart_meta(p)
+                        if row["title_manual"]:   # nome dado pelo admin fica; so as tags atualizam
+                            c.execute("UPDATE games SET tags=?, meta_v=? WHERE id=?", (tags, META_V, gid))
+                        else:
+                            c.execute("UPDATE games SET title=?, author=?, tags=?, meta_v=? WHERE id=?", (title, author, tags, META_V, gid))
                 else:
-                    title, author = cart_meta(p)
-                    c.execute("INSERT INTO games(id,title,author,meta_v,relpath,kind,size,mtime,added_at) VALUES(?,?,?,?,?,?,?,?,?)",
-                              (gid, title, author, META_V, rel, kind, st.st_size, st.st_mtime, time.time()))
+                    title, author, tags = cart_meta(p)
+                    c.execute("INSERT INTO games(id,title,author,tags,meta_v,relpath,kind,size,mtime,added_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                              (gid, title, author, tags, META_V, rel, kind, st.st_size, st.st_mtime, time.time()))
                     found += 1
             if seen_ids:
                 c.execute("UPDATE games SET present=0 WHERE id NOT IN (%s)" % ",".join("?" * len(seen_ids)), tuple(seen_ids))
@@ -555,7 +564,8 @@ def create_app(config=None):
 
     def game_json(r, ug=None):
         ug = ug or {}
-        return {"id": r["id"], "title": r["title"], "author": r["author"], "manual": bool(r["title_manual"]), "kind": r["kind"], "favorite": bool(ug.get("favorite")),
+        return {"id": r["id"], "title": r["title"], "author": r["author"], "manual": bool(r["title_manual"]), "kind": r["kind"],
+                "tags": [t for t in (r["tags"] or "").split(",") if t], "favorite": bool(ug.get("favorite")),
                 "status": ug.get("status") or "", "seconds": ug.get("seconds") or 0,
                 "last_played": ug.get("last_played") or 0, "notes": ug.get("notes") or "",
                 "added_at": r["added_at"]}
@@ -592,11 +602,81 @@ def create_app(config=None):
         if title:
             db().execute("UPDATE games SET title=?, author=?, title_manual=1 WHERE id=?", (title, author, gid))
         else:
-            t, a = cart_meta(Path(app.config["CARTS"]) / r["relpath"])
-            db().execute("UPDATE games SET title=?, author=?, title_manual=0, meta_v=? WHERE id=?", (t, a, META_V, gid))
+            t, a, tg = cart_meta(Path(app.config["CARTS"]) / r["relpath"])
+            db().execute("UPDATE games SET title=?, author=?, tags=?, title_manual=0, meta_v=? WHERE id=?", (t, a, tg, META_V, gid))
         db().commit()
         g2 = db().execute("SELECT * FROM games WHERE id=?", (gid,)).fetchone()
         return jsonify({"ok": True, "title": g2["title"], "author": g2["author"], "manual": bool(g2["title_manual"])})
+
+    # ---------------- colecoes do usuario ----------------
+    def coll_row(cid, uid):
+        r = db().execute("SELECT * FROM collections WHERE id=? AND user_id=?", (cid, uid)).fetchone()
+        if r is None:
+            abort(404, "Colecao nao encontrada.")
+        return r
+
+    def coll_name(j):
+        name = re.sub(r"\s+", " ", str(j.get("name") or "")).strip()
+        if not name or len(name) > 40:
+            abort(400, "Nome da colecao: 1 a 40 caracteres.")
+        return name
+
+    @app.get("/api/collections")
+    def colls_list():
+        u = need_user()
+        out = []
+        for r in db().execute("SELECT * FROM collections WHERE user_id=? ORDER BY name COLLATE NOCASE", (u["id"],)):
+            ids = [x["game_id"] for x in db().execute("SELECT game_id FROM collection_games WHERE collection_id=? ORDER BY added_at", (r["id"],))]
+            out.append({"id": r["id"], "name": r["name"], "games": ids})
+        return jsonify({"collections": out})
+
+    @app.post("/api/collections")
+    def colls_create():
+        u = need_user()
+        name = coll_name(body())
+        if db().execute("SELECT 1 FROM collections WHERE user_id=? AND name=? COLLATE NOCASE", (u["id"], name)).fetchone():
+            abort(409, "Voce ja tem uma colecao com esse nome.")
+        if db().execute("SELECT COUNT(*) c FROM collections WHERE user_id=?", (u["id"],)).fetchone()["c"] >= 100:
+            abort(400, "Limite de 100 colecoes.")
+        cur = db().execute("INSERT INTO collections(user_id,name,created_at) VALUES(?,?,?)", (u["id"], name, time.time()))
+        db().commit()
+        return jsonify({"ok": True, "id": cur.lastrowid, "name": name})
+
+    @app.patch("/api/collections/<int:cid>")
+    def colls_rename(cid):
+        u = need_user()
+        coll_row(cid, u["id"])
+        name = coll_name(body())
+        if db().execute("SELECT 1 FROM collections WHERE user_id=? AND name=? COLLATE NOCASE AND id<>?", (u["id"], name, cid)).fetchone():
+            abort(409, "Voce ja tem uma colecao com esse nome.")
+        db().execute("UPDATE collections SET name=? WHERE id=?", (name, cid))
+        db().commit()
+        return jsonify({"ok": True})
+
+    @app.delete("/api/collections/<int:cid>")
+    def colls_delete(cid):
+        u = need_user()
+        coll_row(cid, u["id"])
+        db().execute("DELETE FROM collection_games WHERE collection_id=?", (cid,))
+        db().execute("DELETE FROM collections WHERE id=?", (cid,))
+        db().commit()
+        return jsonify({"ok": True})
+
+    @app.put("/api/collections/<int:cid>/games/<gid>")
+    def colls_add(cid, gid):
+        u = need_user()
+        coll_row(cid, u["id"]); game_row(gid)
+        db().execute("INSERT OR IGNORE INTO collection_games(collection_id,game_id,added_at) VALUES(?,?,?)", (cid, gid, time.time()))
+        db().commit()
+        return jsonify({"ok": True})
+
+    @app.delete("/api/collections/<int:cid>/games/<gid>")
+    def colls_remove(cid, gid):
+        u = need_user()
+        coll_row(cid, u["id"])
+        db().execute("DELETE FROM collection_games WHERE collection_id=? AND game_id=?", (cid, gid))
+        db().commit()
+        return jsonify({"ok": True})
 
     @app.get("/api/games/<gid>/cover")
     def game_cover(gid):

@@ -4,7 +4,7 @@
   var $ = function (s, e) { return (e || document).querySelector(s); };
   var $$ = function (s, e) { return Array.prototype.slice.call((e || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  var S = { user: null, prefs: {}, games: [], qs: {}, setup: false, signup: false, mode: 'login', lobby: null, sheetId: null };
+  var S = { user: null, prefs: {}, games: [], colls: [], filt: {}, qs: {}, setup: false, signup: false, mode: 'login', lobby: null, sheetId: null };
   var THEMES = [['branco', 'Branco'], ['preto', 'Preto'], ['picocluster', 'PicoCluster']];
   var ICONS = {
     lobby: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/>',
@@ -161,7 +161,17 @@
     fn(page);
   }
 
-  function loadGames() { return api('/api/games').then(function (r) { S.games = r.games; }); }
+  function loadGames() { return Promise.all([api('/api/games'), api('/api/collections')]).then(function (r) { S.games = r[0].games; S.colls = r[1].collections; }); }
+  function loadColls() { return api('/api/collections').then(function (r) { S.colls = r.collections; }); }
+  var TAGS = { mouse: 'Mouse', '2p': '2 jogadores', save: 'Save' };
+  function newCollection(thenAdd) {
+    return askText('Nome da nova coleção', 'text', 'Criar').then(function (v) {
+      if (!v) return null;
+      return api('/api/collections', { method: 'POST', body: { name: v } }).then(function (r) {
+        return (thenAdd ? api('/api/collections/' + r.id + '/games/' + thenAdd, { method: 'PUT' }) : Promise.resolve()).then(loadColls).then(function () { toast('Coleção "' + r.name + '" criada.'); return r; });
+      }).catch(function (x) { toast(x.message); return null; });
+    });
+  }
   function gameById(id) { for (var i = 0; i < S.games.length; i++) if (S.games[i].id === id) return S.games[i]; return null; }
   function card(g) {
     return '<button class="card glass" data-game="' + g.id + '" aria-label="' + esc(g.title) + '"><img class="cover" loading="lazy" decoding="async" alt="" src="/api/games/' + g.id + '/cover">' +
@@ -193,15 +203,38 @@
     var title = { all: 'Jogos', search: 'Busca', fav: 'Favoritos' }[mode];
     page.innerHTML = '<div class="page-head"><h1>' + title + '</h1></div><div class="toolbar"><input class="grow" type="search" id="q" placeholder="Buscar por nome ou autor" value="' + esc(S.qs[mode] || '') + '" aria-label="Buscar"><div class="seg" role="group" aria-label="Tamanho da galeria">' +
       ['P', 'M', 'G'].map(function (k) { return '<button data-size="' + k + '" aria-pressed="' + (k === size) + '" aria-label="Tamanho ' + k + '">' + k + '</button>'; }).join('') + '</div>' +
-      (S.user.is_admin && mode === 'all' ? '<button class="btn primary" data-upload="1">+ Adicionar cartuchos</button>' : '') + '</div><div id="gal"></div>';
+      (S.user.is_admin && mode === 'all' ? '<button class="btn primary" data-upload="1">+ Adicionar cartuchos</button>' : '') + '</div><div class="chips" id="chips" role="group" aria-label="Filtros"></div><div id="gal"></div>';
     var q = $('#q'); if (mode === 'search') q.focus({ preventScroll: true });
     function draw() {
-      var term = (S.qs[mode] || '').trim().toLowerCase(), list = S.games.filter(function (g) { return (mode !== 'fav' || g.favorite) && (!term || (g.title + ' ' + (g.author || '')).toLowerCase().indexOf(term) >= 0); });
-      if (mode === 'search' && !term) { $('#gal').innerHTML = emptyMsg('Digite o nome de um jogo.'); return; }
+      var f = S.filt[mode] || '', col = null;
+      if (f.indexOf('col:') === 0) { col = S.colls.filter(function (c) { return 'col:' + c.id === f; })[0]; if (!col) { f = S.filt[mode] = ''; } }
+      var inCol = col ? col.games.reduce(function (m, id) { m[id] = 1; return m; }, {}) : null;
+      drawChips(f);
+      var term = (S.qs[mode] || '').trim().toLowerCase(), list = S.games.filter(function (g) {
+        return (mode !== 'fav' || g.favorite) && (!term || (g.title + ' ' + (g.author || '')).toLowerCase().indexOf(term) >= 0) &&
+          (!f || (inCol ? inCol[g.id] : g.tags.indexOf(f.slice(4)) >= 0));
+      });
+      if (mode === 'search' && !term && !f) { $('#gal').innerHTML = emptyMsg('Digite o nome de um jogo ou escolha um filtro.'); return; }
       var cur = (S.prefs && S.prefs.library_size) || 'M';
-      $('#gal').innerHTML = list.length ? '<div class="grid" data-size="' + cur + '">' + list.map(card).join('') + '</div>' : emptyMsg(mode === 'fav' ? 'Nenhum favorito ainda. Abra um jogo e toque em ★.' : (S.games.length ? 'Nada encontrado.' : 'A biblioteca está vazia. O administrador pode atualizar a biblioteca em Admin.'));
+      $('#gal').innerHTML = list.length ? '<div class="grid" data-size="' + cur + '">' + list.map(card).join('') + '</div>' : emptyMsg(col && !col.games.length ? 'Esta coleção está vazia. Abra um jogo e marque a coleção.' : mode === 'fav' ? 'Nenhum favorito ainda. Abra um jogo e toque em ★.' : (S.games.length ? 'Nada encontrado.' : 'A biblioteca está vazia. O administrador pode atualizar a biblioteca em Admin.'));
       $$('.seg [data-size]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.size === cur); });
     }
+    function drawChips(f) {
+      var counts = {}; S.games.forEach(function (g) { g.tags.forEach(function (t) { counts[t] = (counts[t] || 0) + 1; }); });
+      var h = Object.keys(TAGS).filter(function (t) { return counts[t]; }).map(function (t) {
+        return '<button class="chip" data-filt="tag:' + t + '" aria-pressed="' + (f === 'tag:' + t) + '">' + TAGS[t] + ' <span>' + counts[t] + '</span></button>';
+      }).join('');
+      if (S.colls.length) h += '<span class="chip-sep" aria-hidden="true"></span>' + S.colls.map(function (c) {
+        return '<button class="chip col" data-filt="col:' + c.id + '" aria-pressed="' + (f === 'col:' + c.id) + '">' + esc(c.name) + ' <span>' + c.games.length + '</span></button>';
+      }).join('');
+      h += '<button class="chip add" data-newcoll="1">+ Nova coleção</button>';
+      $('#chips').innerHTML = h;
+    }
+    page.querySelector('#chips').onclick = function (e) {
+      var b = e.target.closest('[data-filt]');
+      if (b) { S.filt[mode] = S.filt[mode] === b.dataset.filt ? '' : b.dataset.filt; draw(); return; }
+      if (e.target.closest('[data-newcoll]')) newCollection().then(function (r) { if (r) { S.filt[mode] = 'col:' + r.id; draw(); } });
+    };
     q.oninput = function () { S.qs[mode] = q.value; draw(); };
     page.querySelector('.seg').onclick = function (e) { var b = e.target.closest('[data-size]'); if (b) { S.prefs.library_size = b.dataset.size; savePref('library_size', b.dataset.size); draw(); } };
     if (S.games.length) draw(); else { $('#gal').innerHTML = '<div class="muted">Carregando…</div>'; loadGames().then(draw).catch(function (e) { $('#gal').innerHTML = emptyMsg(esc(e.message)); }); }
@@ -215,7 +248,13 @@
       '<div class="stack" style="margin-top:1.2rem"><div><div class="eyebrow" style="margin-bottom:.4rem">Status</div><div class="seg" data-statusseg>' + STATUS.map(function (s) { return '<button data-status="' + s[0] + '" aria-pressed="' + (g.status === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div></div>' +
       '<div class="field"><label for="core">Núcleo / emulador</label><select id="core"><option>PICO-8 nativo (oficial)</option><option disabled>Retro8 — em breve</option><option disabled>Fake-08 — em breve</option><option disabled>Open8 — em breve</option></select></div>' +
       '<div class="field"><label for="notes">Anotações pessoais</label><textarea id="notes" placeholder="Senhas, controles, onde parou…" maxlength="2000">' + esc(g.notes) + '</textarea></div>' +
+      (g.tags.length ? '<div><div class="eyebrow" style="margin-bottom:.4rem">Tags automáticas</div><div class="chips static">' + g.tags.map(function (t) { return '<span class="chip on">' + (TAGS[t] || t) + '</span>'; }).join('') + '</div></div>' : '') +
+      '<div><div class="eyebrow" style="margin-bottom:.4rem">Coleções</div><div class="chips" id="sh-cols">' + sheetColls(g) + '</div></div>' +
       '<div class="actions"><button class="btn sm" data-backups="' + g.id + '">Backups do save</button></div><div id="bk"></div></div>';
+  }
+  function sheetColls(g) {
+    return S.colls.map(function (c) { var on = c.games.indexOf(g.id) >= 0; return '<button class="chip col" data-coltoggle="' + c.id + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '') + esc(c.name) + '</button>'; }).join('') +
+      '<button class="chip add" data-newcollfor="' + g.id + '">+ Nova coleção</button>';
   }
   function nameHtml(g) {
     return '<div class="eyebrow">Cartucho PICO-8' + (g.manual ? ' · nome definido pelo admin' : '') + '</div><h2 id="sh-t">' + esc(g.title) + '</h2>' +
@@ -346,6 +385,15 @@
     }).catch(function (e) { page.innerHTML = emptyMsg(esc(e.message)); });
   }
 
+  function confirmBox(title, text, ok) {
+    return new Promise(function (res) {
+      var m = document.createElement('div'); m.className = 'modal';
+      m.innerHTML = '<div class="box glass glass-thick" role="alertdialog" aria-modal="true"><h2>' + esc(title) + '</h2><p class="muted">' + esc(text) + '</p><div class="actions"><button class="btn danger" id="cf-ok">' + esc(ok) + '</button><button class="btn" id="ask-c">Cancelar</button></div></div>';
+      document.body.appendChild(m); $('#ask-c', m).focus();
+      $('#cf-ok', m).onclick = function () { m.remove(); res(true); };
+      $('#ask-c', m).onclick = function () { m.remove(); res(false); };
+    });
+  }
   function askText(title, type, ok) {
     return new Promise(function (res) {
       var m = document.createElement('div'); m.className = 'modal';
@@ -376,13 +424,16 @@
       '<div class="li"><div><span>Atalho do controle para abrir o menu no jogo</span><div class="small">Fora do jogo: direcional move, A escolhe, B volta, LB e RB trocam de aba.</div></div>' +
       seg('menuKey', [['select_start', 'Select + Start'], ['home', 'Botão Home'], ['hold_select', 'Segurar Select']], d.menuKey) + '</div>' +
       '<div class="li"><div><span>Manter a tela acesa durante o jogo</span><div class="small">Útil jogando com controle, sem tocar na tela.</div></div><label class="switch"><input type="checkbox" data-chk="awake"' + (d.awake ? ' checked' : '') + ' aria-label="Manter a tela acesa durante o jogo"></label></div></div></section>' +
+      '<section><h2 style="margin-bottom:.8rem">Minhas coleções</h2>' + (S.colls.length ? '<div class="list glass">' + S.colls.map(function (c) {
+        return '<div class="li"><div><b>' + esc(c.name) + '</b> <span class="small">' + c.games.length + ' jogo(s)</span></div><div class="actions"><button class="btn sm" data-colren="' + c.id + '">Renomear</button><button class="btn sm" data-coldel="' + c.id + '">Apagar</button></div></div>';
+      }).join('') + '</div>' : '<div class="empty glass">Nenhuma coleção ainda. Crie na aba Jogos ou na tela de um jogo.</div>') + '</section>' +
       '<section><h2 style="margin-bottom:.8rem">Conta</h2><form class="glass" id="pw" style="padding:16px;border-radius:var(--r-md)"><h3 style="margin-bottom:.7rem">Trocar senha</h3><div class="field"><label for="po">Senha atual</label><input id="po" type="password" autocomplete="current-password" required></div><div class="field"><label for="pn">Nova senha</label><input id="pn" type="password" autocomplete="new-password" required></div><div class="err" id="pe"></div><button class="btn primary" type="submit">Trocar senha</button></form>' +
       '<div class="actions" style="margin-top:12px"><a class="btn" href="/api/me/saves.zip">Baixar meus saves (ZIP)</a><button class="btn danger" id="out">Sair</button></div></section>';
   }
 
   /* ---------- cliques (delegacao) ---------- */
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-go],[data-game],[data-play],[data-fav],[data-status],[data-backups],[data-restore],[data-rename],[data-rencancel],[data-renauto],[data-upload],[data-pick],[data-dev] button,[data-uadmin],[data-uactive],[data-upass],#scan,#clear,#out,[data-pl]');
+    var t = e.target.closest('[data-go],[data-game],[data-play],[data-fav],[data-status],[data-backups],[data-restore],[data-rename],[data-rencancel],[data-renauto],[data-upload],[data-coltoggle],[data-newcollfor],[data-colren],[data-coldel],[data-pick],[data-dev] button,[data-uadmin],[data-uactive],[data-upass],#scan,#clear,#out,[data-pl]');
     if (!t) return;
     var D = t.dataset, P = window.PicoPlayer;
     if (D.go) return go('#/' + D.go);
@@ -391,6 +442,15 @@
     if (D.fav) { var g = gameById(D.fav); api('/api/games/' + g.id + '/state', { method: 'PUT', body: { favorite: !g.favorite } }).then(function () { g.favorite = !g.favorite; $('#sheet').innerHTML = sheetHtml(g); attachDrag($('#sheet')); }).catch(function (x) { toast(x.message); }); return; }
     if (D.status !== undefined && t.closest('[data-statusseg]')) { var g2 = gameById(S.sheetId), nv = g2.status === D.status ? '' : D.status; api('/api/games/' + g2.id + '/state', { method: 'PUT', body: { status: nv } }).then(function () { g2.status = nv; $$('[data-statusseg] button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.status === nv); }); }).catch(function (x) { toast(x.message); }); return; }
     if (D.upload) return openUpload();
+    if (D.coltoggle) {
+      var gc = gameById(S.sheetId), cc = S.colls.filter(function (c) { return String(c.id) === D.coltoggle; })[0], on = cc.games.indexOf(gc.id) >= 0;
+      return api('/api/collections/' + cc.id + '/games/' + gc.id, { method: on ? 'DELETE' : 'PUT' }).then(loadColls).then(function () { $('#sh-cols').innerHTML = sheetColls(gc); }).catch(function (x) { toast(x.message); });
+    }
+    if (D.newcollfor) { var gn2 = gameById(D.newcollfor); return newCollection(gn2.id).then(function () { if ($('#sh-cols')) $('#sh-cols').innerHTML = sheetColls(gn2); }); }
+    if (D.colren) { var cr = S.colls.filter(function (c) { return String(c.id) === D.colren; })[0];
+      return askText('Novo nome para "' + cr.name + '"', 'text', 'Salvar').then(function (v) { if (v) api('/api/collections/' + cr.id, { method: 'PATCH', body: { name: v } }).then(loadColls).then(onRoute).catch(function (x) { toast(x.message); }); }); }
+    if (D.coldel) { var cd = S.colls.filter(function (c) { return String(c.id) === D.coldel; })[0];
+      return confirmBox('Apagar a coleção "' + cd.name + '"?', 'Os jogos continuam na biblioteca; só a coleção some.', 'Apagar').then(function (ok) { if (ok) api('/api/collections/' + cd.id, { method: 'DELETE' }).then(loadColls).then(onRoute); }); }
     if (D.rename) { var gr = gameById(D.rename); $('#sh-name').innerHTML = renameForm(gr); var it = $('#ren-t'); it.focus(); it.select(); return; }
     if (D.rencancel) { $('#sh-name').innerHTML = nameHtml(gameById(D.rencancel)); return; }
     if (D.renauto) { var ga = gameById(D.renauto); api('/api/admin/games/' + ga.id, { method: 'PATCH', body: { title: '' } }).then(function (r) { applyRename(ga, r); }).catch(function (x) { toast(x.message); }); return; }

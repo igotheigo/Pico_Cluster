@@ -173,3 +173,26 @@ def test_bad_inputs(tmp_path):
     junk.write_bytes(b"nao e png")
     with pytest.raises(Exception):
         cartinfo.read_info(junk)
+
+
+@pytest.mark.parametrize("code,tags", [
+    ("poke(0x5f2d,1)\nx=stat(32)", ["mouse"]),
+    ("poke(24365, 1)", ["mouse"]),
+    ("if stat( 34 )==1 then end", ["mouse"]),
+    ("if btn(0,1) then end\nif btnp(4, 1) then end", ["2p"]),
+    ("if btn(\x8b,1) then end", ["2p"]),
+    ("if btn(0) or btnp(5) then end", []),
+    ("if btn(0,0) then end", []),
+    ("cartdata(\"meu_jogo\")\ndset(0,1)", ["save"]),
+    ("cartdata'x'", ["save"]),
+    ("-- sem cartdata aqui? fala de mycartdata\nfunction mycartdata() end", []),
+    ("poke(0x5f2d,1) btn(1,1) cartdata(\"a\")", ["mouse", "2p", "save"]),
+])
+def test_detect_tags(code, tags):
+    assert cartinfo.detect_tags(code) == tags
+
+
+def test_read_full_from_png(tmp_path):
+    code = "-- jogo duplo\n-- by ana\ncartdata('jd')\nif btn(0,1) then end\n"
+    p = make_png(tmp_path / "d.p8.png", enc_pxa(code))
+    assert cartinfo.read_full(p) == ("Jogo Duplo", "Ana", ["2p", "save"])
