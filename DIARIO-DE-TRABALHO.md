@@ -164,3 +164,13 @@ o que fez, como, problemas, próximo passo) e faça commit.
   Home. Botao segue o dedo 1:1 limitado a 48% do raio, zona morta 35% do curso, 8 direcoes (mesma funcao do D-pad: dirFromVector),
   volta ao centro com animacao a partir da posicao atual (sem animacao com Reduzir movimento). e2e (retrato e paisagem): direita=R,
   diagonal=L+U, centro=nada, soltar=nada, botao preso na base e volta ao centro. Instalador fixado no novo commit.
+
+### 2026-12-19 15:34 - Ajustes pedidos pelo Igor (3 coisas)
+- D-pad afundava inteiro (scale). Agora inclina so para o lado/canto apertado: `perspective(420px) rotateX/rotateY(11deg)` em .dp-core
+  conforme os bits, e o braco apertado escurece (::after com gradiente na posicao --sx/--sy, recortado no formato da cruz).
+- Vibracao nao funcionava: Android usa navigator.vibrate(12) e, se o aparelho bloquear (retorno false), mostra UM aviso explicando;
+  iPhone (Safari nao tem Vibration API) usa o truque do iOS 18+: clicar num `<input type=checkbox switch>` escondido gera toque haptico.
+  Navegador sem nada disso: aviso uma vez. NAO testado em aparelho real; perguntar ao Igor qual celular/navegador.
+- Botao Home agora abre E fecha o menu (Continuar continua); HUD com z-index acima do menu.
+- e2e: inclinacao com rotateY(11deg) sem scale, volta reto; Home abre/fecha; vibracao de 12 ms; aviso quando bloqueada; iPhone aciona o
+  interruptor. Limite de pixels das estrelas no e2e baixado (era instavel com poucas estrelas). Instalador fixado no novo commit.
