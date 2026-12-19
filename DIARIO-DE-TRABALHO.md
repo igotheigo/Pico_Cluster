@@ -253,3 +253,11 @@ o que fez, como, problemas, próximo passo) e faça commit.
   Testes API (curador avalia; 403 em tudo de admin incl. renomear; comum so ve), mutacoes, e2e (admin, curador, comum).
 - 16:43 Igor: filtros colados na barra de busca. Causa: `.chips{margin:0 -2px}` anulava o espacamento da pagina. Corrigido
   (#page > .chips margem 14 px; galeria 18 px abaixo), medido no navegador. Instalador fixado.
+
+### 2026-12-19 16:47 - Checklist marcado
+- Igor pediu para marcar o que foi feito no PICOCLUSTER_CHECKLIST.md: 28 itens com [x] (com nota quando parcial). Abertos: vibracao
+  (feito no codigo, nao vibrou no aparelho), outros emuladores (+ troca facil, controles iguais, saves compativeis), leitor de musicas,
+  filtros CRT, Loja/Lexaloffle, remapear controle + 2 jogadores, toque como mouse/teclado virtual, PWA offline.
+- Ordem proposta para os secundarios (aguardando o Igor escolher): 0) pendencia do cartucho substituido; 1) toque como mouse e teclado
+  virtual; 2) remapear controle + 2 jogadores; 3) filtros CRT/suavizacao; 4) leitor de musicas no lobby; 5) Loja (Melhores/Novos,
+  filtro Melhores, permissao por usuario); 6) PWA offline (melhor com https do Tailscale); 7) outros emuladores + save state.
