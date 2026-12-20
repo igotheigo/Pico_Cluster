@@ -20,6 +20,7 @@ def registrar(ctx):
     need_user = ctx.need_user
     remember_store_name = ctx.remember_store_name
     scan_library = ctx.scan_library
+    scan_lock = ctx.scan_lock
     store_cart = ctx.store_cart
     user_games_map = ctx.user_games_map
 
@@ -197,28 +198,31 @@ def registrar(ctx):
         except Exception as e:
             app.logger.warning("loja: download %s: %s", lid, e)
             return jsonify({"error": "Nao consegui baixar o cartucho da Lexaloffle.", "code": 502}), 502
-        known = {r["sha"] or r["id"] for r in db().execute("SELECT id, sha FROM games WHERE present=1")}
-        _, by_base = lib_index()
-        older = [x for x in by_base.get(bbs.base_lid(lid), []) if x[0] < lid_version(lid)]
-        st, final = store_cart(lid + ".p8.png", data_, known)
-        if st == "invalido":
-            return jsonify({"error": "A Lexaloffle devolveu algo que nao e um cartucho.", "code": 502}), 502
-        info = bbs.known_item(lid)
-        if st == "adicionado" and info and info["title"]:
-            remember_store_name(re.sub(r"\.p8(\.png)?$", "", final, flags=re.I), info["title"], info["author"])
-        if st == "adicionado" and older:
-            # Atualizar: a versao antiga sai da pasta (guardada em data/substituidos) e o jogo continua o MESMO
-            # (mesmo id: tempo de jogo, favoritos, colecoes e saves), porque o registro passa a apontar para o arquivo novo.
-            keep = data / "substituidos"
-            keep.mkdir(exist_ok=True)
-            for _v, _stem, oid in older:
-                r = game_row(oid)
-                src = root / r["relpath"]
-                if src.is_file() and src.resolve().is_relative_to(root.resolve()):
-                    shutil.move(str(src), str(keep / ("%d-%s" % (int(time.time()), src.name))))
-            db().execute("UPDATE games SET relpath=? WHERE id=?", (final, max(older)[2]))
-            db().commit()
-        scan_library()
+        # trava da varredura: o vigia da pasta nao pode varrer no meio da troca (arquivo novo ja na pasta, registro ainda
+        # apontando para o antigo) -- senao o jogo atualizado podia virar um jogo novo (outro id)
+        with scan_lock:
+            known = {r["sha"] or r["id"] for r in db().execute("SELECT id, sha FROM games WHERE present=1")}
+            _, by_base = lib_index()
+            older = [x for x in by_base.get(bbs.base_lid(lid), []) if x[0] < lid_version(lid)]
+            st, final = store_cart(lid + ".p8.png", data_, known)
+            if st == "invalido":
+                return jsonify({"error": "A Lexaloffle devolveu algo que nao e um cartucho.", "code": 502}), 502
+            info = bbs.known_item(lid)
+            if st == "adicionado" and info and info["title"]:
+                remember_store_name(re.sub(r"\.p8(\.png)?$", "", final, flags=re.I), info["title"], info["author"])
+            if st == "adicionado" and older:
+                # Atualizar: a versao antiga sai da pasta (guardada em data/substituidos) e o jogo continua o MESMO
+                # (mesmo id: tempo de jogo, favoritos, colecoes e saves), porque o registro passa a apontar para o arquivo novo.
+                keep = data / "substituidos"
+                keep.mkdir(exist_ok=True)
+                for _v, _stem, oid in older:
+                    r = game_row(oid)
+                    src = root / r["relpath"]
+                    if src.is_file() and src.resolve().is_relative_to(root.resolve()):
+                        shutil.move(str(src), str(keep / ("%d-%s" % (int(time.time()), src.name))))
+                db().execute("UPDATE games SET relpath=? WHERE id=?", (final, max(older)[2]))
+                db().commit()
+            scan_library()
         sha = hashlib.sha1(data_).hexdigest()[:12]
         row = db().execute("SELECT id, title FROM games WHERE present=1 AND (sha=? OR id=?)", (sha, sha)).fetchone()
         return jsonify({"ok": True, "status": st, "game_id": row["id"] if row else None, "title": row["title"] if row else lid})

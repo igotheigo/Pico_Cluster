@@ -7,6 +7,7 @@ from .comum import *  # noqa: F401,F403
 
 def registrar(ctx):
     app = ctx.app
+    data = ctx.data
     body = ctx.body
     compat_map = ctx.compat_map
     db = ctx.db
@@ -49,6 +50,50 @@ def registrar(ctx):
         return jsonify({"game": {"id": r["id"], "title": r["title"], "author": r["author"]}})
 
     # ---------------- compatibilidade (admin ou curador avalia; todos veem) ----------------
+    # A avaliacao do PICO-8 oficial fica guardada com a VERSAO ("p8-0.2.6b"), nunca como "nativo": o "nativo" e sempre a
+    # versao mais nova instalada e muda quando chega uma versao nova (a avaliacao iria junto, errada).
+    def chave_compat(core):
+        if core == "nativo":
+            v = ctx.versao_de("nativo")
+            return "p8-" + v["ver"] if v else "nativo"
+        return core
+
+    def migrar_compat_nativo():
+        """Uma vez: avaliacoes antigas guardadas como "nativo" passam para a versao que era usada quando foram feitas.
+        Inicio de uso de cada versao = a 1a exportacao com ela (pasta data/exports/<versao>/<jogo> mais antiga).
+        Avaliacao feita antes disso (ou sem nenhuma exportacao) = a versao mais antiga instalada."""
+        vs = ctx.versoes()
+        if not vs:
+            return
+        c = sqlite3.connect(str(data / "picocluster.db"), timeout=15)
+        c.row_factory = sqlite3.Row
+        try:
+            if c.execute("SELECT value FROM settings WHERE key='compat_por_versao'").fetchone():
+                return
+            inicio = []
+            for v in vs:
+                dirs = [d for d in (data / "exports" / v["ver"]).glob("*") if d.is_dir()]
+                if dirs:
+                    inicio.append((min(d.stat().st_mtime for d in dirs), v["ver"]))
+            inicio.sort()
+            mais_antiga = vs[-1]["ver"]
+            for r in c.execute("SELECT * FROM compat WHERE core='nativo'").fetchall():
+                ver = mais_antiga
+                for t, vv in inicio:
+                    if r["updated_at"] >= t:
+                        ver = vv
+                c.execute("INSERT OR IGNORE INTO compat(game_id,core,level,note,updated_by,updated_at) VALUES(?,?,?,?,?,?)",
+                          (r["game_id"], "p8-" + ver, r["level"], r["note"], r["updated_by"], r["updated_at"]))
+                c.execute("DELETE FROM compat WHERE game_id=? AND core='nativo'", (r["game_id"],))
+            c.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('compat_por_versao','1')")
+            c.commit()
+        finally:
+            c.close()
+
+    try:
+        migrar_compat_nativo()
+    except Exception as e:  # nao impedir o servidor de subir
+        app.logger.warning("compat: migracao: %s", e)
     @app.put("/api/games/<gid>/compat")
     def game_compat(gid):
         u = need_rater()
@@ -57,6 +102,7 @@ def registrar(ctx):
         core = j.get("core", "nativo")
         if not ctx.core_ok(core):
             abort(400, "Emulador desconhecido.")
+        core = chave_compat(core)
         level = j.get("level")
         note = re.sub(r"\s+", " ", str(j.get("note") or "")).strip()[:200]
         if level == "nao_testado":

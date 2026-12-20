@@ -635,8 +635,8 @@ def test_curator_role_can_rate_but_not_admin(env):
     assert me["curator"] and me["can_rate"] and not me["is_admin"]
     # curador avalia
     r = cur.put("/api/games/%s/compat" % g, json={"core": "nativo", "level": "falhas", "note": "  audio   estala "}, headers=H)
-    assert r.status_code == 200 and r.get_json()["compat"]["nativo"]["level"] == "falhas"
-    got = [x for x in c.get("/api/games").get_json()["games"] if x["id"] == g][0]["compat"]["nativo"]
+    assert r.status_code == 200 and r.get_json()["compat"]["p8-local"]["level"] == "falhas"
+    got = [x for x in c.get("/api/games").get_json()["games"] if x["id"] == g][0]["compat"]["p8-local"]
     assert got["note"] == "audio estala" and got["by"] == "cura"
     # curador NAO tem poderes de admin
     for call in (lambda: cur.get("/api/admin/users"), lambda: cur.patch("/api/admin/users/1", json={"password": "hackhack"}, headers=H),
@@ -647,7 +647,7 @@ def test_curator_role_can_rate_but_not_admin(env):
     # usuario comum nao avalia, mas ve
     com, _ = login(app, "comum", "senha123")
     assert com.put("/api/games/%s/compat" % g, json={"level": "perfeito"}, headers=H).status_code == 403
-    assert [x for x in com.get("/api/games").get_json()["games"] if x["id"] == g][0]["compat"]["nativo"]["level"] == "falhas"
+    assert [x for x in com.get("/api/games").get_json()["games"] if x["id"] == g][0]["compat"]["p8-local"]["level"] == "falhas"
     assert not com.get("/api/state").get_json()["user"]["can_rate"]
     # admin tira o papel
     c.patch("/api/admin/users/%d" % uid, json={"curator": False}, headers=H)
@@ -658,12 +658,12 @@ def test_compat_levels_reset_and_validation(env):
     app, c, _ = env
     setup_admin(c)
     g = gid(c)
-    assert c.put("/api/games/%s/compat" % g, json={"level": "perfeito"}, headers=H).get_json()["compat"]["nativo"]["level"] == "perfeito"
+    assert c.put("/api/games/%s/compat" % g, json={"level": "perfeito"}, headers=H).get_json()["compat"]["p8-local"]["level"] == "perfeito"
     assert c.put("/api/games/%s/compat" % g, json={"level": "otimo"}, headers=H).status_code == 400
     assert c.put("/api/games/%s/compat" % g, json={"level": "perfeito", "core": "mame"}, headers=H).status_code == 400
     assert c.put("/api/games/%s/compat" % g, json={"level": "x", "note": "y" * 500}, headers=H).status_code == 400
     c.put("/api/games/%s/compat" % g, json={"level": "nao_funciona", "note": "z" * 500}, headers=H)
-    assert len([x for x in c.get("/api/games").get_json()["games"] if x["id"] == g][0]["compat"]["nativo"]["note"]) == 200
+    assert len([x for x in c.get("/api/games").get_json()["games"] if x["id"] == g][0]["compat"]["p8-local"]["note"]) == 200
     assert c.put("/api/games/%s/compat" % g, json={"level": "nao_testado"}, headers=H).get_json()["compat"] == {}
     assert c.put("/api/games/naoexiste/compat", json={"level": "perfeito"}, headers=H).status_code == 404
 
@@ -697,7 +697,7 @@ def test_replaced_file_same_name_keeps_game_and_user_data(env):
     games = c.get("/api/games").get_json()["games"]
     me = [x for x in games if x["id"] == g]
     assert len(me) == 1 and me[0]["title"] == "Racer Turbo" and me[0]["tags"] == ["save"] and me[0]["favorite"]
-    assert me[0]["v"] != old_v and me[0]["compat"]["nativo"]["level"] == "perfeito"
+    assert me[0]["v"] != old_v and me[0]["compat"]["p8-local"]["level"] == "perfeito"
     assert c.get("/api/games/%s/save" % g).get_json()["exists"]
     assert c.get("/api/collections").get_json()["collections"][0]["games"] == [g]
     assert not list((tmp / "data" / "exports").glob("*/" + g))          # exportacao antiga apagada (todas as versoes)
@@ -1233,3 +1233,36 @@ def test_varias_versoes_do_pico8(env, tmp_path):
     f.write_text("pico-8 cartridge\nversion 42\n__lua__\n-- pico racer\n-- by zep\nprint(2)\n"); os.utime(f, (7, 7))
     c.post("/api/admin/scan", headers=H)
     assert not list((tmp / "data2" / "exports").glob("*/" + g))
+
+
+def test_compat_antiga_nativo_vai_para_a_versao_certa(tmp_path):
+    """Avaliacoes antigas guardadas como "nativo" passam para a versao do PICO-8 que era usada quando foram feitas
+    (antes da 1a exportacao com a versao nova = a versao antiga). Roda uma vez so."""
+    import sqlite3 as _sq
+    carts = tmp_path / "carts"; carts.mkdir()
+    for i in range(3):
+        (carts / ("j%d.p8" % i)).write_text("pico-8 cartridge\n__lua__\n-- jogo %d\n" % i)
+    b = tmp_path / "bin"
+    for ver in ("0.2.5g", "0.2.6b"):
+        (b / ver).mkdir(parents=True); (b / ver / "pico8").write_text("#!/bin/sh\n"); (b / ver / "pico8").chmod(0o755)
+    cfg = {"DATA": str(tmp_path / "data"), "CARTS": str(carts), "BIN": str(b), "TESTING": True}
+    app = create_app(cfg); c = app.test_client(); setup_admin(c)
+    ids = sorted(x["id"] for x in c.get("/api/games").get_json()["games"])
+    db = _sq.connect(str(tmp_path / "data" / "picocluster.db"))
+    db.execute("DELETE FROM settings WHERE key='compat_por_versao'")       # como um banco de antes desta versao
+    t_nova = 1_800_000_000
+    (tmp_path / "data" / "exports" / "0.2.6b" / ids[2]).mkdir(parents=True)
+    os.utime(tmp_path / "data" / "exports" / "0.2.6b" / ids[2], (t_nova, t_nova))   # 1a exportacao com a 0.2.6b
+    db.executemany("INSERT INTO compat(game_id,core,level,note,updated_by,updated_at) VALUES(?,?,?,?,?,?)",
+                   [(ids[0], "nativo", "nao_funciona", "", 1, t_nova - 100), (ids[1], "nativo", "perfeito", "", 1, t_nova + 100),
+                    (ids[2], "nativo", "falhas", "", 1, t_nova - 5), (ids[2], "p8-0.2.5g", "perfeito", "", 1, t_nova - 1)])
+    db.commit(); db.close()
+    app2 = create_app(cfg); c2 = app2.test_client()
+    c2.post("/api/login", json={"username": "igor", "password": "segredo1"}, headers=H)
+    cm = {x["id"]: x["compat"] for x in c2.get("/api/games").get_json()["games"]}
+    assert cm[ids[0]] == {"p8-0.2.5g": cm[ids[0]]["p8-0.2.5g"]} and cm[ids[0]]["p8-0.2.5g"]["level"] == "nao_funciona"   # antes: 0.2.5g
+    assert list(cm[ids[1]]) == ["p8-0.2.6b"] and cm[ids[1]]["p8-0.2.6b"]["level"] == "perfeito"                         # depois: 0.2.6b
+    assert list(cm[ids[2]]) == ["p8-0.2.5g"] and cm[ids[2]]["p8-0.2.5g"]["level"] == "perfeito"     # ja havia a explicita: fica ela
+    # avaliar agora no "nativo" guarda na versao padrao (a mais nova)
+    r = c2.put("/api/games/%s/compat" % ids[0], json={"core": "nativo", "level": "perfeito"}, headers=H).get_json()
+    assert r["compat"]["p8-0.2.6b"]["level"] == "perfeito" and r["compat"]["p8-0.2.5g"]["level"] == "nao_funciona"

@@ -105,7 +105,24 @@
   function coreDe(g) { var c = (g && g.core) || 'nativo'; return CORE_NAME[c] ? c : 'nativo'; }   // versao que saiu da VM: volta ao padrao
   var CORE_NOTE = { nativo: 'PICO-8 oficial. Sem save state.', fake08: 'FAKE-08 (código aberto). Tem save state no menu Home; alguns jogos podem rodar diferente.',
     retro8: 'Retro8 (código aberto, parado desde 2020): só roda jogos mais antigos; nos novos aparece um aviso. Sem save state; som mais simples.' };
-  function compatOf(g, core) { return (g.compat && g.compat[core || coreDe(g)]) || { level: 'nao_testado', note: '' }; }   // do emulador escolhido
+  /* compatibilidade: a do PICO-8 oficial e guardada pela versao ("p8-0.2.6b"); "nativo" = a versao padrao (a 1a da lista) */
+  function compatKey(core) { return core === 'nativo' ? 'p8-' + ((CORE_LIST[0] && CORE_LIST[0][1].replace(/^PICO-8 ?/, '')) || 'local') : core; }
+  function compatOf(g, core) {   // de UM emulador (o escolhido, se nao disser qual)
+    var c = g.compat || {}, k = core || coreDe(g);
+    return c[compatKey(k)] || (k === 'nativo' && c.nativo) || { level: 'nao_testado', note: '' };
+  }
+  var RANK = { perfeito: 3, falhas: 2, nao_funciona: 1, nao_testado: 0 };
+  function RANK_OF(l) { return RANK[l] || 0; }
+  /* o melhor resultado entre os emuladores instalados (pedido do Igor): e o que o selo e os filtros mostram,
+     para o jogo nao "pular" de filtro quando se troca o emulador. Empate: fica o emulador escolhido. */
+  function bestCompat(g) {
+    var cur = coreDe(g), best = null;
+    [cur].concat(CORE_LIST.map(function (c) { return c[0]; })).forEach(function (k) {
+      var c = compatOf(g, k);
+      if (c.level !== 'nao_testado' && (!best || RANK[c.level] > RANK[best.level])) best = Object.assign({ core: k }, c);
+    });
+    return best || { level: 'nao_testado', note: '', core: cur };
+  }
   function newCollection(thenAdd) {
     return PC.askText('Nome da nova coleção', 'text', 'Criar').then(function (v) {
       if (!v) return null;
@@ -120,13 +137,13 @@
       (rank && g.top ? '<span class="rank" aria-hidden="true">' + g.top + 'º</span>' : '') +
       (g.favorite ? '<span class="badge" aria-hidden="true">★</span>' : '') +
       (window.PicoOffline.isOn(g.id) ? '<span class="obadge" title="Disponível offline" aria-label="Disponível offline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14"/></svg></span>' : '') +
-      (compatOf(g).level !== 'nao_testado' ? '<span class="cbadge" title="' + COMPAT[compatOf(g).level][1] + '" aria-label="' + COMPAT[compatOf(g).level][1] + '">' + COMPAT[compatOf(g).level][0] + '</span>' : '') + '<span class="t">' + esc(g.title) + '</span>' + (g.author ? '<span class="a">' + esc(g.author) + '</span>' : '') + '</button>';
+      (function (b) { return b.level !== 'nao_testado' ? '<span class="cbadge" title="' + COMPAT[b.level][1] + ' no ' + CORE_NAME[b.core] + '" aria-label="' + COMPAT[b.level][1] + ' no ' + CORE_NAME[b.core] + '">' + COMPAT[b.level][0] + '</span>' : ''; })(bestCompat(g)) + '<span class="t">' + esc(g.title) + '</span>' + (g.author ? '<span class="a">' + esc(g.author) + '</span>' : '') + '</button>';
   }
   function emptyMsg(t) { return '<div class="empty glass">' + t + '</div>'; }
 
   /* usado pelos outros arquivos */
   PC.COMPAT = COMPAT; PC.CORE_LIST = CORE_LIST; PC.CORE_NAME = CORE_NAME; PC.CORE_NOTE = CORE_NOTE; PC.TAGS = TAGS; PC.card = card;
-  PC.compatOf = compatOf; PC.emptyMsg = emptyMsg; PC.gameById = gameById; PC.go = go; PC.loadColls = loadColls; PC.loadGames = loadGames;
+  PC.compatOf = compatOf; PC.bestCompat = bestCompat; PC.RANK_OF = RANK_OF; PC.compatKey = compatKey; PC.emptyMsg = emptyMsg; PC.gameById = gameById; PC.go = go; PC.loadColls = loadColls; PC.loadGames = loadGames;
   PC.newCollection = newCollection; PC.onRoute = onRoute; PC.peekUpd = peekUpd; PC.renderAuth = renderAuth; PC.route = route;
   PC.setPico8Version = setPico8Version; PC.coreDe = coreDe; PC.setUpdBadge = setUpdBadge;
 })(window.PC = window.PC || {});

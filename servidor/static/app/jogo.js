@@ -63,14 +63,25 @@
     }
   }
   addEventListener('offline', function () { toast('Sem internet. Os jogos guardados neste aparelho continuam abrindo.'); });
+  /* compatibilidade: como o jogo funciona em CADA emulador (o escolhido marcado), sugestao de trocar para o que funciona
+     melhor e, para quem avalia, as opcoes valem para o emulador escolhido agora (pedido do Igor, opcao 1) */
   function compatHtml(g) {
-    var c = compatOf(g), L = COMPAT[c.level];
-    var h = '<div class="eyebrow" style="margin-bottom:.4rem">Compatibilidade · ' + CORE_NAME[PC.coreDe(g)] + '</div><div class="compat-now"><span class="face" aria-hidden="true">' + L[0] + '</span><div><b>' + L[1] + '</b>' +
-      (c.note ? '<div class="small">' + esc(c.note) + '</div>' : '') + (c.by ? '<div class="small">avaliado por ' + esc(c.by) + ' em ' + fmtDate(c.at) + '</div>' : '') + '</div></div>';
+    var cur = PC.coreDe(g), c = compatOf(g), best = PC.bestCompat(g);
+    var linhas = CORE_LIST.map(function (k) { return [k[0], compatOf(g, k[0])]; }).filter(function (x) { return x[1].level !== 'nao_testado' || x[0] === cur; });
+    var h = '<div class="eyebrow" style="margin-bottom:.4rem">Compatibilidade</div><div class="compat-list">' + linhas.map(function (x) {
+      var L = COMPAT[x[1].level];
+      return '<div class="compat-now' + (x[0] === cur ? ' atual' : '') + '"><span class="face" aria-hidden="true">' + L[0] + '</span><div><b>' + L[1] + '</b> <span class="small">no ' + esc(CORE_NAME[x[0]]) +
+        (x[0] === cur ? ' · escolhido' : '') + '</span>' + (x[1].note ? '<div class="small">' + esc(x[1].note) + '</div>' : '') +
+        (x[1].by ? '<div class="small">avaliado por ' + esc(x[1].by) + ' em ' + fmtDate(x[1].at) + '</div>' : '') + '</div></div>';
+    }).join('') + '</div>';
+    if (best.core !== cur && PC.RANK_OF(best.level) > PC.RANK_OF(c.level))
+      h += '<div class="compat-sug"><span>' + COMPAT[best.level][0] + ' ' + (best.level === 'perfeito' ? 'Funciona perfeito' : 'Funciona') + ' no <b>' + esc(CORE_NAME[best.core]) + '</b></span>' +
+        '<button class="btn sm primary" data-core="' + best.core + '" data-coreuse="1">Usar</button></div>';
     if (S.user.can_rate) {
-      h += '<div class="chips" style="margin-top:.6rem" role="group" aria-label="Avaliar compatibilidade">' + ['perfeito', 'falhas', 'nao_funciona', 'nao_testado'].map(function (l) {
-        return '<button class="chip" data-compat="' + l + '" aria-pressed="' + (c.level === l) + '">' + COMPAT[l][0] + ' ' + COMPAT[l][1] + '</button>';
-      }).join('') + '</div><input type="text" id="compat-note" maxlength="200" placeholder="Observação (opcional): ex. áudio estala, tela pisca" value="' + esc(c.note || '') + '" style="margin-top:.5rem">';
+      h += '<div class="small" style="margin-top:.7rem">Avaliar no ' + esc(CORE_NAME[cur]) + ':</div><div class="chips" style="margin-top:.35rem" role="group" aria-label="Avaliar compatibilidade no emulador escolhido">' +
+        ['perfeito', 'falhas', 'nao_funciona', 'nao_testado'].map(function (l) {
+          return '<button class="chip" data-compat="' + l + '" aria-pressed="' + (c.level === l) + '">' + COMPAT[l][0] + ' ' + COMPAT[l][1] + '</button>';
+        }).join('') + '</div><input type="text" id="compat-note" maxlength="200" placeholder="Observação (opcional): ex. áudio estala, tela pisca" value="' + esc(c.note || '') + '" style="margin-top:.5rem">';
     }
     return h;
   }

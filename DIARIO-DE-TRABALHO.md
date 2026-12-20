@@ -864,3 +864,19 @@ o que fez, como, problemas, próximo passo) e faça commit.
   e2e 274 OK (novo no nucleos: duas versoes na escolha, jogo abre pela escolhida, volta ao padrao sem copia velha);
   instalador 22 OK (novos: zip de ARM, mesma versao PC+ARM, falha em uma versao avisa); mutacoes do instalador 22/22 pegas.
 - Bloco 07aad0c: instalador 22 OK; tarball do GitHub conferido (TODOS OK). PROXIMO: Igor por o pico-8_0.2.6b_chip.zip em /root/media (junto do da 0.2.5g) e rodar o bloco; o passo de risco e o docker build instalar o qemu.
+
+### 2026-12-20 19:13 - Igor: filtros de funcionamento mudam conforme o emulador escolhido (confuso) -> opcao 1: melhor resultado
+- Selo do cartao e filtros (Perfeito / Funciona com falhas / Nao funciona) mostram o MELHOR resultado entre os emuladores
+  instalados (bestCompat). Trocar o emulador do jogo nao muda mais o selo nem o filtro. O titulo do selo diz em qual emulador.
+- Pagina do jogo: "Compatibilidade" lista a avaliacao de cada emulador avaliado (o escolhido marcado "escolhido"); se outro
+  funciona melhor, aparece "Funciona perfeito no PICO-8 X" com botao "Usar" (troca o emulador). Quem avalia: "Avaliar no
+  <emulador escolhido>:" com as opcoes de sempre.
+- Servidor: avaliacao do PICO-8 oficial agora e guardada pela VERSAO ("p8-0.2.6b"), nunca como "nativo" (o "nativo" muda
+  quando chega versao nova e a avaliacao iria junto, errada). Migracao unica das avaliacoes antigas "nativo": vao para a versao
+  em uso quando foram feitas (inicio de uso = 1a exportacao com a versao; antes disso = a mais antiga). Se ja havia avaliacao
+  explicita daquela versao, fica a explicita.
+- Achado nos testes em paralelo (falha 1 vez em 4): corrida entre o vigia da pasta e "Atualizar" da Loja -- o vigia podia
+  varrer no meio da troca (arquivo novo na pasta, registro ainda no antigo) e o jogo atualizado virar outro jogo. Corrigido:
+  a Loja segura a trava da varredura (agora RLock) durante a troca.
+- Testes: API 72 OK (novo: migracao das avaliacoes antigas); e2e nucleos 34 OK (novos: selo = melhor, filtro, lista por
+  emulador, sugestao Usar, selo nao muda ao trocar); e2e completo 274 OK antes dos testes novos.

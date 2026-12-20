@@ -43,7 +43,7 @@
       drawChips(f);
       var term = (S.qs[mode] || '').trim().toLowerCase(), list = S.games.filter(function (g) {
         return (mode !== 'fav' || g.favorite) && (!term || (g.title + ' ' + (g.author || '')).toLowerCase().indexOf(term) >= 0) &&
-          (!f || (inCol ? inCol[g.id] : f === 'off' ? window.PicoOffline.isOn(g.id) : f === 'top' ? !!g.top : f.indexOf('cmp:') === 0 ? compatOf(g).level === f.slice(4) : g.tags.indexOf(f.slice(4)) >= 0));
+          (!f || (inCol ? inCol[g.id] : f === 'off' ? window.PicoOffline.isOn(g.id) : f === 'top' ? !!g.top : f.indexOf('cmp:') === 0 ? PC.bestCompat(g).level === f.slice(4) : g.tags.indexOf(f.slice(4)) >= 0));
       });
       if (f === 'top') list.sort(function (a, b) { return a.top - b.top; });   // na ordem do ranking da Lexaloffle
       if (loja) loja.show(f ? null : term);
@@ -60,9 +60,9 @@
       h += Object.keys(TAGS).filter(function (t) { return counts[t]; }).map(function (t) {
         return '<button class="chip" data-filt="tag:' + t + '" aria-pressed="' + (f === 'tag:' + t) + '">' + TAGS[t] + ' <span>' + counts[t] + '</span></button>';
       }).join('');
-      var cc = {}; S.games.forEach(function (g) { var l = compatOf(g).level; cc[l] = (cc[l] || 0) + 1; });
+      var cc = {}; S.games.forEach(function (g) { var l = PC.bestCompat(g).level; cc[l] = (cc[l] || 0) + 1; });
       if (Object.keys(cc).some(function (l) { return l !== 'nao_testado'; })) h += '<span class="chip-sep" aria-hidden="true"></span>' + Object.keys(COMPAT).filter(function (l) { return cc[l]; }).map(function (l) {
-        return '<button class="chip" data-filt="cmp:' + l + '" aria-pressed="' + (f === 'cmp:' + l) + '" title="' + COMPAT[l][1] + '">' + COMPAT[l][0] + ' ' + COMPAT[l][1] + ' <span>' + cc[l] + '</span></button>';
+        return '<button class="chip" data-filt="cmp:' + l + '" aria-pressed="' + (f === 'cmp:' + l) + '" title="' + COMPAT[l][1] + ' (o melhor resultado entre os emuladores)">' + COMPAT[l][0] + ' ' + COMPAT[l][1] + ' <span>' + cc[l] + '</span></button>';
       }).join('');
       if (S.colls.length) h += '<span class="chip-sep" aria-hidden="true"></span>' + S.colls.map(function (c) {
         return '<button class="chip col" data-filt="col:' + c.id + '" aria-pressed="' + (f === 'col:' + c.id) + '">' + esc(c.name) + ' <span>' + c.games.length + '</span></button>';

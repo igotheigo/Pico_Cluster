@@ -48,7 +48,7 @@ def registrar(ctx):
         tmpn.write_text(json.dumps(names, ensure_ascii=False), "utf-8")
         os.replace(tmpn, data / "loja-nomes.json")
 
-    scan_lock = threading.Lock()
+    scan_lock = threading.RLock()   # RLock: a Loja segura a trava durante a troca de versao e chama scan_library dentro
 
     def scan_library():
         with scan_lock:  # envio, vigia da pasta e botao "Atualizar" nunca varrem ao mesmo tempo
@@ -310,5 +310,6 @@ def registrar(ctx):
     ctx.game_row = game_row
     ctx.remember_store_name = remember_store_name
     ctx.scan_library = scan_library
+    ctx.scan_lock = scan_lock
     ctx.store_cart = store_cart
     ctx.user_games_map = user_games_map

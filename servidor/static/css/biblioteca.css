@@ -63,6 +63,11 @@ html.rt .obadge { backdrop-filter: none; -webkit-backdrop-filter: none; backgrou
 .grid[data-size=P] .cbadge { width: 22px; height: 22px; font-size: .75rem; top: 12px; left: 12px; }
 .compat-now { display: flex; align-items: center; gap: .75rem; }
 .compat-now .face { font-size: 2rem; line-height: 1; }
+.compat-list { display: flex; flex-direction: column; gap: .55rem; }
+.compat-list .compat-now:not(.atual) { opacity: .78; }
+.compat-list .compat-now:not(.atual) .face { font-size: 1.5rem; }
+.compat-sug { display: flex; align-items: center; justify-content: space-between; gap: .8rem; flex-wrap: wrap; margin-top: .7rem; padding: .6rem .8rem;
+  border-radius: var(--r-sm); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 
 /* filtros com respiro abaixo da busca (antes ficavam colados: a margem 0 dos chips anulava o espacamento da pagina) */
 #page > .chips { margin-top: 14px; }

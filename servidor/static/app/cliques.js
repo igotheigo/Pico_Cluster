@@ -20,7 +20,7 @@
     if (D.play) return go('#/jogar/' + D.play);
     if (D.offline) return offToggle(D.offline);
     if (D.fav) { var g = gameById(D.fav); api('/api/games/' + g.id + '/state', { method: 'PUT', body: { favorite: !g.favorite } }).then(function () { g.favorite = !g.favorite; $('#sheet').innerHTML = sheetHtml(g); attachDrag($('#sheet')); }).catch(function (x) { toast(x.message); }); return; }
-    if (D.core && t.closest('[data-coreseg]')) {
+    if (D.core && (t.closest('[data-coreseg]') || D.coreuse)) {   // escolher o emulador (ou "Usar" da sugestao de compatibilidade)
       var gk = gameById(S.sheetId), prevCore = gk.core;
       gk.core = D.core; $('#sheet').innerHTML = sheetHtml(gk); attachDrag($('#sheet'));
       return api('/api/games/' + gk.id + '/state', { method: 'PUT', body: { core: D.core } }).then(function () {
