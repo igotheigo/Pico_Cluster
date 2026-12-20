@@ -863,3 +863,4 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - Testes: API 71 OK (novo: varias versoes, ARM com qemu falso, cada usuario a sua, conteudo novo apaga as de todas);
   e2e 274 OK (novo no nucleos: duas versoes na escolha, jogo abre pela escolhida, volta ao padrao sem copia velha);
   instalador 22 OK (novos: zip de ARM, mesma versao PC+ARM, falha em uma versao avisa); mutacoes do instalador 22/22 pegas.
+- Bloco 07aad0c: instalador 22 OK; tarball do GitHub conferido (TODOS OK). PROXIMO: Igor por o pico-8_0.2.6b_chip.zip em /root/media (junto do da 0.2.5g) e rodar o bloco; o passo de risco e o docker build instalar o qemu.

@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=ae7943ac8599e4204f9f0f25c67dab7358d2c011
+REV=07aad0c1965e13feaa06bfd8ea97250d9a8d7a6d
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
