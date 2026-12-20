@@ -275,6 +275,34 @@ try:
         ln = page.evaluate(px_at, [[64.5, 64.5], [64.5, 64.02], [0.5, 0.5], [127.5, 127.5]])
         check(ln[0] > 700 and ln[1] < ln[0] * 0.75 and ln[2] > 700 and ln[3] > 700, "filtro So linhas: linhas escuras, cantos claros sem curvatura (%s)" % ln)
         page.screenshot(path=str(SHOTS / "23-filtro-linhas.png"))
+        # Suave HD (xBR): circulo e diagonais em pixel art -> bordas arredondadas e com transicao macia; areas lisas continuam lisas
+        fr[0].evaluate("""() => { const c = document.getElementById('canvas').getContext('2d'); c.fillStyle = '#1d2b53'; c.fillRect(0, 0, 128, 128);
+            const px = (x, y, col) => { c.fillStyle = col; c.fillRect(x, y, 1, 1); };
+            for (let y = -20; y <= 20; y++) for (let x = -20; x <= 20; x++) if (x * x + y * y <= 400) px(40 + x, 40 + y, '#ff004d');
+            for (let i = 0; i < 40; i++) { px(70 + i, 100 - i, '#ffec27'); px(70 + i, 120 - Math.floor(i / 2), '#00e436'); px(10 + Math.floor(i / 2), 80 + i, '#29adff'); }
+            c.fillStyle = '#fff1e8'; c.fillRect(80, 10, 30, 20); }""")
+        page.click("[data-pl=home]"); page.wait_for_timeout(300); page.click("#m-filter [data-v=xbr]"); page.click("[data-pl=resume]"); page.wait_for_timeout(800)
+        xb = page.evaluate("""() => { const c = document.querySelector('canvas.fx'), W = c.width, t = document.createElement('canvas'); t.width = W; t.height = W;
+            const x = t.getContext('2d'); x.drawImage(c, 0, 0); const d = x.getImageData(0, 0, W, W).data, cell = W / 128;
+            const at = (px, py) => { const i = (Math.floor(py * cell) * W + Math.floor(px * cell)) * 4; return [d[i], d[i + 1], d[i + 2]]; };
+            // canto do circulo: pixel do contorno em degrau que o xBR deve arredondar (mistura vermelho com o azul do fundo)
+            let blend = 0; for (let i = 0; i < d.length; i += 4) { const r = d[i], b = d[i + 2]; if (r > 40 && r < 215 && b > 30 && d[i + 1] < 80) blend++; }
+            return {blend, w: W, centro: at(40.5, 40.5), fundo: at(5.5, 5.5), branco: at(95.5, 20.5), bordaReta: at(80.2, 20.5)}; }""")
+        check(xb["blend"] > 200 and xb["centro"] == [255, 0, 77] and xb["fundo"] == [29, 43, 83] and xb["branco"] == [255, 241, 232] and xb["bordaReta"] == [255, 241, 232],
+              "filtro Suave HD (xBR): arredonda o circulo com transicao macia e nao borra areas lisas nem bordas retas (%s)" % xb)
+        page.screenshot(path=str(SHOTS / "23-filtro-suave-hd.png"))
+        page.click("[data-pl=home]"); page.wait_for_timeout(300); page.click("#m-filter [data-v=smooth]"); page.click("[data-pl=resume]"); page.wait_for_timeout(800)
+        page.screenshot(path=str(SHOTS / "23-filtro-suave-comparar.png"))
+        # TV antiga (NTSC): a cor escorre para os lados, chuvisco que muda a cada quadro, cantos escuros
+        page.click("[data-pl=home]"); page.wait_for_timeout(300); page.click("#m-filter [data-v=ntsc]"); page.click("[data-pl=resume]"); page.wait_for_timeout(800)
+        grab = """() => { const c = document.querySelector('canvas.fx'), W = c.width, t = document.createElement('canvas'); t.width = W; t.height = W;
+            const x = t.getContext('2d'); x.drawImage(c, 0, 0); const d = x.getImageData(0, 0, W, W).data, cell = W / 128;
+            const at = (px, py) => { const i = (Math.floor(py * cell) * W + Math.floor(px * cell)) * 4; return [d[i], d[i + 1], d[i + 2]]; };
+            let sum = 0; for (let i = 0; i < d.length; i += 4 * 97) sum += d[i]; return {fora: at(61.5, 40.5), dentro: at(40.5, 40.5), canto: at(0.3, 0.3), sum}; }"""
+        n1 = page.evaluate(grab); page.wait_for_timeout(120); n2 = page.evaluate(grab)
+        check(n1["fora"][0] > 60 and n1["canto"][0] + n1["canto"][1] + n1["canto"][2] < 30 and n1["sum"] != n2["sum"],
+              "filtro TV antiga: vermelho escorre para fora do circulo, cantos escuros e chuvisco mexendo (%s / %s)" % (n1, n2["sum"]))
+        page.screenshot(path=str(SHOTS / "23-filtro-tv-antiga.png"))
         fr[0].evaluate("window.__freeze = false")
         page.click("[data-pl=home]"); page.wait_for_timeout(300); page.click("#m-filter [data-v=none]"); page.click("[data-pl=resume]"); page.wait_for_timeout(300)
         check(page.evaluate("getComputedStyle(document.querySelector('canvas.fx')).display") == "none", "filtro Nenhum tira a camada")

@@ -1,5 +1,5 @@
 /* PicoCluster - filtros de imagem (WebGL): CRT, Suave (Scale2x/EPX duas vezes = 4x), LCD de portatil, Game Boy verde,
-   Brilho (bloom) e So linhas.
+   Brilho (bloom), So linhas, Suave HD (xBR nivel 2) e TV antiga (NTSC: cor borrada, chuvisco).
    Le o #canvas do jogo (iframe da mesma origem) a cada quadro e desenha por cima.
    Visual segue PICOCLUSTER_CHECKLIST.md (filtros CRT e suavizacao) e APPLE.md. */
 (function () {
@@ -91,6 +91,77 @@
     'precision mediump float; varying vec2 uv; uniform sampler2D t; uniform sampler2D glow; uniform float k;',
     'void main(){ vec3 c = texture2D(t, (floor(uv * 128.0) + 0.5) / 128.0).rgb; vec3 g = texture2D(glow, uv).rgb;',
     '  gl_FragColor = vec4(1.0 - (1.0 - c) * (1.0 - g * k), 1.0); }'].join('\n');
+  /* Suave HD: xBR nivel 2 (algoritmo do Hyllian, reescrito para WebGL 1). Para cada ponto da tela olha uma vizinhanca 5x5 do PICO-8,
+     decide se ha uma borda diagonal (45, 30 ou 60 graus) em cada um dos 4 cantos do pixel e mistura com o vizinho ao longo dela,
+     com a borda suavizada em ~1 pixel da tela. Feito direto na resolucao da tela (nao tem tamanho fixo como o Suave/EPX).
+     "Booleanos" sao vec4 de 0/1 porque o WebGL 1 nao faz && em bvec4. As 4 componentes = os 4 cantos (girando 90 graus). */
+  var FS_XBR = [
+    '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif',
+    'varying vec2 uv; uniform sampler2D t; uniform float delta;',
+    'const vec3 Yw = 48.0 * vec3(0.2126, 0.7152, 0.0722);',
+    'vec3 P(vec2 q){ return texture2D(t, (q + 0.5) / 128.0).rgb; }',
+    'vec4 df(vec4 a, vec4 b){ return abs(a - b); }',
+    'vec4 eq(vec4 a, vec4 b){ return vec4(lessThan(df(a, b), vec4(10.0))); }',
+    'vec4 ne(vec4 a, vec4 b){ return vec4(notEqual(a, b)); }',
+    'vec4 wd(vec4 a, vec4 b, vec4 c, vec4 d, vec4 e, vec4 f, vec4 g, vec4 h){ return df(a,b) + df(a,c) + df(d,e) + df(d,f) + 4.0 * df(g,h); }',
+    'vec4 lum4(vec3 a, vec3 b, vec3 c, vec3 d){ return vec4(dot(a, Yw), dot(b, Yw), dot(c, Yw), dot(d, Yw)); }',
+    'float cdf(vec3 a, vec3 b){ vec3 d = abs(a - b); return d.r + d.g + d.b; }',
+    'void main(){',
+    '  vec2 pos = uv * 128.0, q = floor(pos), fp = fract(pos);',
+    '  vec2 X = vec2(1.0, 0.0), Yv = vec2(0.0, 1.0);',   // y para cima: B fica acima de E
+    '  vec3 A1 = P(q - X + 2.0*Yv), B1 = P(q + 2.0*Yv), C1 = P(q + X + 2.0*Yv);',
+    '  vec3 A0 = P(q - 2.0*X + Yv), A = P(q - X + Yv), B = P(q + Yv), C = P(q + X + Yv), C4 = P(q + 2.0*X + Yv);',
+    '  vec3 D0 = P(q - 2.0*X), D = P(q - X), E = P(q), F = P(q + X), F4 = P(q + 2.0*X);',
+    '  vec3 G0 = P(q - 2.0*X - Yv), G = P(q - X - Yv), H = P(q - Yv), I = P(q + X - Yv), I4 = P(q + 2.0*X - Yv);',
+    '  vec3 G5 = P(q - X - 2.0*Yv), H5 = P(q - 2.0*Yv), I5 = P(q + X - 2.0*Yv);',
+    '  fp.y = 1.0 - fp.y;',                               // as formulas do xBR contam y para baixo
+    '  vec4 b = lum4(B, D, H, F), c = lum4(C, A, G, I), e = lum4(E, E, E, E);',
+    '  vec4 d = b.yzwx, f = b.wxyz, g = c.zwxy, h = b.zwxy, i = c.wxyz;',
+    '  vec4 i4 = lum4(I4, C1, A0, G5), i5 = lum4(I5, C4, A1, G0), h5 = lum4(H5, F4, B1, D0), f4 = h5.yzwx;',
+    '  vec4 Ao = vec4(1.0, -1.0, -1.0, 1.0), Bo = vec4(1.0, 1.0, -1.0, -1.0), Co = vec4(1.5, 0.5, -0.5, 0.5);',
+    '  vec4 Bx = vec4(0.5, 2.0, -0.5, -2.0), Cx = vec4(1.0, 1.0, -0.5, 0.0);',
+    '  vec4 By = vec4(2.0, 0.5, -2.0, -0.5), Cy = vec4(2.0, 0.0, -1.0, 0.5), Ci = vec4(0.25);',
+    '  vec4 fx = Ao * fp.y + Bo * fp.x, fxl = Ao * fp.y + Bx * fp.x, fxu = Ao * fp.y + By * fp.x;',
+    '  vec4 r0 = ne(e, f) * ne(e, h);',
+    '  vec4 r1 = r0 * max(max((1.0 - eq(f, b)) * (1.0 - eq(h, d)), eq(e, i) * (1.0 - eq(f, i4)) * (1.0 - eq(h, i5))), max(eq(e, g), eq(e, c)));',
+    '  vec4 rl = ne(e, g) * ne(d, g), ru = ne(e, c) * ne(b, c);',
+    '  vec4 dl = vec4(delta);',
+    '  vec4 fx45i = clamp((fx + dl - Co - Ci) / (2.0 * dl), 0.0, 1.0), fx45 = clamp((fx + dl - Co) / (2.0 * dl), 0.0, 1.0);',
+    '  vec4 fx30 = clamp((fxl + dl - Cx) / (2.0 * dl), 0.0, 1.0), fx60 = clamp((fxu + dl - Cy) / (2.0 * dl), 0.0, 1.0);',
+    '  vec4 edr = vec4(lessThan(wd(e, c, g, i, h5, f4, h, f), wd(h, d, i5, f, i4, b, e, i))) * r1;',
+    '  vec4 edrl = vec4(lessThanEqual(2.0 * df(f, g), df(h, c))) * rl * edr, edru = vec4(greaterThanEqual(df(f, g), 2.0 * df(h, c))) * ru * edr;',
+    '  fx45 *= edr; fx30 *= edrl; fx60 *= edru; fx45i *= edr;',
+    '  vec4 px = vec4(lessThanEqual(df(e, f), df(e, h)));',
+    '  vec4 mx = max(max(fx30, fx60), max(fx45, fx45i));',
+    '  vec3 r1c = mix(E, mix(H, F, px.x), mx.x); r1c = mix(r1c, mix(B, D, px.z), mx.z);',
+    '  vec3 r2c = mix(E, mix(F, B, px.y), mx.y); r2c = mix(r2c, mix(D, H, px.w), mx.w);',
+    '  gl_FragColor = vec4(mix(r1c, r2c, step(cdf(E, r1c), cdf(E, r2c))), 1.0);',
+    '}'].join('\n');
+  /* TV antiga (NTSC / fliperama): a cor "escorre" para os lados (cor borrada bem mais que o brilho, como no cabo de video
+     composto), linhas de varredura, curvatura leve, chuvisco que se mexe e uma faixa clara rolando devagar. Com "Reduzir
+     movimento" o chuvisco e a faixa param. */
+  var FS_NTSC = [
+    'precision mediump float; varying vec2 uv; uniform sampler2D t; uniform float time; uniform float anim;',
+    'const mat3 toYIQ = mat3(0.299, 0.596, 0.211, 0.587, -0.274, -0.523, 0.114, -0.322, 0.312);',
+    'const mat3 toRGB = mat3(1.0, 1.0, 1.0, 0.956, -0.272, -1.106, 0.621, -0.647, 1.703);',
+    'vec2 warp(vec2 u){ u = u * 2.0 - 1.0; u *= 1.0 + vec2(u.y * u.y, u.x * u.x) * 0.025; return u * 0.5 + 0.5; }',
+    'vec3 S(vec2 w, float dx){ return toYIQ * texture2D(t, vec2(floor(w.x * 128.0 + dx) + 0.5, floor(w.y * 128.0) + 0.5) / 128.0).rgb; }',
+    'float rnd(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }',
+    'void main(){',
+    '  vec2 w = warp(uv);',
+    '  if (w.x < 0.0 || w.x > 1.0 || w.y < 0.0 || w.y > 1.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }',
+    '  float fx = fract(w.x * 128.0) - 0.5;',
+    '  vec3 s0 = S(w, 0.0), sl = S(w, -1.0), sr = S(w, 1.0), sl2 = S(w, -2.0), sr2 = S(w, 2.0);',
+    '  float yv = s0.x * 0.7 + (fx < 0.0 ? sl.x : sr.x) * 0.3 * abs(fx) * 2.0 + s0.x * 0.3 * (1.0 - abs(fx) * 2.0);',   // brilho: borra pouco
+    '  vec2 iq = s0.yz * 0.36 + (sl.yz + sr.yz) * 0.22 + (sl2.yz + sr2.yz) * 0.1;',                                         // cor: borra bastante
+    '  vec3 c = clamp(toRGB * vec3(yv, iq), 0.0, 1.0);',
+    '  c *= 0.66 + 0.42 * sin(fract(w.y * 128.0) * 3.14159);',                                                             // linhas
+    '  float n = rnd(floor(gl_FragCoord.xy / 2.0) + vec2(floor(time * 24.0) * anim * 7.0, 0.0)) - 0.5;',                    // chuvisco
+    '  c += n * 0.07;',
+    '  c *= 1.0 + 0.035 * anim * sin((w.y + time * 0.12) * 6.2832);',                                                      // faixa rolando
+    '  vec2 v = w * (1.0 - w); c *= clamp(pow(v.x * v.y * 22.0, 0.18), 0.0, 1.0);',
+    '  gl_FragColor = vec4(pow(clamp(c * 1.08, 0.0, 1.0), vec3(0.95)), 1.0);',
+    '}'].join('\n');
   /* Por que 8 tons e nao 4 (conversa com o Igor): com 4 tons, 4 cores do PICO-8 cairiam em cada tom e muita coisa sumiria
      (vermelho, verde-escuro, marrom e lilas ficariam iguais). Com 8, cada tom recebe exatamente 2 cores, as duas de brilho mais
      parecido (L* do CIELAB): preto+azul-escuro, roxo+cinza, marrom+verde-escuro, lilas+vermelho, rosa+azul, laranja+cinza-claro,
@@ -138,6 +209,7 @@
     F.gl = gl; F.cv = cv;
     F.prog.epx = compile(gl, VS, FS_EPX); F.prog.crt = compile(gl, VS, FS_CRT);
     F.prog.ghost = compile(gl, VS, FS_GHOST); F.prog.lcd = compile(gl, VS, FS_LCD); F.prog.gb = compile(gl, VS, FS_GB);
+    F.prog.xbr = compile(gl, VS, FS_XBR); F.prog.ntsc = compile(gl, VS, FS_NTSC);
     F.prog.lines = compile(gl, VS, FS_LINES); F.prog.bright = compile(gl, VS, FS_BRIGHT); F.prog.blur = compile(gl, VS, FS_BLUR); F.prog.bloom = compile(gl, VS, FS_BLOOM);
     var tb = gbTables(); gl.useProgram(F.prog.gb);
     gl.uniform3fv(gl.getUniformLocation(F.prog.gb, 'pal'), tb.pal); gl.uniform3fv(gl.getUniformLocation(F.prog.gb, 'outc'), tb.out);
@@ -224,6 +296,18 @@
         gl.uniform1f(gl.getUniformLocation(F.prog.bloom, 'k'), 1.15);
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, A.tex); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, F.tex);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      } else if (F.mode === 'xbr') {
+        gl.useProgram(F.prog.xbr);
+        gl.viewport(0, 0, F.cv.width, F.cv.height);
+        gl.uniform1f(gl.getUniformLocation(F.prog.xbr, 'delta'), Math.max(0.04, Math.min(0.5, 64 / F.cv.width)));   // borda macia de ~1 px da tela
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      } else if (F.mode === 'ntsc') {
+        gl.useProgram(F.prog.ntsc);
+        gl.viewport(0, 0, F.cv.width, F.cv.height);
+        var still = document.documentElement.classList.contains('rm');
+        gl.uniform1f(gl.getUniformLocation(F.prog.ntsc, 'time'), still ? 0 : performance.now() / 1000);
+        gl.uniform1f(gl.getUniformLocation(F.prog.ntsc, 'anim'), still ? 0 : 1);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       } else if (F.mode === 'lines') {
         gl.useProgram(F.prog.lines);
         gl.viewport(0, 0, F.cv.width, F.cv.height);
@@ -251,7 +335,7 @@
     if (F.mode === 'smooth') { F.cv.width = F.cv.height = 512; }
     else { var r = F.cv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2); var s = Math.round(Math.min(1536, Math.max(256, r.width * d))); F.cv.width = F.cv.height = s; }
   }
-  /** mode: 'none' | 'crt' | 'smooth' | 'lcd' | 'gb' | 'bloom' | 'lines' */
+  /** mode: 'none' | 'crt' | 'smooth' | 'lcd' | 'gb' | 'bloom' | 'lines' | 'xbr' | 'ntsc' */
   function set(mode, cv, onFail) {
     F.onFail = onFail || F.onFail;
     cancelAnimationFrame(F.raf); F.raf = 0; F.frames = 0; F.blanks = 0;
