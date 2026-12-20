@@ -767,3 +767,4 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - Textos: "Inverter O e X" (troca os dois de lugar), "O, X + turbo", "Oᵗ e Xᵗ". O assistente de remapear ja usava 🅾️/❎.
   "A escolhe, B volta" na navegacao com controle fisico ficou (sao os botoes do controle de verdade).
 - e2e 256 OK / 0 FALHA; API 69 OK. Prova visual dos 2 estilos, invertido e turbo (botoes_shots.py).
+- Bloco 03d75b5: instalador 20 OK; tarball conferido (TODOS OK).
