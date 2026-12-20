@@ -18,7 +18,7 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Dois estilos de botoes de vidro | FEITO | |
 | Botoes Pausa e Home | FEITO | menu Home novo (20/12): sem rolar em pe e deitado, jogo pausa e fica a vista; Continuar, Reiniciar, Som, Tela cheia, Sair, save states, atalhos Filtro/Controles/Tela acesa (+Jogadores, Mouse, Teclado quando servem); 2o nivel com Voltar |
 | Trocar D-pad por analogico | FEITO | Ajustes e menu Home, por aparelho, 2 estilos de vidro, 8 direcoes |
-| Tamanho dos botoes pelo usuario | PARCIAL | tamanho e opacidade gerais; falta mover/ajustar cada botao |
+| Tamanho dos botoes pelo usuario | FEITO (geral) | tamanho e opacidade gerais; ajustar cada botao separado: DISPENSADO pelo Igor 20/12 (nao precisa no uso dele) |
 | Vibracao 10-15 ms | FEITO | 12 ms (iPhone/Safari nao suporta vibracao) |
 | Modo TV / navegacao so com controle | FEITO | direcional/analogico move, A escolhe, B volta, LB/RB abas; atalho do menu no jogo: Select+Start, Home ou segurar Select |
 | Layouts Retrato e Paisagem | FEITO | |
@@ -35,7 +35,7 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Filtros CRT / suavizacao | FEITO | WebGL: CRT (curvatura, scanlines, mascara RGB, vinheta) e Suave (Scale2x/EPX 2x = 4x) |
 | Save compativel entre nucleos | FEITO | save do jogo (cartdata) no formato do PICO-8, continua entre FAKE-08 e Retro8 (testado); com o nativo: a confirmar com save real |
 | Integracao com o BBS da Lexaloffle | FEITO | Loja dentro da aba Busca (Melhores/Novos/busca, Adicionar/Atualizar), permissao por usuario (diario 19:25) |
-| Nome real do jogo lido do cartucho | FEITO | titulo e autor das 2 primeiras linhas do codigo (.p8 e .p8.png, 3 formatos); sem titulo -> nome do arquivo; admin pode renomear (titulo e autor). Falta: ler o nome desenhado no rotulo / consultar o BBS |
+| Nome real do jogo lido do cartucho | FEITO | titulo e autor das 2 primeiras linhas do codigo (.p8 e .p8.png, 3 formatos); sem titulo -> nome do arquivo; admin pode renomear (titulo e autor). Ler o nome desenhado no rotulo / consultar o BBS: DISPENSADO pelo Igor 20/12 |
 | Backup/exportacao de saves | FEITO | ZIP por usuario (sem WebDAV) |
 | Remapear controle / 2 jogadores locais | FEITO | assistente em Ajustes (mapa por modelo de controle, neste aparelho); 1o controle = J1, 2o = J2, trocar no menu Home |
 | Toque como mouse / teclado virtual | FEITO | toque=clique, arrastar=segura, segurar=direito; teclado do aparelho manda teclas ao jogo; confirmar escala 0-127 com jogo real |
@@ -65,10 +65,11 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Problema | Observacao |
 |---|---|
 | Jogos de varios cartuchos (ex.: Into Ruins) | FEITO, falta Igor testar: o pedido do 2o cartucho vai ao PicoCluster (pasta, cache ou Lexaloffle com Loja) |
-| COBRAR TESTE: toque como mouse e teclado virtual | Igor vai testar num jogo real depois (escala 0-127, teclas) |
+| Toque como mouse e teclado virtual | RESOLVIDO 20/12: Igor testou num jogo de mouse, funcionou |
 | Vibracao nao funciona no celular do Igor | RESOLVIDO 20/12: precisava de https (Tailscale) e toque mais longo (30 ms) |
 | Jogos feitos no PICO-8 mais novo | alguns abrem com erro de sintaxe na 0.2.5g; resolve atualizando para 0.2.7 |
 
 | Temas extras Candy e Sun (pedido do Igor 21:05) | FEITO | cenas animadas no #scene; Branco corrigido para o modo escuro forcado do celular |
 | Outros emuladores com save state | PARCIAL | FAKE-08 FEITO (escolha por jogo, 4 espacos + automatico, continuar de onde parou); Retro8 entrou SEM save state (o nucleo nao tem); Open8 adiado |
-| Temas Aurora e 1996 (pedido do Igor 20/12) | FEITO | Aurora: luz animada na horizontal; 1996: cinza com relevo, sem vidro; falta o Igor opinar |
+| Temas Aurora e 1996 (pedido do Igor 20/12) | FEITO | Aurora: luz animada na horizontal; 1996: cinza com relevo, sem vidro; Igor aprovou 20/12 |
+| Pausa do PICO-8 oficial no menu Home | FEITO | Igor confirmou 20/12: pausa mesmo |

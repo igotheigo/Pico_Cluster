@@ -744,3 +744,7 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - e2e 253 OK / 0 FALHA (novos: Aurora animando, ondas mais rapidas que a luz, sem emenda; 1996 cinza sem vidro e parado).
 - Bloco cd1bbeb: instalador 20 OK; tarball conferido (TODOS OK). PROXIMO: Igor testar os dois temas (Ajustes > Aparencia).
 - 12:35 Igor: troca de emulador sem internet funcionou. Status do modo offline: testado.
+- 12:47 Igor confirmou: pausa do PICO-8 oficial no menu Home funciona; temas Aurora e 1996 funcionaram; toque como mouse e
+  teclado virtual funcionaram num jogo de mouse. DISPENSADOS por ele: ajustar cada botao separado e ler o nome pela capa/BBS.
+  Fica no aguardo: Retro8 (continua no seletor como esta), Open8 (adiado) e os testes que faltam (save nativo <-> FAKE-08,
+  remapear com controle real, Into Ruins com o zip 0.2.7). Nada em andamento.
