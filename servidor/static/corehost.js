@@ -129,8 +129,8 @@
 
   function fail(msg) { state.error = msg; var d = document.createElement('div'); d.className = 'pc-err'; d.textContent = msg; document.body.appendChild(d); }
 
-  Promise.all([
-    window[FACTORY[CORE]]({ locateFile: function (f) { return '/static/cores/' + f; }, print: function (t) { state.log.push(String(t)); if (state.log.length > 60) state.log.shift(); }, printErr: function (t) { state.log.push('! ' + t); } }),
+  Promise.all([   // stdin vazio (null): o nucleo nunca abre a caixa "Input" do navegador
+    window[FACTORY[CORE]]({ stdin: function () { return null; }, locateFile: function (f) { return '/static/cores/' + f; }, print: function (t) { state.log.push(String(t)); if (state.log.length > 60) state.log.shift(); }, printErr: function (t) { state.log.push('! ' + t); } }),
     fetch('/api/games/' + encodeURIComponent(GAME) + '/cart', { credentials: 'same-origin' }).then(function (r) {
       if (!r.ok) throw new Error('nao consegui abrir o cartucho (' + r.status + ')');
       var nm = (r.headers.get('X-Cart-Name') || 'cart.p8.png').replace(/[^A-Za-z0-9._-]/g, '_');
@@ -158,6 +158,11 @@
       M.HEAPU8.set(cart.bytes, dp); M.HEAPU8[dp + cart.bytes.length] = 0;   // o Retro8 le o .p8 como texto terminado em zero
       M.HEAPU32[info >> 2] = str('/carts/' + cart.name); M.HEAPU32[(info >> 2) + 1] = dp; M.HEAPU32[(info >> 2) + 2] = cart.bytes.length; M.HEAPU32[(info >> 2) + 3] = 0;
       if (!M._retro_load_game(info)) throw new Error('o emulador nao abriu este cartucho');
+      var bad = state.log.filter(function (l) { return /Error on luaL_loadString/.test(l); }).length;
+      if (bad) {   // o Retro8 nao entendeu o codigo (cartucho feito para um PICO-8 mais novo): avisa em vez de tela preta
+        var why = state.log[state.log.indexOf('Error on luaL_loadString') + 1] || '';
+        throw new Error('O ' + (CORE === 'retro8' ? 'Retro8' : 'emulador') + ' não entende este cartucho (feito para um PICO-8 mais novo). Use o FAKE-08 ou o PICO-8 nativo.' + (why ? '\n\n' + why.slice(0, 140) : ''));
+      }
       state.ready = true; window.__ready = true;
       setInterval(saveSoon, 3000);                       // cartdata vai para o IndexedDB; o player.js manda ao servidor
       addEventListener('pagehide', function () { sync(false); });

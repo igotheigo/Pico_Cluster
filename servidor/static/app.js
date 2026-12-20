@@ -298,7 +298,7 @@
   var COMPAT = { perfeito: ['😄', 'Perfeito'], falhas: ['😕', 'Funciona com falhas'], nao_funciona: ['😵', 'Não funciona'], nao_testado: ['🤔', 'Não testado'] };
   var CORE_LIST = [['nativo', 'PICO-8'], ['fake08', 'FAKE-08'], ['retro8', 'Retro8']], CORE_NAME = { nativo: 'PICO-8 nativo', fake08: 'FAKE-08', retro8: 'Retro8' };
   var CORE_NOTE = { nativo: 'PICO-8 oficial. Sem save state.', fake08: 'FAKE-08 (código aberto). Tem save state no menu Home; alguns jogos podem rodar diferente.',
-    retro8: 'Retro8 (código aberto, ainda em teste). Sem save state; som mais simples. Bom para comparar quando os outros não rodam bem.' };
+    retro8: 'Retro8 (código aberto, parado desde 2020): só roda jogos mais antigos; nos novos aparece um aviso. Sem save state; som mais simples.' };
   function compatOf(g, core) { return (g.compat && g.compat[core || g.core || 'nativo']) || { level: 'nao_testado', note: '' }; }   // do emulador escolhido
   function newCollection(thenAdd) {
     return askText('Nome da nova coleção', 'text', 'Criar').then(function (v) {

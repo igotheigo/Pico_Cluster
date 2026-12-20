@@ -1400,7 +1400,7 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
         html = ("<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\">"
                 "<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}"
                 "#canvas{display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;image-rendering:crisp-edges}"
-                ".pc-err{position:fixed;inset:0;display:grid;place-items:center;padding:1rem;text-align:center;color:#fff;font:600 15px system-ui}</style>"
+                ".pc-err{position:fixed;inset:0;display:grid;place-items:center;padding:1rem;text-align:center;color:#fff;font:600 15px system-ui;white-space:pre-line}</style>"
                 "</head><body><canvas id=\"canvas\" width=\"128\" height=\"128\"></canvas>"
                 "<script>window.pico8_buttons=[0,0,0,0,0,0,0,0];window.pico8_mouse=[0,0,0];</script>"
                 "<script src=\"/static/cores/" + CORE_JS[core] + "\"></script><script src=\"/static/corehost.js\"></script></body></html>")

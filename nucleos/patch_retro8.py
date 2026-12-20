@@ -2,7 +2,8 @@
 1) time()/t(): o nucleo libretro devolvia sempre 0 (jogos que animam por tempo ficavam parados): agora conta pelo quadro (60/s).
 2) cartdata()/dget()/dset(): eram de mentira (nao guardavam nada e cortavam a fracao). Agora guardam como o PICO-8 (numero 16.16
    no 0x5e00) e gravam em /user_data/cdata/<id>.p8d.txt no mesmo formato do PICO-8 e do FAKE-08 (8 linhas de 64 hex).
-3) pc_flush_cartdata(): o PicoCluster chama a cada 3 s para o save ir para o IndexedDB (e dali para o servidor)."""
+3) pc_flush_cartdata(): o PicoCluster chama a cada 3 s para o save ir para o IndexedDB (e dali para o servidor).
+4) a 6) mais abaixo: formatos de .p8.png e nomes com simbolos do PICO-8."""
 import sys
 from pathlib import Path
 
@@ -135,5 +136,28 @@ patch("src/io/stegano.cpp", """  for (size_t i = 0; i < compressedLength; ++i)
     uint8_t v = assembleByte(d[o + i]);""", """  for (size_t i = 0; code.length() < compressedLength && o + i < data.length; ++i)   // PicoCluster: ate completar o codigo
   {
     uint8_t v = assembleByte(d[o + i]);""")
+
+# 6) nomes com simbolos do PICO-8 (P8SCII 0x80-0xff, ex.: "p1➡️" ou "█"): o PICO-8 aceita; o Lua do Retro8 dava erro de
+#    sintaxe e o jogo nem comecava (quase todo cartucho novo usa). As setas/botoes sozinhos continuam virando 0..5.
+patch("src/lua/llex.c", """        if (lislalpha(ls->current)) {  /* identifier or reserved word? */
+          TString *ts;
+          do {
+            save_and_next(ls);
+          } while (lislalnum(ls->current));""", """        if (lislalpha(ls->current) || ls->current >= 0x80) {  /* identifier or reserved word? (PicoCluster: simbolos P8SCII valem) */
+          TString *ts;
+          do {
+            save_and_next(ls);
+          } while (lislalnum(ls->current) || ls->current >= 0x80);""")
+
+# 7) erro no codigo do cartucho: o Retro8 parava esperando uma tecla (getchar) - no navegador isso abria a caixa "Input".
+#    Agora so registra; o PicoCluster mostra um aviso claro no lugar do jogo.
+patch("src/vm/lua_bridge.cpp", """      std::cout << message << std::endl;
+    }
+  }
+  getchar();
+}""", """      std::cout << message << std::endl;
+    }
+  }
+}""")
 
 print("remendos do retro8 aplicados")
