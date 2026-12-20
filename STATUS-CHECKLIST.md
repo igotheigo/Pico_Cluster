@@ -41,7 +41,7 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Toque como mouse / teclado virtual | FEITO | toque=clique, arrastar=segura, segurar=direito; teclado do aparelho manda teclas ao jogo; confirmar escala 0-127 com jogo real |
 | Reduzir transparencia/movimento, pausar efeitos no jogo | FEITO | |
 | Status "Quero jogar" e notas por jogo | FEITO | |
-| Modo offline (PWA) | FALTA | |
+| Modo offline (PWA) | FEITO (falta o Igor testar) | app instalavel; jogos "Disponivel offline"; save e tempo sobem quando a conexao volta; conflito pergunta |
 
 ## Outras solicitacoes
 | Item | Status | Observacao |

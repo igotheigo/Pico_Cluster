@@ -695,3 +695,6 @@ o que fez, como, problemas, próximo passo) e faça commit.
   (FAKE-08 e nativo), app abre sem internet direto nos guardados com a marca verde, os dois jogos abrem sem internet,
   save e tempo vao para a fila, jogo nao guardado explica o que fazer, conexao volta -> sobe sozinho (n 2->3, +6 s),
   conflito com outro aparelho -> janela -> "Manter o deste aparelho" envia o save do aparelho.
+- Bloco 76b6433 (29 arquivos): testes do instalador 20 OK; tarball do GitHub conferido com o manifesto (TODOS OK).
+- PROXIMO: Igor rodar o bloco e testar no celular (https): ligar "Disponivel offline" em 1 jogo, modo aviao, abrir o app,
+  jogar, desligar o modo aviao e ver se o save/tempo subiram.
