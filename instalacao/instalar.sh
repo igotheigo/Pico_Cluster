@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=a88b65cc18fbaba4d454ac2f250dab26e3f69831
+REV=8a9f662b2dbd2ec78977e91ac9648679d8280db8
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
@@ -35,18 +35,23 @@ tar -xzf "$TMP/src.tgz" -C "$TMP/src" --strip-components=2 --wildcards '*/servid
   '*/servidor/Dockerfile' '*/servidor/static/*' 2>/dev/null
 cat > "$TMP/manifest" <<'MANIFESTO'
 d3046e7b9f4f12e7dfbb86542521f8bb117f53812e60074af9fcea82ae9bcfd3  Dockerfile
-a196ea8262c15618e1022ccf889f4b22a7b08da46f44d44eac1cb0c9e6bbae93  app.py
+0fe415274a44836fe430eee4671c13fdfe484fca736b963e05abf46cc59e8ba4  app.py
 cc6a940676088b826663d9d3f49ea69eb7b30b9424f2a5eaf18601b3fc9f64bf  bbs.py
 4720edf617cf57e9f32c338840c93408566e40188e60dd242187067e31c711d2  cartinfo.py
 b9b4d56308f91387a86f28d4cac4369c1425423aa7383bcc1f6bfa7308dd9871  requirements.txt
-a39c0cc7aa496f234976e49db25a1fe8fe28be80e8336b084dd74d8cd631a66a  static/app.css
-6f6960bb8d999e417945af3b1c741295f9baaac2959da75be2b6b3ae2a92d2a3  static/app.js
+181aa394220ffb18059a8165891cbf0b86e2882d0c42a2589d67dc53927603a4  static/app.css
+662c60658ff3e095666f4c9467876f03fbadf13a9a5a189978308f19f676d605  static/app.js
 b3564bc6ba9493d483ac7290c2d0114fb68b7c9c0dc73e8ee100427d64f77b9c  static/awake.mp4
 5f02a2686bf765a25a2f1107c9171b288cb92a3d5a11c2b8eadee610f48015e0  static/awake.webm
+c64fe3ee064582afec24aab702e44936adf143856de5e3a3702f06cfc1b96f66  static/corehost.js
+d168488ac9e8a5db8eb9e9d5df0b9cc88d74f081ec28b5510cc2c1751e36574f  static/cores/BUILDINFO-fake08.txt
+1884b0375588a1cbd536557991a037b2f747a2eda7f13bf93c3fd46e6b7ca139  static/cores/FAKE08-LICENSE.md
+2991d8d3c226462f59df87075e4ee4686a3fd4eea3dfd57a00dd6ff2a4116c49  static/cores/fake08.js
+6293b41cf31c75a0de1f68e731aee69ef6a4c71922ff3fde47d2a285e9b0b73b  static/cores/fake08.wasm
 81715d4e9da72dbdd499e09a728a38095c471afcb6b62dc8136ea89a866a6db6  static/filters.js
 6f4bf0ae5ede70f7b7fc6424f19400fe95db86bbe00bd55cf2cb6e9447d2c7d6  static/index.html
 2e2329734b51e96d1473d654bc2cb1a475c67f95380f95254fac1cacecedc56e  static/music.js
-e77fb56975e7d09443ad23d0111d909db63f1f2eea736511934f5852066ec9e3  static/player.js
+f0b9974d4501c8b6b34d6f6a079f51c910788a690f15cd51eb97be76704dfa7d  static/player.js
 MANIFESTO
 if (cd "$TMP/src" && sha256sum --quiet -c "$TMP/manifest" > "$TMP/chk" 2>&1); then :; else
   echo "ERRO: arquivos baixados nao conferem:"; head -5 "$TMP/chk"; echo "Nada foi alterado."; exit 1; fi
