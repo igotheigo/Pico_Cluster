@@ -400,3 +400,22 @@ o que fez, como, problemas, próximo passo) e faça commit.
     fim). Enquanto procura: "Procurando versoes novas... 12 de 80" com indicador (parado com Reduzir movimento). Sem nada pendente:
     "Seus jogos estao na versao mais nova - conferido em ... - Procurar de novo". O jogo atualizado continua o mesmo (saves etc.).
   * Testes: 2 novos na API (108 ok); e2e: lista mostra Driftmania 5->6, Atualizar todos, mesmo id. Instalador fixado em f50b224.
+
+### 2026-12-19 21:05 - Tema Branco cinza no celular + temas novos Candy e Sun - FEITO (bloco 7e2a6e9)
+- Igor: Branco fica CINZA no celular (tablet e notebook ok); quer tema Candy (coracoes rosa caindo, fundo padrao rosa e branco de
+  doces) e tema Sun (por do sol entre nuvens que se mexem e passam na frente do sol).
+- Causa do cinza (reproduzida no Chromium com --blink-settings=forceDarkModeEnabled=true + sistema escuro): o "modo escuro forcado"
+  do navegador do celular (Chrome "escurecer paginas", Brave Night mode, Samsung) escurece paginas que dizem ser so claras.
+  Testado: `color-scheme: only light` NAO adianta; meta color-scheme sozinha NAO adianta; o que funciona e a RAIZ (html) dizer
+  `color-scheme: light dark` (o navegador ve que a pagina ja sabe ser escura e nao mexe). E por elemento: por `light` no body
+  volta a escurecer. Efeito colateral: controles do navegador seguem o sistema -> os controles deslizantes agora sao desenhados
+  pelo CSS (trilho fino + parte cheia na cor do tema + bolinha branca, estilo iOS; --p calculado no app.js).
+- Candy: claro (texto ameixa, destaque rosa #f0367f), fundo de listras diagonais rosa/branco com bolinhas brancas, canvas #scene com
+  18-36 coracoes de bala (gradiente, brilho, borda branca) caindo, balancando e girando devagar.
+- Sun: escuro em cima e quente embaixo (texto claro, destaque laranja), ceu de entardecer no CSS; no #scene: brilho + sol baixo
+  (74% da altura) e 6-11 nuvens fofas (rolos de borda macia, topo lilas e base iluminada de laranja) andando para a direita em
+  velocidades diferentes; metade na faixa de altura do sol, entao passam na frente dele. Sombra no texto dos titulos para ler.
+- Os dois: cada coracao/nuvem e desenhado 1 vez e copiado a cada quadro; param no jogo e com a aba escondida; com Reduzir
+  movimento ficam parados e visiveis. Server THEMES ganhou candy e sun.
+- e2e: temas aplicados; cena animando e tudo se movendo; nuvens na altura do sol; parado com Reduzir movimento; Preto desliga;
+  Branco e Candy continuam claros com modo escuro forcado. Instalador fixado em 7e2a6e9.
