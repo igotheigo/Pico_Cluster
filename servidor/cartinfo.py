@@ -19,17 +19,92 @@ class CartError(Exception):
     pass
 
 
-def rom_from_png(path):
+_BITS = [bytes(((v & 3) << s) for v in range(256)) for s in (4, 2, 0, 6)]   # 2 bits de baixo de R, G, B, A no lugar certo
+
+
+def _pixels(path):
     from PIL import Image
     with Image.open(path) as im:
         if im.size != (160, 205):
             raise CartError("imagem nao tem o tamanho de um cartucho (160x205)")
-        px = im.convert("RGBA").tobytes()
-    out = bytearray(len(px) // 4)
-    for k in range(len(out)):
-        r, g, b, a = px[4 * k:4 * k + 4]
-        out[k] = ((a & 3) << 6) | ((r & 3) << 4) | ((g & 3) << 2) | (b & 3)
-    return bytes(out[:CART_SIZE])
+        return im.convert("RGBA").tobytes()
+
+
+def rom_from_png(path, px=None):
+    """Os dados do cartucho vem dos 2 bits mais baixos de cada canal (A R G B) de cada pixel. Feito com bytes.translate e
+    inteiros grandes (rapido: ~1 ms por cartucho; antes, pixel a pixel, ~10 ms -> importa com 16 mil cartuchos)."""
+    px = px if px is not None else _pixels(path)
+    r, g, b, a = (px[i::4].translate(_BITS[i]) for i in range(4))
+    v = int.from_bytes(r, "big") | int.from_bytes(g, "big") | int.from_bytes(b, "big") | int.from_bytes(a, "big")
+    return v.to_bytes(len(r), "big")[:CART_SIZE]
+
+
+# ---------------- texto do rotulo: o PICO-8 escreve o nome e o autor embaixo da imagem do cartucho ----------------
+# Fonte do PICO-8 (3x5 nas letras; 7x5 nos simbolos), tirada da tabela do FAKE-08 (licenca MIT). O texto fica em 2 linhas
+# (y=167 e y=175), a partir de x=18, cada letra ocupando 4 px (simbolo: 8 px), branco sobre cinza.
+_FONTE_ESTREITA = (
+    0, 9346, 23040, 24445, 31994, 21157, 28079, 10240, 10530, 8778, 21973, 1488, 20, 448, 2, 5268,
+    31599, 25751, 29671, 29391, 23497, 31183, 18927, 29257, 31727, 31689, 1040, 1044, 5393, 3640, 17492, 29378,
+    11107, 3965, 3503, 3879, 3438, 4007, 4004, 3887, 2941, 3735, 3734, 2989, 2343, 4077, 3437, 1902,
+    3964, 1395, 3957, 1806, 3730, 2923, 2938, 2943, 2733, 3023, 3687, 26918, 17553, 12875, 10752, 7,
+    8704, 31725, 31663, 14627, 27503, 31143, 31140, 14639, 23533, 29847, 29846, 23469, 18727, 32621, 27501, 15214,
+    31716, 11123, 31661, 14798, 29842, 23403, 23418, 23423, 23213, 23503, 29351, 13715, 9362, 25814, 992, 1391,
+)
+_FONTE_LARGA = (
+    918024, 918588, 1392640, 35531352, 50929921, 58720318, 68030556, 69145104, 85923344, 118424632,
+    143296640, 168378624, 176227376, 289473968, 541131824, 1111789729, 1206065676, 1661471750, 1728185352, 2157496328,
+    2176982578, 2177110046, 2181337533, 2182660616, 2207223304, 2208292642, 2215608604, 2223243676, 2273446188, 2277540376,
+    2277555848, 2277639184, 2277641224, 2277643609, 3775011896, 4028662047, 4328982800, 4358348292, 4358439432, 4360569352,
+    4408645907, 4412772391, 4420935432, 4425290022, 4427384846, 4559668028, 4869882124, 4951644318, 4964253956, 4964271112,
+    5410982566, 6293849096, 6442587481, 6519029888, 7517208844, 7517209616, 7533102142, 7533986832, 7575932436, 7631395612,
+    7638851356, 7646354970, 7646679068, 7648302382, 8054079548, 8061964422, 8061965190, 8062485511, 8140252338, 8256504076,
+    8357757316, 8657572124, 8657572664, 8661797124, 8670547998, 8707973830, 9164587528, 9225933092, 9389543976, 9647466253,
+    9760741165, 9794293788, 10421563684, 10421563811, 10801076358, 11091870232, 12459787016, 12686201895, 12923689220, 14626557448,
+    15040778270, 15066934578, 15072691471, 15335401650, 16115532348, 16140667022, 16647225662, 16647225880, 16647259698, 16647357208,
+    16647521284, 16647522336, 16648208652, 16651518980, 16660701244, 16660808711, 16701853246, 16714334728, 16852253630, 16852382142,
+    16860640190, 16869356990, 16885807550, 16894194110, 16981184703, 17247044720, 17323567392, 17716178622, 18290378948, 19459108275,
+    22906492245, 22996675285, 25377089115, 26380636444, 34093383807, 34288427263, 34359738367,
+)
+_LETRA = {g: chr(32 + i) for i, g in enumerate(_FONTE_ESTREITA)}
+_SIMBOLO = frozenset(_FONTE_LARGA)
+
+
+def label_text(path, px=None):
+    """As 2 linhas de texto do rotulo (como estao no cartucho: minuscula = letra grande do PICO-8). '' se vazia.
+    So le se a faixa do texto tiver a cara do PICO-8 (fundo cinza 52 e letras brancas): imagem qualquer nao vira nome."""
+    px = px if px is not None else _pixels(path)
+    ok = tot = 0
+    for y in range(165, 182):
+        for x in range(16, 146):
+            k = (y * 160 + x) * 4
+            cor = (px[k] >> 2, px[k + 1] >> 2, px[k + 2] >> 2)
+            tot += 1
+            ok += cor in ((13, 13, 13), (63, 62, 60))
+    if ok < tot * 0.97:
+        return "", ""
+
+    def bits(x, y, w):
+        v = 0
+        for yy in range(5):
+            for xx in range(w):
+                if x + xx >= 160:
+                    v <<= 1; continue
+                k = ((y + yy) * 160 + x + xx) * 4
+                v = (v << 1) | (1 if px[k] + px[k + 1] + px[k + 2] > 500 else 0)
+        return v
+    out = []
+    for y in (167, 175):
+        x, t = 18, ""
+        while x < 18 + 128:
+            g = bits(x, y, 3)
+            if g in _LETRA:
+                t += _LETRA[g]; x += 4
+            elif bits(x, y, 7) in _SIMBOLO:   # simbolo do PICO-8 (coracao, setas...): fica de fora
+                x += 8
+            else:                             # desconhecido: pula
+                x += 4
+        out.append(t.strip())
+    return out[0], out[1]
 
 
 class _Bits:
@@ -139,23 +214,53 @@ def code_from_p8(path):
     return rest[:nxt.start()] if nxt else rest
 
 
+def _caixa(s):
+    """Maiusculas e minusculas como aparecem no PICO-8. No editor dele, a letra minuscula aparece GRANDE e a maiuscula
+    aparece pequena; por isso "iNTO rUINS" no codigo e "Into Ruins" na tela."""
+    letras = [c for c in s if c.isalpha()]
+    if not letras:
+        return s
+    if s == s.lower():                                   # tudo minusculo (o normal no PICO-8): "celeste" -> "Celeste"
+        return " ".join(w[:1].upper() + w[1:] for w in s.split(" "))
+    ws = re.findall(r"[A-Za-z]+", s)
+    inv = sum(1 for w in ws if len(w) > 1 and w[0].islower() and w[1:].isupper())
+    norm = sum(1 for w in ws if len(w) > 1 and w[0].isupper() and w[1:].islower())
+    if inv > norm:                                       # escrito "invertido" para aparecer certo no PICO-8
+        s = s.swapcase()
+    if s == s.upper() and len(letras) >= 4:              # tudo maiusculo: "ERIC BILLINGSLEY" -> "Eric Billingsley"
+        s = " ".join(w[:1].upper() + w[1:].lower() for w in s.split(" "))
+    return s
+
+
 def _clean(s):
     s = "".join(ch for ch in s if 32 <= ord(ch) < 127)   # P8SCII alem do ASCII vira nada
     s = re.sub(r"\s+", " ", s).strip(" -=*~#:|")
-    if s and s == s.lower():                             # o PICO-8 mostra minusculas como maiusculas: "celeste" -> "Celeste"
-        s = " ".join(w[:1].upper() + w[1:] for w in s.split(" "))
+    if s:
+        s = _caixa(s)
     return s[:60].strip()
+
+
+_POR = re.compile(r"^(?:(?:a )?(?:game|made|code|coded|art|music|programmed|written|created)\s+)?(?:by|por|feito por)\b[ :]*", re.I)
+_VERSAO = re.compile(r"^\s*(?:v|ver\.?|version|versao)\s*\d[\w.]*\s*$", re.I)
+
+
+def _autor(a):
+    return _clean(_POR.sub("", a.strip()))
 
 
 def title_author(code):
     lines = code.replace("\r\n", "\n").split("\n")
+    while lines and not lines[0].strip():               # linhas em branco antes do titulo (ex.: Slimeclimb)
+        lines.pop(0)
+    com = lambda l: l.lstrip().startswith("--") and not l.lstrip().startswith("--[")
     title = author = ""
-    if lines and lines[0].lstrip().startswith("--") and not lines[0].lstrip().startswith("--["):
+    if lines and com(lines[0]):
         title = _clean(lines[0].lstrip()[2:])
-        if len(lines) > 1 and lines[1].lstrip().startswith("--") and not lines[1].lstrip().startswith("--["):
-            a = lines[1].lstrip()[2:].strip()
-            a = re.sub(r"^(by|por|made by|feito por)\b[ :]*", "", a, flags=re.I)
-            author = _clean(a)
+        resto = [l.lstrip()[2:].strip() for l in lines[1:3] if com(l)] if len(lines) > 1 and com(lines[1]) else []
+        if resto and _VERSAO.match(resto[0]) and len(resto) > 1:   # "-- version 1.2" antes do autor: pula
+            resto = resto[1:]
+        if resto:
+            author = _autor(resto[0])
     if not re.search(r"[A-Za-z0-9]", title):
         title = author = ""          # sem titulo, a 2a linha nao e autor (ex.: cabecalho "------")
     if not re.search(r"[A-Za-z0-9]", author):
@@ -186,16 +291,41 @@ def read_code(path):
     return code_from_p8(p)
 
 
+def _com_rotulo(t, a, rotulo):
+    """O que faltou no codigo vem do texto do rotulo (pedido do Igor: 1o o nome de dentro do cartucho, depois o da imagem)."""
+    linhas = [x for x in rotulo if re.search(r"[A-Za-z0-9]", x)]
+    if not linhas:
+        return t, a
+    rt = _clean(linhas[0]) if len(linhas) == 2 else _clean(linhas[-1])
+    ra = _autor(linhas[1]) if len(linhas) == 2 else ""
+    if not t:
+        return rt, a or ra
+    if not a and ra and rt.lower() == t.lower():            # mesmo titulo no codigo e no rotulo: o autor do rotulo serve
+        a = ra
+    return t, a
+
+
 def read_full(path):
     """(titulo, autor, tags). Levanta CartError se o arquivo for invalido."""
+    p = Path(path)
+    if p.name.lower().endswith(".png"):
+        if p.stat().st_size > MAX_FILE:
+            raise CartError("arquivo grande demais")
+        px = _pixels(p)
+        code = code_from_rom(rom_from_png(p, px))
+        t, a = title_author(code)
+        if not (t and a):
+            t, a = _com_rotulo(t, a, label_text(p, px))
+        return t, a, detect_tags(code)
     code = read_code(path)
     t, a = title_author(code)
     return t, a, detect_tags(code)
 
 
 def read_info(path):
-    """Devolve (titulo, autor); ('', '') se o cartucho nao seguir a convencao. Levanta CartError se o arquivo for invalido."""
-    return title_author(read_code(path))
+    """Devolve (titulo, autor); ('', '') se nao achar. Levanta CartError se o arquivo for invalido."""
+    t, a, _ = read_full(path)
+    return t, a
 
 
 # ---------------- audio: efeitos (sfx) e musica gravados no cartucho ----------------

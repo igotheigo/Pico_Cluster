@@ -1266,3 +1266,15 @@ def test_compat_antiga_nativo_vai_para_a_versao_certa(tmp_path):
     # avaliar agora no "nativo" guarda na versao padrao (a mais nova)
     r = c2.put("/api/games/%s/compat" % ids[0], json={"core": "nativo", "level": "perfeito"}, headers=H).get_json()
     assert r["compat"]["p8-0.2.6b"]["level"] == "perfeito" and r["compat"]["p8-0.2.5g"]["level"] == "nao_funciona"
+
+
+def test_save_reenviado_igual_nao_e_conflito(env):
+    """O aparelho reenvia (fila offline) um save que ja chegou, com a base antiga: mesmo conteudo = ok, sem conflito."""
+    app, c, _ = env
+    setup_admin(c); g = gid(c)
+    r1 = c.put("/api/games/%s/save" % g, json=dict(save_body("um"), base_updated_at=0), headers=H).get_json()
+    r2 = c.put("/api/games/%s/save" % g, json=dict(save_body("dois"), base_updated_at=r1["updated_at"]), headers=H).get_json()
+    again = c.put("/api/games/%s/save" % g, json=dict(save_body("dois"), base_updated_at=r1["updated_at"]), headers=H)
+    assert again.status_code == 200 and again.get_json()["updated_at"] == r2["updated_at"]
+    other = c.put("/api/games/%s/save" % g, json=dict(save_body("tres"), base_updated_at=r1["updated_at"]), headers=H)
+    assert other.status_code == 409                                   # conteudo diferente com base velha continua sendo conflito

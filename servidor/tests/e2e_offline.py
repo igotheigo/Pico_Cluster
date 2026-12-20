@@ -96,7 +96,12 @@ with navegador() as (pw, br):
     po.goto(URL + "/#/jogar/" + outro); po.wait_for_timeout(1500)
     check("não está guardado neste aparelho" in po.inner_text("#player .stage"), "jogo nao guardado, sem internet: explica o que fazer")
     po.click("#pl-back"); po.wait_for_timeout(800)
-    co.set_offline(False); po.wait_for_timeout(4000)
+    co.set_offline(False)
+    try:   # a fila sobe sozinha; com a maquina de teste ocupada pode passar de 4 s: espera ate 15 s
+        po.wait_for_function("() => { const q = JSON.parse(localStorage.getItem('pc.pendentes.igor') || '{}'); return !Object.keys(q.saves || {}).length && !Object.keys(q.play || {}).length; }", timeout=15000)
+    except Exception:
+        pass
+    po.wait_for_timeout(500)
     pend = po.evaluate("() => JSON.parse(localStorage.getItem('pc.pendentes.igor') || '{}')")
     n_dep = cdata_de(api_get(po, "/api/games/%s/save" % gid_n))
     seg_dep = [g for g in api_get(po, "/api/games")["games"] if g["id"] == gid_n][0]["seconds"]

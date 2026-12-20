@@ -43,11 +43,13 @@ def registrar(ctx):
             abort(413, "Save grande demais.")
         cur = db().execute("SELECT * FROM saves WHERE user_id=? AND game_id=?", (u["id"], gid)).fetchone()
         base = j.get("base_updated_at") or 0
+        if cur is not None and cur["data"] == raw:
+            # mesmo conteudo do servidor: nao e conflito (ex.: o aparelho reenviou um save que ja tinha chegado, porque o app
+            # fechou antes da resposta) -- responde ok e o aparelho tira da fila sem perguntar nada
+            return jsonify({"ok": True, "updated_at": cur["updated_at"], "unchanged": True})
         if cur is not None and cur["updated_at"] > float(base) + 1e-6 and not j.get("force"):
             return jsonify({"error": "O servidor tem um save mais novo.", "code": 409, "server_updated_at": cur["updated_at"]}), 409
         if cur is not None:
-            if cur["data"] == raw:
-                return jsonify({"ok": True, "updated_at": cur["updated_at"], "unchanged": True})
             db().execute("INSERT INTO save_backups(user_id,game_id,updated_at,data) VALUES(?,?,?,?)",
                          (u["id"], gid, cur["updated_at"], cur["data"]))
             db().execute("DELETE FROM save_backups WHERE user_id=? AND game_id=? AND id NOT IN "

@@ -139,7 +139,11 @@ def test_compression_really_used():
     ("x=1\n-- not a title", ("", "")),
     ("--[[ bloco ]]\n-- autor", ("", "")),
     ("-------------\n-- please see the bbs\n", ("", "")),
-    ("\n-- linha 2", ("", "")),
+    ("\n-- linha 2", ("Linha 2", "")),                          # linhas em branco antes do titulo (ex.: Slimeclimb)
+    ("\n\n-- slimeclimb\n-- version 1.2\n-- game by uppercasserole\n", ("Slimeclimb", "Uppercasserole")),
+    ("-- iNTO rUINS\n-- ERIC BILLINGSLEY\n", ("Into Ruins", "Eric Billingsley")),   # escrito invertido para o PICO-8
+    ("-- Driftmania DX\n-- by NOVA TEAM\n", ("Driftmania DX", "Nova Team")),
+    ("-- jogo\n-- v1.2\n", ("Jogo", "V1.2")),                    # versao sem autor depois: fica como esta
     ("-- \x80\x81 super \x97 jogo\n-- por \x8eana\n", ("Super Jogo", "Ana")),
     ("-- " + "a" * 200 + "\n", ("A" + "a" * 59, "")),
     ("-- tetris\r\n-- by alguem\r\n", ("Tetris", "Alguem")),
@@ -283,3 +287,44 @@ def test_pattern_length_uses_first_non_looping_channel():
     a = _audio({0: (16, 0, 8), 1: (32, 0, 0)}, [(4, [0, 1, -1, -1])])   # canal 0 em loop; manda o canal 1 (velocidade 32)
     sec, loops = cartinfo.song_from(a, 0)
     assert abs(sec - 2 * PAT) < 0.05 and not loops
+
+
+def _rotulo(path, linhas):
+    """Escreve o texto do rotulo como o PICO-8 (letra 3x5 branca), sem estragar os 2 bits de dados de cada pixel."""
+    from PIL import Image
+    im = Image.open(path).convert("RGBA"); px = im.load()
+    for y in range(163, 184):                    # faixa cinza do rotulo (como no PICO-8)
+        for x in range(14, 148):
+            r, gg, b, a = px[x, y]
+            px[x, y] = ((52 & ~3) | (r & 3), (52 & ~3) | (gg & 3), (52 & ~3) | (b & 3), a)
+    for y0, txt in zip((167, 175), linhas):
+        for i, ch in enumerate(txt):
+            g = cartinfo._FONTE_ESTREITA[ord(ch) - 32]
+            for yy in range(5):
+                for xx in range(3):
+                    if g >> (14 - (yy * 3 + xx)) & 1:
+                        r, gg, b, a = px[18 + i * 4 + xx, y0 + yy]
+                        px[18 + i * 4 + xx, y0 + yy] = ((252 & ~3) | (r & 3), (248 & ~3) | (gg & 3), (240 & ~3) | (b & 3), a)
+    im.save(path)
+
+
+def test_nome_pelo_rotulo_quando_o_codigo_nao_tem(tmp_path):
+    """Pedido do Igor (16 mil cartuchos): 1o o nome de dentro do cartucho; se nao tiver, o nome escrito no rotulo."""
+    import e2e_fixture
+    semcom = "pico-8 cartridge\n__lua__\nx=1 print(x)\n"
+    a = tmp_path / "a.p8.png"; e2e_fixture.png_cart(semcom, a); _rotulo(a, ["", "advent 2026 launcher"])
+    assert cartinfo.label_text(a) == ("", "advent 2026 launcher")
+    assert cartinfo.read_info(a) == ("Advent 2026 Launcher", "")                  # so 1 linha: e o titulo
+    b = tmp_path / "b.p8.png"; e2e_fixture.png_cart(semcom, b); _rotulo(b, ["iNTO rUINS", "by ERIC BILLINGSLEY"])
+    assert cartinfo.read_info(b) == ("Into Ruins", "Eric Billingsley")
+    assert cartinfo.read_full(b)[2] == []                                          # tags continuam vindo do codigo
+    # o codigo tem prioridade; o rotulo so completa o autor quando o titulo e o mesmo
+    c = tmp_path / "c.p8.png"; e2e_fixture.png_cart("pico-8 cartridge\n__lua__\n-- jogo bom\nprint(1)\n", c); _rotulo(c, ["jogo bom", "by ana"])
+    assert cartinfo.read_info(c) == ("Jogo Bom", "Ana")
+    d = tmp_path / "d.p8.png"; e2e_fixture.png_cart("pico-8 cartridge\n__lua__\n-- outro\n-- by bia\nprint(1)\n", d); _rotulo(d, ["diferente", "by ana"])
+    assert cartinfo.read_info(d) == ("Outro", "Bia")
+    e = tmp_path / "e.p8.png"; e2e_fixture.png_cart(semcom, e)                     # sem nada: fica para o nome do arquivo
+    assert cartinfo.read_info(e) == ("", "") and cartinfo.label_text(e) == ("", "")
+    f = tmp_path / "f.p8.png"; e2e_fixture.make_cart(f, 3)                          # imagem que nao e rotulo do PICO-8: nao vira nome
+    assert cartinfo.label_text(f) == ("", "")
+    assert cartinfo.code_from_rom(cartinfo.rom_from_png(b)).startswith("x=1")      # o texto do rotulo nao estragou o codigo

@@ -37,10 +37,17 @@ def registrar(ctx):
         return jsonify({"ok": True})
 
     if app.config["SCAN_ON_START"]:
-        try:
-            scan_library()
-        except Exception as e:  # nao impedir o servidor de subir
-            app.logger.warning("varredura inicial falhou: %s", e)
+        def varredura_inicial():
+            try:
+                scan_library()
+            except Exception as e:  # nao impedir o servidor de subir
+                app.logger.warning("varredura inicial falhou: %s", e)
+        if app.config.get("SCAN_BG"):
+            # na imagem Docker: com milhares de cartuchos (ou depois de mudar a leitura de nomes) a 1a varredura pode levar
+            # minutos; em segundo plano o servidor ja responde (o instalador espera o /healthz) e a biblioteca completa chega depois
+            threading.Thread(target=varredura_inicial, name="varredura-inicial", daemon=True).start()
+        else:
+            varredura_inicial()
     if app.config["WATCH"]:
         def watcher():
             while True:

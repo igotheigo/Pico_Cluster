@@ -23,6 +23,7 @@ def create_app(config=None):
         "BIN": os.environ.get("PICO_BIN", "/pico8"),
         "EXPORT_TIMEOUT": 120,
         "SCAN_ON_START": True,
+        "SCAN_BG": os.environ.get("PICO_SCAN_BG", "0") == "1",          # 1a varredura em segundo plano (ligado na imagem Docker)
         "BBS_FETCH": None,                                       # testes trocam a funcao que busca na Lexaloffle
         "UPDATES_SYNC": False,                                   # testes: procurar atualizacoes sem thread
         "UPDATES_PAUSE": 0.3,                                    # pausa entre perguntas a Lexaloffle (gentileza com o site)

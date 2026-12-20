@@ -32,7 +32,7 @@ THEMES = ("branco", "preto", "picocluster", "candy", "sun", "aurora", "1996")
 USER_RE = re.compile(r"^[a-z0-9_.-]{3,32}$")
 MAX_SAVE_BYTES = 4 * 1024 * 1024
 KEEP_BACKUPS = 5
-META_V = 4  # versao da leitura de titulo/autor/tags; subir para reler todos os cartuchos (2 = tags, 3 = tag musica, 4 = so musica longa)
+META_V = 5  # versao da leitura de titulo/autor/tags; subir para reler todos os cartuchos (2 = tags, 3 = tag musica, 4 = so musica longa, 5 = nome pelo rotulo e maiusculas do PICO-8)
 # Jogos de varios cartuchos: para load("#nome") o player do PICO-8 pergunta a Lexaloffle a versao mais nova
 # (.../bbs/cpost_lister3.php?nfo=1&...&lid=nome) e depois baixa (.../bbs/get_cart.php?...&lid=nome-7). No navegador isso falha
 # ("DOWNLOAD FAILED"). Este script, posto antes do game.js, desvia os dois pedidos (XHR e fetch) para o PicoCluster

@@ -117,7 +117,13 @@ def registrar(ctx):
                 twins = [x for x in rest if x["meta"] and key(x["meta"][0]) == t]
                 if len(cands) == 1 and len(twins) == 1:
                     e["row"] = cands[0]; claimed.add(cands[0]["id"])
-            # 5) gravar
+            # 5) ler nome/autor/tags de quem precisa ANTES de gravar: assim a gravacao e rapida e nao segura o banco por minutos
+            #    (com 16 mil cartuchos novos, saves e tempo de jogo de quem esta jogando continuam gravando durante a leitura)
+            for e in entries:
+                r = e["row"]
+                if e["meta"] is None and (r is None or r["meta_v"] < META_V or (r["sha"] or r["id"]) != e["sha"]):
+                    e["meta"] = cart_meta(e["p"])
+            # 6) gravar
             used_ids = {r["id"] for r in rows}
             for e in entries:
                 p, rel, st, sha, r = e["p"], e["rel"], e["st"], e["sha"], e["row"]

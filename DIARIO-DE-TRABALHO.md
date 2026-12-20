@@ -881,3 +881,26 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - Testes: API 72 OK (novo: migracao das avaliacoes antigas); e2e nucleos 34 OK (novos: selo = melhor, filtro, lista por
   emulador, sugestao Usar, selo nao muda ao trocar); e2e completo 274 OK antes dos testes novos.
 - Bloco 9d80f5f: instalador 22 OK; tarball conferido (TODOS OK).
+
+### 2026-12-20 19:38 - Igor: subindo 16 mil cartuchos; nome/autor pelo rotulo quando o codigo nao tem; "iNTO rUINS"
+- Prioridade (pedido do Igor): 1o o nome de dentro do cartucho (comentarios), depois o texto do rotulo (imagem), por ultimo o
+  nome do arquivo.
+- Texto do rotulo: o PICO-8 escreve 2 linhas embaixo da imagem (y=167 e 175, x a partir de 18, 4 px por letra, simbolos 8 px,
+  branco sobre cinza 52). cartinfo.label_text le com a fonte do PICO-8 (tabela do FAKE-08, MIT): bate com os 14 cartuchos
+  reais (so o "&" nao e reconhecido e fica de fora). So le se a faixa tiver a cara do rotulo (97% fundo cinza/letra branca):
+  imagem qualquer nao vira nome. Uma linha so = titulo; duas = titulo e autor. Com titulo no codigo, o rotulo so completa o
+  autor se o titulo for o mesmo. Ex.: Advent 2026 Launcher (codigo minificado), Slimeclimb (linha em branco antes).
+- Maiusculas do PICO-8 (_caixa): no editor dele a minuscula aparece grande e a maiuscula pequena; "iNTO rUINS" (escrito
+  invertido) -> "Into Ruins"; tudo maiusculo -> "Eric Billingsley"; tudo minusculo -> como antes ("Celeste Classic").
+- Codigo: linhas em branco antes do titulo sao puladas; "-- version 1.2" antes do autor e pulado; "game by / music by /
+  made by" tirados do autor.
+- META_V 4 -> 5: todos os cartuchos sao relidos na proxima varredura (nome manual do admin fica).
+- 16 mil cartuchos: leitura da imagem do cartucho ~8x mais rapida (bytes.translate em vez de pixel a pixel); a varredura le
+  nome/autor ANTES de gravar (o banco fica preso so segundos: saves e tempo de jogo continuam gravando); na imagem Docker a
+  1a varredura roda em segundo plano (PICO_SCAN_BG=1) para o servidor responder logo. Medido aqui: 2.000 cartuchos em 36 s
+  (16 mil ~5 min nesta maquina), 166 gravacoes durante a varredura, 0 falhas.
+- Achado nos testes em paralelo: save que chegou ao servidor mas cuja resposta se perdeu (app fechou/recarregou) ficava na
+  fila e, ao reenviar com a base antiga, virava "Save em conflito" sem motivo. Agora conteudo igual ao do servidor = ok
+  (sem conflito). Teste de reconexao espera a fila subir (ate 15 s) em vez de 4 s fixos.
+- Testes: cartinfo 41 OK (rotulo, maiusculas, linhas em branco, versao), API 73 OK, e2e 280 OK / 0 FALHA.
+- ATENCAO (a conversar com o Igor): a biblioteca desenha todos os cartoes de uma vez; com 16 mil pode ficar pesada no celular.
