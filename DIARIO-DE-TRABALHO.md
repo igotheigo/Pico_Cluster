@@ -573,3 +573,11 @@ o que fez, como, problemas, próximo passo) e faça commit.
   dentro), nos temas PicoCluster, Branco e Candy. e2e: 214 OK, 0 FALHA (novos: sem rolar e jogo a vista em pe/deitado, X e
   tocar fora fecham, Controles ao vivo, grade de filtros, jogo parado com menu aberto, foco em Continuar). API 112, instalador 20.
 - PROXIMO: Igor testar o menu no celular (em pe e deitado) e dizer se o PICO-8 nativo pausa. Depois: Open8 (etapa 3), Retro8.
+
+### 2026-12-20 08:15 - Etapa 3 (Open8): estudo do codigo - PARADO, aguardando o Igor
+- Clonei open8 em 4c2a944 (fora do repo, em /home/claude/nucleos-src/open8) e li o codigo antes de compilar.
+- Achado: nesta versao o Open8 ainda NAO tem som nem musica (sfx() e music() estao como TO_BE_DONE), nem save do jogo
+  (cartdata/dget/dset TO_BE_DONE), nem fset/sset/menuitem/run/stop/printh (14 funcoes por fazer). So abre .p8.png
+  (o caminho .p8 roda o arquivo como Lua puro). Nao e libretro: precisaria de um frontend proprio (SDL3 no navegador).
+- Conclusao: ligar agora daria jogos mudos e sem save. Perguntei ao Igor se pula para o Retro8 (core libretro, entra no mesmo
+  corehost.js do FAKE-08, tem som e musica basicos, GPLv3, sem save state) ou se para nos emuladores.
