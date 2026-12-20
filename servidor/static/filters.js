@@ -42,13 +42,13 @@
     'precision mediump float; varying vec2 uv; uniform sampler2D t; uniform sampler2D prev; uniform float keep;',
     'void main(){ vec3 c = texture2D(t, (floor(uv * 128.0) + 0.5) / 128.0).rgb; vec3 p = texture2D(prev, uv).rgb;',
     '  gl_FragColor = vec4(mix(c, p, keep), 1.0); }'].join('\n');
-  // LCD de portatil, passo 2 (tela): grade fina escura entre os pixels, cores um pouco "lavadas" e quentes como tela com luz de fundo
+  // LCD de portatil, passo 2 (tela): grade fina escura entre os pixels e um tom levemente quente; o preto continua preto
   var FS_LCD = [
     'precision mediump float; varying vec2 uv; uniform sampler2D t; uniform float grid;',
     'void main(){',
     '  vec3 c = texture2D(t, (floor(uv * 128.0) + 0.5) / 128.0).rgb;',
     '  vec2 f = fract(uv * 128.0); float g = step(grid, f.x) * step(grid, f.y) * step(f.x, 1.0 - grid * 0.35) * step(f.y, 1.0 - grid * 0.35);',
-    '  c = c * 0.9 + vec3(0.05, 0.045, 0.035);',
+    '  c *= vec3(1.0, 0.98, 0.94);',   // leve tom quente de tela com luz de fundo, sem clarear o preto (pedido do Igor)
     '  c *= mix(0.58, 1.0, g);',
     '  gl_FragColor = vec4(c, 1.0);',
     '}'].join('\n');

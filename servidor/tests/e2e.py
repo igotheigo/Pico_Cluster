@@ -247,8 +247,10 @@ try:
         lcd = page.evaluate("""() => { const c = document.querySelector('canvas.fx'), W = c.width, t = document.createElement('canvas'); t.width = W; t.height = W;
             const x = t.getContext('2d'); x.drawImage(c, 0, 0); const cell = W / 128;
             const mid = x.getImageData(Math.floor(20.5 * cell), Math.floor(60.5 * cell), 1, 1).data[0], edge = x.getImageData(Math.floor(20 * cell), Math.floor(60.5 * cell), 1, 1).data[0];
-            return {mid, edge, cell}; }""")
+            const far = x.getImageData(Math.floor(100.5 * cell), Math.floor(10.5 * cell), 1, 1).data;
+            return {mid, edge, cell, preto: far[0] + far[1] + far[2]}; }""")
         check(lcd["mid"] > 200 and lcd["edge"] < lcd["mid"] * 0.75, "filtro LCD: grade escura entre os pixels (%s)" % lcd)
+        check(lcd["preto"] == 0, "filtro LCD: o preto continua preto (%s)" % lcd["preto"])
         page.screenshot(path=str(SHOTS / "23-filtro-lcd.png"))
         ghost = page.evaluate("""() => new Promise(res => {
             const g = document.querySelector('iframe').contentDocument.getElementById('canvas').getContext('2d');
@@ -257,7 +259,7 @@ try:
             const x = t.getContext('2d'), seen = []; let n = 0;
             (function tick() { x.drawImage(c, 0, 0); seen.push(x.getImageData(Math.floor(20.5 * cell), Math.floor(60.5 * cell), 1, 1).data[0]);
               if (++n < 14) requestAnimationFrame(tick); else res(seen); })(); })""")
-        check(any(25 < v < 200 for v in ghost) and ghost[-1] < 25, "filtro LCD: rastro que some sozinho (%s)" % ghost)
+        check(any(25 < v < 200 for v in ghost) and ghost[-1] < 8, "filtro LCD: rastro que some sozinho (%s)" % ghost)
         page.screenshot(path=str(SHOTS / "23-filtro-lcd-rastro.png"))
         # Brilho: quadrado branco no preto -> em volta dele fica um halo; longe continua preto; o quadrado continua nitido
         page.click("[data-pl=home]"); page.wait_for_timeout(300); page.click("#m-filter [data-v=bloom]"); page.click("[data-pl=resume]"); page.wait_for_timeout(700)
