@@ -723,3 +723,6 @@ o que fez, como, problemas, próximo passo) e faça commit.
   - Com internet, trocar o emulador atualiza a lista guardada no aparelho.
   - Jogos guardados pela versao anterior sao guardados de novo sozinhos (para os 3) na 1a abertura com internet.
 - e2e 247 OK / 0 FALHA (novos: troca de emulador sem internet, abre no novo, continua apos reabrir, sobe para a conta; jogo da versao anterior regravado para os 3).
+- Bloco 5d4114c (29 arquivos): instalador 20 OK; tarball conferido (TODOS OK).
+- PROXIMO: Igor rodar o bloco, abrir o app 1x com internet (regrava o jogo para os 3 emuladores), modo aviao, trocar o
+  emulador e jogar.
