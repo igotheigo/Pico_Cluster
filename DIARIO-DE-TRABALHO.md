@@ -468,3 +468,7 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - e2e: Brilho = halo que diminui com a distancia (765 dentro, 339 a 3 px, 180 a 7 px, 0 longe); So linhas = linha escura entre linhas
   e cantos claros (sem curvatura). Instalador fixado em 0082a5d.
 - Ainda nas ideias: Suave HD (xBR) e CRT arcade/NTSC.
+
+### 2026-12-19 22:12 - LCD: preto mais claro (Igor nao gostou) - CORRIGIDO
+- Causa: FS_LCD fazia c*0.9 + (0.05, 0.045, 0.035), clareando o preto. Agora so multiplica por (1.0, 0.98, 0.94) (tom quente leve);
+  preto = 0. e2e confere preto = 0 e o rastro some ate 0. Instalador fixado no commit novo.
