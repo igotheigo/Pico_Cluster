@@ -1,7 +1,7 @@
 # PicoCluster - instala o servico na VM (porta 8097 no Tailscale). Cole tudo e de Enter.
 bash <<'INSTALAR'
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=605e44e44bced06a57b6bc52578d71753cf316ac
+REV=71b320576613b2b1d77111e6bef9854c070e8a2c
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
@@ -36,15 +36,15 @@ tar -xzf "$TMP/src.tgz" -C "$TMP/src" --strip-components=2 --wildcards '*/servid
   '*/servidor/Dockerfile' '*/servidor/static/*' 2>/dev/null
 cat > "$TMP/manifest" <<'MANIFESTO'
 d3046e7b9f4f12e7dfbb86542521f8bb117f53812e60074af9fcea82ae9bcfd3  Dockerfile
-d6e45afc5d9e530de0a824fd9013e5dfee1c2c2153e7e0d059186c0c77fed894  app.py
+06d4e4a63d5620a252c17789b7bc6200d7d187879fa53ce4df2bbdd281a6b7e3  app.py
 cc6a940676088b826663d9d3f49ea69eb7b30b9424f2a5eaf18601b3fc9f64bf  bbs.py
 4720edf617cf57e9f32c338840c93408566e40188e60dd242187067e31c711d2  cartinfo.py
 b9b4d56308f91387a86f28d4cac4369c1425423aa7383bcc1f6bfa7308dd9871  requirements.txt
 fc6f6d333c81807bdd01e94220480203306115c6b24ecdb9bab74111ad291ef0  static/app.css
-bf5a2a21d2e3a0495240faf1cc5b136fc6507028fd6cad896fee67a16903b4d2  static/app.js
+db86d0a58296d1ab99a4527d404aa9fe2118dd30a447460d9f5ec011ff3bffde  static/app.js
 b3564bc6ba9493d483ac7290c2d0114fb68b7c9c0dc73e8ee100427d64f77b9c  static/awake.mp4
 5f02a2686bf765a25a2f1107c9171b288cb92a3d5a11c2b8eadee610f48015e0  static/awake.webm
-ad0a79c3bb184f1dfdb1f776da05532aa3b7188151a77815fc19294a7fca8b7d  static/corehost.js
+fa447b8a718c31b066396c74c3617deb0b08d79af3387ecb5da85089fff8b419  static/corehost.js
 d168488ac9e8a5db8eb9e9d5df0b9cc88d74f081ec28b5510cc2c1751e36574f  static/cores/BUILDINFO-fake08.txt
 ff71680c968203f2ab7c2abf3bcb2f951e12019d358a1a4cc281b8001cfc7188  static/cores/BUILDINFO-retro8.txt
 1884b0375588a1cbd536557991a037b2f747a2eda7f13bf93c3fd46e6b7ca139  static/cores/FAKE08-LICENSE.md
@@ -52,7 +52,7 @@ ff71680c968203f2ab7c2abf3bcb2f951e12019d358a1a4cc281b8001cfc7188  static/cores/B
 2991d8d3c226462f59df87075e4ee4686a3fd4eea3dfd57a00dd6ff2a4116c49  static/cores/fake08.js
 6293b41cf31c75a0de1f68e731aee69ef6a4c71922ff3fde47d2a285e9b0b73b  static/cores/fake08.wasm
 335a272d64d8bf9e9f06eb85538f040a8ffe4b1d5c83d881e8efd5eccaf30df4  static/cores/retro8.js
-d8c52ef2a5343690f1a904c6170bc2979e2fb88298e8299a919426d576fe87a6  static/cores/retro8.wasm
+833ec99a369e10a77e586c7b067199d4e5007df396501851bfc6be804e8b184e  static/cores/retro8.wasm
 db27a910622da6a4ce2154505e889368f8a22c51f48a0e41524e7b02baa16d83  static/filters.js
 6f4bf0ae5ede70f7b7fc6424f19400fe95db86bbe00bd55cf2cb6e9447d2c7d6  static/index.html
 2e2329734b51e96d1473d654bc2cb1a475c67f95380f95254fac1cacecedc56e  static/music.js

@@ -617,3 +617,18 @@ o que fez, como, problemas, próximo passo) e faça commit.
   na previa nao faz nada. Modos "top" e "mid" removidos. Turbo "Desligado" virou "Nao" (cabe numa linha deitado).
 - Medido sem rolar: iPhone SE, iPhone, deitado 844x390, tablet. e2e 225 OK / 0 FALHA (novos: Controles em pe e deitado no
   mesmo lugar, botoes a vista, voltar mantem a lateral). Teste do assistente de botoes com ate 3 tentativas por aperto.
+
+### 2026-12-20 09:40 - Retro8: caixa "Input" ao abrir jogo - CORRIGIDO (bloco 71b3205)
+- Igor: abrir jogo no Retro8 mostrava a caixa "Input" do navegador.
+- Causa: no erro de codigo o Retro8 chama getchar() (pausa de depuracao); no navegador o Emscripten pede a tecla com prompt().
+  Os testes nao pegaram porque o Playwright fecha caixas sozinho. Remendo 7 tira o getchar; o corehost passa stdin vazio
+  (nunca mais abre caixa) e, se o codigo nao compilou, mostra no lugar do jogo: "O Retro8 nao entende este cartucho
+  (feito para um PICO-8 mais novo). Use o FAKE-08 ou o PICO-8 nativo." + a linha do erro.
+- Teste com 14 cartuchos reais (13 do topo dos Melhores + Celeste, baixados so para o teste, fora do repositorio):
+  FAKE-08 abre 14/14; Retro8 so 2/14 (Celeste e Petal to the Metal). O Retro8 parou em 2020 e nao conhece a sintaxe nova do
+  PICO-8 0.2 (divisao inteira \, escapes "\^", if/while curtos, numeros hex com fracao...). Remendo 6 ja aceita nomes com
+  simbolos P8SCII (ganhou 1 jogo). Consertar o resto seria reescrever o leitor de Lua dele.
+- Texto do seletor: "Retro8 ... so roda jogos mais antigos; nos novos aparece um aviso".
+- e2e 226 OK / 0 FALHA (novo: cartucho com sintaxe nova no Retro8 = aviso e nenhuma caixa). Limite de quadros/s do teste
+  baixou para 25 (o navegador de teste divide 2 nucleos; no aparelho o alvo e 60).
+- PERGUNTA ao Igor: manter o Retro8 (so para jogos antigos) ou tirar do seletor.
