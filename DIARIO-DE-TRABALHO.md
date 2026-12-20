@@ -632,3 +632,19 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - e2e 226 OK / 0 FALHA (novo: cartucho com sintaxe nova no Retro8 = aviso e nenhuma caixa). Limite de quadros/s do teste
   baixou para 25 (o navegador de teste divide 2 nucleos; no aparelho o alvo e 60).
 - PERGUNTA ao Igor: manter o Retro8 (so para jogos antigos) ou tirar do seletor.
+
+### 2026-12-20 10:20 - Modo offline, passo 1: endereco https pelo Tailscale - BLOCO PRONTO (instalacao/https/https-bloco.txt)
+- Igor escolheu o modo offline. Pre-requisito: https (o navegador so guarda app/offline - service worker - em contexto seguro;
+  a vibracao do navegador tambem pede https, o que deve explicar ela nao funcionar em http://100.80.17.50:8097).
+- Igor: maquina vmi3667820.taile2b6be.ts.net; celular Moto G56 com o navegador Hermit (usa o WebView do Android); ja tem outros
+  servicos em https no Tailscale (o bloco nao mexe neles).
+- Bloco separado (instalacao/https/): confere PicoCluster no ar, Tailscale com "serve --bg", nome MagicDNS; se ja existe um https
+  apontando para o PicoCluster: "Nada a fazer"; senao escolhe a 1a porta livre entre 8443, 9443, 10443, 8497 (nao usada por
+  programa nem pelo serve), guarda a config anterior em /root/picocluster/tailscale-serve.bak-*.txt, roda
+  "tailscale serve --bg --https=PORTA http://100.80.17.50:8097", confere /healthz pelo https (ate 60 s pelo certificado) e, se falhar,
+  desfaz sozinho. Avisa se algo que ja existia no serve mudou. Desfazer: tailscale serve --https=PORTA off.
+- Testes (instalacao/https/tests): 13 cenarios com tailscale/curl/ss falsos (1a vez, 2a vez, outros servicos intactos, porta
+  ocupada, todas ocupadas, certificado falha, HTTPS nao liberado com link, PicoCluster fora, Tailscale antigo, ja ligado em outra
+  porta, serve que apaga outro servico, colagem com bracketed paste) e 8/8 mutacoes pegas.
+- PROXIMO: Igor rodar o bloco, abrir o endereco https, entrar de novo (login e ajustes sao por endereco) e testar a vibracao no
+  Hermit e no Chrome. Depois: passo 2 (instalar como app) e passo 3 (jogos offline + fila de saves/tempo).
