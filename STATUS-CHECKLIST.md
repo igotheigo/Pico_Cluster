@@ -66,7 +66,7 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 |---|---|
 | Jogos de varios cartuchos (ex.: Into Ruins) | FEITO, falta Igor testar: o pedido do 2o cartucho vai ao PicoCluster (pasta, cache ou Lexaloffle com Loja) |
 | COBRAR TESTE: toque como mouse e teclado virtual | Igor vai testar num jogo real depois (escala 0-127, teclas) |
-| Vibracao nao funciona no celular do Igor | investigar aparelho/navegador (Brave?), aviso de bloqueio, iOS |
+| Vibracao nao funciona no celular do Igor | RESOLVIDO 20/12: precisava de https (Tailscale) e toque mais longo (30 ms) |
 | Jogos feitos no PICO-8 mais novo | alguns abrem com erro de sintaxe na 0.2.5g; resolve atualizando para 0.2.7 |
 
 | Temas extras Candy e Sun (pedido do Igor 21:05) | FEITO | cenas animadas no #scene; Branco corrigido para o modo escuro forcado do celular |

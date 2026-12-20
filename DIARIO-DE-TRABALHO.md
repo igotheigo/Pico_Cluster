@@ -671,3 +671,4 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - e2e 230 OK / 0 FALHA (novo: forca + Testar; teste antigo de 12 ms passou a 30 ms). Testes de emulador mais tolerantes a
   maquina de teste lenta (segurar 900 ms, som 250 ms, minimo 15 quadros/s).
 - PROXIMO: Igor rodar o bloco, Ajustes > Testar vibracao (no https) e contar a mensagem que apareceu. Depois: passo 3 do offline.
+- 11:14 Igor: "Agora sim esta vibrando" (https + bloco bddf23e). Checklist da vibracao marcado como FEITO.
