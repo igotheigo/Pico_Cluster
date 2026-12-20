@@ -138,6 +138,11 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .tab:active { transform: scale(.96); }
 .tab[aria-current=page] { background: var(--fill); color: var(--text); }
 .tabs { display: flex; gap: 2px; }
+.tab { position: relative; }
+.tbadge { position: absolute; top: 2px; right: 4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #ff3b30; color: #fff;
+  font: 700 11px/18px var(--font); text-align: center; box-shadow: 0 0 0 2px var(--glass-strong); pointer-events: none; letter-spacing: 0; }
+@media (max-width: 760px) { .tbadge { top: 3px; right: calc(50% - 22px); } }
+html[data-theme="1996"] .tbadge { box-shadow: none; border: 1px solid #000; }
 .page { max-width: 1100px; margin: 0 auto; padding: calc(var(--safe-t) + 88px) 20px calc(var(--safe-b) + 90px); }
 .page > * + * { margin-top: 1.6rem; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }

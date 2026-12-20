@@ -1,4 +1,5 @@
 import base64
+from datetime import datetime
 import json
 import os
 import stat
@@ -1010,7 +1011,8 @@ def test_store_updates_list(env):
     # versao no nome: numero maior = atualizacao; sem versao: titulo igual e conteudo diferente; titulo diferente = outro jogo
     assert got == {"driftmania-5": "driftmania-6", "celeste_classic": "celeste_classic-2"}, got
     n = len(calls)
-    c.get("/api/store/updates"); assert len(calls) == n                 # nao procura de novo antes de 6 h
+    c.get("/api/store/updates"); assert len(calls) == n                 # nao procura de novo antes de 26 h (a diaria das 3h cuida)
+    jp = c.get("/api/store/updates?peek=1").get_json(); assert len(calls) == n and len(jp["items"]) == 2   # selo: so olha
     gid_d = [x for x in j["items"] if x["lid_old"] == "driftmania-5"][0]["game_id"]
     r = c.post("/api/store/install", json={"lid": "driftmania-6"}, headers=H).get_json()
     assert r["game_id"] == gid_d
@@ -1151,3 +1153,26 @@ def test_pwa_manifest_and_sw(env):
         assert anon.get(u).status_code == 200, u
     idx = anon.get("/").get_data(as_text=True)
     assert "/static/offline.js" in casca and idx.index("/static/offline.js") < idx.index("/static/player.js")
+
+
+def test_daily_update_check_at_3am(env):
+    """Procura diaria de atualizacoes as 3h (horario do Igor, America/Bahia = UTC-3)."""
+    from app import local_tz, next_daily
+    tz = local_tz("America/Bahia")
+    t = lambda *a: datetime(*a, tzinfo=tz).timestamp()
+    assert datetime(2026, 12, 20, 14, 11, tzinfo=tz).utcoffset().total_seconds() == -3 * 3600
+    assert next_daily(t(2026, 12, 20, 14, 11), "03:00", tz) == t(2026, 12, 21, 3, 0)    # depois das 3h: amanha
+    assert next_daily(t(2026, 12, 21, 2, 59), "03:00", tz) == t(2026, 12, 21, 3, 0)     # antes: hoje
+    assert next_daily(t(2026, 12, 21, 3, 0), "03:00", tz) == t(2026, 12, 22, 3, 0)      # na hora: a proxima e amanha
+    assert next_daily(t(2026, 12, 31, 23, 0), "03:00", tz) == t(2027, 1, 1, 3, 0)       # virada de ano
+    assert local_tz("Nao/Existe").utcoffset(None).total_seconds() == -3 * 3600         # sem dados de fuso: UTC-3
+    app, c, tmp = env
+    calls = []
+    app.config.update(BBS_FETCH=lambda u: (calls.append(u), b"lid:driftmania-9\nmid:driftmania\ntitle:D\n" if "cpost" in u else b"<html></html>")[1],
+                      UPDATES_PAUSE=0)
+    setup_admin(c)
+    assert app.start_daily_check() is True and calls                    # a procura das 3h roda sem ninguem abrir a Loja
+    j = c.get("/api/store/updates?peek=1").get_json()
+    assert [x["lid_new"] for x in j["items"]] == ["driftmania-9"] and j["checked_at"] > 0 and not j["running"]
+    n = len(calls)
+    c.get("/api/store/updates"); assert len(calls) == n                 # abrir a Loja depois nao procura de novo

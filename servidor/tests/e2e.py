@@ -878,9 +878,13 @@ try:
             check(pl.locator("[data-kind=upd] .scard").count() == 1 and "5 → 6" in pl.inner_text("[data-kind=upd]"), "lista de Atualizacoes mostra Driftmania 5 -> 6")
             check(pl.evaluate("getComputedStyle(document.querySelector('[data-kind=upd] .thumb')).imageRendering") in ("pixelated", "crisp-edges"), "capa da atualizacao nitida")
             pl.wait_for_timeout(400); pl.screenshot(path=str(SHOTS / "34-loja-atualizacoes.png"))
+            pl.reload(); pl.wait_for_selector(".tab[data-go=busca] .tbadge", timeout=8000)
+            check(pl.inner_text(".tab[data-go=busca] .tbadge") == "1", "selo na aba Busca com 1 atualizacao pendente")
+            pl.wait_for_selector("[data-kind=upd] [data-updone]", timeout=20000)
             gd = pl.evaluate("fetch('/api/store/updates',{headers:{'X-PC':'1'}}).then(r=>r.json()).then(j=>j.items[0].game_id)")
             pl.click("[data-updall]"); pl.wait_for_selector("text=Seus jogos estão na versão mais nova", timeout=10000)
             check("1 jogo atualizado" in pl.inner_text("#toast"), "Atualizar todos atualiza e avisa")
+            check(pl.locator(".tab[data-go=busca] .tbadge").count() == 0, "selo some depois de atualizar")
             check(pl.evaluate("fetch('/api/games',{headers:{'X-PC':'1'}}).then(r=>r.json()).then(j=>j.games.filter(g=>g.id==='%s').length)" % gd) == 1, "jogo atualizado continua o mesmo (mesmo id)")
             pl.screenshot(path=str(SHOTS / "35-loja-atualizado.png"))
             # filtro Melhores (top 50 da Lexaloffle) na biblioteca, na ordem do ranking

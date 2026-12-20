@@ -768,3 +768,16 @@ o que fez, como, problemas, próximo passo) e faça commit.
   "A escolhe, B volta" na navegacao com controle fisico ficou (sao os botoes do controle de verdade).
 - e2e 256 OK / 0 FALHA; API 69 OK. Prova visual dos 2 estilos, invertido e turbo (botoes_shots.py).
 - Bloco 03d75b5: instalador 20 OK; tarball conferido (TODOS OK).
+
+### 2026-12-20 14:11 - Igor: procurar atualizacoes de jogos todo dia as 3h da madrugada
+- Servidor: thread "atualizacoes-3h" (so na imagem Docker: PICO_UPDATES_DAILY=1, PICO_UPDATES_AT=03:00, PICO_TZ=America/Bahia).
+  Calcula o proximo 03:00 no fuso do Igor (next_daily), dorme em pedacos de ate 5 min (aguenta acerto do relogio) e roda a
+  mesma procura da Loja (compara cada jogo com a Lexaloffle). Resultado fica em data/atualizacoes.json como antes.
+- requirements: tzdata (fuso dentro do conteiner slim); sem os dados de fuso, usa UTC-3 (Bahia nao tem horario de verao).
+- Abrir a Loja so procura de novo se a ultima procura tiver mais de 26 h (antes 6 h): a das 3h cuida; se a VM estava
+  desligada as 3h, abrir a Loja procura.
+- Aviso na tela: selo vermelho com o numero na aba Busca (so quem tem acesso a Loja), via /api/store/updates?peek=1
+  (so olha, nunca comeca procura). Some quando atualiza. A procura so AVISA; atualizar continua sendo escolha do Igor.
+- Testes: pytest 70 OK (proximo 03:00 em varios horarios e virada de ano, fuso, procura sem abrir a Loja, peek nao procura).
+  Prova real da thread: marcada para o minuto seguinte, disparou na hora (diaria.py).
+- e2e 258 OK / 0 FALHA (novos: selo na aba Busca aparece com 1 e some ao atualizar).

@@ -19,7 +19,7 @@ import tempfile
 import threading
 import time
 import zipfile
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from flask import Flask, Response, abort, g, jsonify, request, send_file, send_from_directory, session
@@ -81,6 +81,25 @@ CREATE TABLE IF NOT EXISTS save_backups(
 """
 
 
+def local_tz(name):
+    """Fuso pelo nome (zoneinfo/tzdata); sem os dados de fuso, usa UTC-3 (o fuso do Igor nao tem horario de verao)."""
+    try:
+        from zoneinfo import ZoneInfo
+        return ZoneInfo(name)
+    except Exception:
+        return timezone(timedelta(hours=-3))
+
+
+def next_daily(now_ts, hhmm, tz):
+    """Proximo horario hh:mm (no fuso tz) depois de now_ts, em segundos desde 1970."""
+    h, m = (int(x) for x in hhmm.split(":"))
+    now = datetime.fromtimestamp(now_ts, tz)
+    t = now.replace(hour=h, minute=m, second=0, microsecond=0)
+    if t <= now:
+        t = (t + timedelta(days=1)).replace(hour=h, minute=m)
+    return t.timestamp()
+
+
 def create_app(config=None):
     app = Flask(__name__, static_folder=None)
     cfg = {
@@ -92,7 +111,10 @@ def create_app(config=None):
         "BBS_FETCH": None,                                       # testes trocam a funcao que busca na Lexaloffle
         "UPDATES_SYNC": False,                                   # testes: procurar atualizacoes sem thread
         "UPDATES_PAUSE": 0.3,                                    # pausa entre perguntas a Lexaloffle (gentileza com o site)
-        "UPDATES_MAX_AGE": 6 * 3600,                             # refaz a procura sozinho depois disso
+        "UPDATES_MAX_AGE": 26 * 3600,                            # abrir a Loja refaz a procura se a das 3h nao rodou (VM desligada)
+        "UPDATES_DAILY": os.environ.get("PICO_UPDATES_DAILY", "0") == "1",   # procura diaria (ligada na imagem Docker)
+        "UPDATES_AT": os.environ.get("PICO_UPDATES_AT", "03:00"),           # hora da procura diaria (pedido do Igor: 3h)
+        "TZ": os.environ.get("PICO_TZ", "America/Bahia"),                   # fuso do Igor (UTC-3, sem horario de verao)
         "TOP_SYNC": False,                                       # testes: buscar o ranking "Melhores" sem thread
         "TOP_MAX_AGE": 12 * 3600,                                # ranking "Melhores" da Lexaloffle e buscado de novo depois disso
         "WATCH": os.environ.get("PICO_WATCH", "0") == "1",       # vigia a pasta de cartuchos (ligado na imagem Docker)
@@ -985,13 +1007,24 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
             with upd_lock:
                 upd["running"] = False
 
+    def start_daily_check():
+        """Procura de atualizacoes das 3h: so comeca se nao houver outra rodando. Devolve True se comecou."""
+        with upd_lock:
+            if upd["running"]:
+                return False
+            upd.update(running=True, done=0, total=0)
+        app.logger.info("atualizacoes: procura diaria comecou")
+        run_check(bbs_fetch())
+        return True
+
     @app.get("/api/store/updates")
     def store_updates():
         need_store()
         force = request.args.get("force") == "1"
+        peek = request.args.get("peek") == "1"            # so olhar (selo na aba Busca): nunca comeca uma procura
         start = False
         with upd_lock:
-            if not upd["running"] and (force or time.time() - upd["checked_at"] > app.config["UPDATES_MAX_AGE"]):
+            if not peek and not upd["running"] and (force or time.time() - upd["checked_at"] > app.config["UPDATES_MAX_AGE"]):
                 upd.update(running=True, done=0, total=0)
                 start = True
         if start:
@@ -1642,6 +1675,19 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
                     app.logger.warning("vigia da pasta: %s", e)
                 time.sleep(app.config["WATCH_INTERVAL"])
         threading.Thread(target=watcher, name="vigia-cartuchos", daemon=True).start()
+    if app.config["UPDATES_DAILY"]:
+        def daily():
+            tz = local_tz(app.config["TZ"])
+            while True:
+                alvo = next_daily(time.time(), app.config["UPDATES_AT"], tz)
+                while time.time() < alvo:                  # dorme em pedacos: aguenta o relogio da VM sendo acertado
+                    time.sleep(min(300, max(1, alvo - time.time())))
+                try:
+                    start_daily_check()
+                except Exception as e:
+                    app.logger.warning("atualizacoes (diaria): %s", e)
+        threading.Thread(target=daily, name="atualizacoes-3h", daemon=True).start()
+    app.start_daily_check = start_daily_check          # testes
     return app
 
 

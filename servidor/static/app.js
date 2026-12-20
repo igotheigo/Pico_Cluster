@@ -350,12 +350,24 @@
     if (!$('.nav')) {
       $('#app').innerHTML = '<nav class="nav glass" aria-label="Principal"><div class="brand"><div class="logo-mark"><i></i><i></i><i></i><i></i></div>PicoCluster</div><div class="tabs" id="tabs"></div></nav><main class="page" id="page"></main><div id="layer"></div>';
     }
-    $('#tabs').innerHTML = tabs.map(function (t) { return '<button class="tab" data-go="' + t[0] + '"' + (t[0] === view ? ' aria-current="page"' : '') + '><svg class="ti" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[t[0]] + '</svg><span>' + t[1] + '</span></button>'; }).join('');
+    $('#tabs').innerHTML = tabs.map(function (t) { return '<button class="tab" data-go="' + t[0] + '"' + (t[0] === view ? ' aria-current="page"' : '') + '><svg class="ti" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[t[0]] + '</svg><span>' + t[1] + '</span>' + (t[0] === 'busca' && S.updCount ? updBadgeHtml() : '') + '</button>'; }).join('');
     var page = $('#page'); page.dataset.view = view;
     var fn = { lobby: viewLobby, biblioteca: function (p) { viewLibrary(p, 'all'); }, busca: function (p) { viewLibrary(p, 'search'); }, favoritos: function (p) { viewLibrary(p, 'fav'); }, admin: viewAdmin, ajustes: viewSettings }[view] || viewLobby;
     fn(page);
   }
 
+  /* selo na aba Busca: quantos jogos tem atualizacao na Loja (a procura roda sozinha todo dia as 3h, no servidor) */
+  function updBadgeHtml() { return '<b class="tbadge" aria-label="' + S.updCount + ' atualização(ões) na Loja">' + (S.updCount > 99 ? '99+' : S.updCount) + '</b>'; }
+  function setUpdBadge(n) {
+    S.updCount = n || 0;
+    var tab = document.querySelector('.tab[data-go=busca]'); if (!tab) return;
+    var b = tab.querySelector('.tbadge'); if (b) b.remove();
+    if (S.updCount) tab.insertAdjacentHTML('beforeend', updBadgeHtml());
+  }
+  function peekUpd() {
+    if (!S.user || !S.user.can_store) return;
+    api('/api/store/updates?peek=1').then(function (r) { setUpdBadge(r.items.length); }).catch(function () {});
+  }
   var topRetry = 0;
   function loadGames() {
     return Promise.all([api('/api/games'), api('/api/collections')]).then(function (r) {
@@ -516,7 +528,7 @@
         '<div class="row-scroll store-row">' + u.items.map(updCard).join('') + '</div></section>';
     }
     function loadUpd(force) {
-      return api('/api/store/updates' + (force ? '?force=1' : '')).then(function (r) { S.store.upd = r; })
+      return api('/api/store/updates' + (force ? '?force=1' : '')).then(function (r) { S.store.upd = r; if (!r.running) setUpdBadge(r.items.length); })
         .catch(function (e) { S.store.upd = { error: e.message, items: [] }; })
         .then(function () {
           if (shown === '' && box.isConnected && !updBusy) home();
@@ -535,6 +547,7 @@
         u.items = u.items.filter(function (x) { return x !== it; });
         var c = box.querySelector('[data-upd="' + gid + '"]'); if (c) c.remove();
         var pill = box.querySelector('[data-kind=upd] .pill'); if (pill) pill.textContent = u.items.length;
+        setUpdBadge(u.items.length);
         markInstalled(it.lid_new, r.game_id);
         return true;
       });
@@ -622,6 +635,7 @@
           S.store.upd.items = S.store.upd.items.filter(function (x) { return x.lid_new !== lid; });
           gone.forEach(function (x) { var c = box.querySelector('[data-upd="' + x.game_id + '"]'); if (c) c.remove(); });
           var pill = box.querySelector('[data-kind=upd] .pill'); if (pill) pill.textContent = S.store.upd.items.length;
+          setUpdBadge(S.store.upd.items.length);
         }
         toast(r.status === 'repetido' ? '"' + r.title + '" já estava na biblioteca.' : label === 'Atualizar' ? '"' + r.title + '" foi atualizado. Saves e tempo de jogo continuam.' : '"' + r.title + '" entrou na biblioteca.');
         return loadGames();
@@ -1500,6 +1514,7 @@
       window.PicoMusic.setEnabled(!!S.user && S.prefs.music !== false);
       if (!S.user) return renderAuth();
       return loadGames().then(function () {
+        peekUpd();
         var O = window.PicoOffline, semRede = !O.online() && Object.keys(O.list()).length;   // sem internet: abre direto nos jogos guardados
         if (!location.hash || location.hash === '#/' || (semRede && location.hash === '#/lobby')) history.replaceState(null, '', semRede ? '#/biblioteca' : '#/lobby');
         onRoute();
