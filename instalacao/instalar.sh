@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=b27471f48de5650963acb75f76bc41842b379528
+REV=1b03ce237b3edc7d64712d3ace929a21b909513d
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
@@ -42,12 +42,12 @@ cat > "$TMP/manifest" <<'MANIFESTO'
 4f1999d10c82393ca51c3be447864f77faa17fe06b56ffc898aa0869a338ba14  Dockerfile
 8fd4a1d17c64d1757bbbbb883a310e7cab1fb6449b4e4732281bb2dd7652c48e  app.py
 cc6a940676088b826663d9d3f49ea69eb7b30b9424f2a5eaf18601b3fc9f64bf  bbs.py
-86f4c9c8b1554a4d7f462afd715bb864267f5e66e0a3b6a47a57f15ec4ca2440  cartinfo.py
+528bf748655cf30e1b660239d76c4102d694cc847a8d9d678854716d88f93401  cartinfo.py
 f0b8db947580d2f57e196f6b7983c567085964aa67f7aeeed0dfa5670e686582  pc/__init__.py
 ae58c69c5e390761bd86c0743e465a0e50edfdfd2dbfab31467d239f8f471ece  pc/admin.py
 afdf9da93b1e419b80ab36dad4eff3dc60fe1a52ea03bc0932f949f288d7e3ae  pc/banco.py
 9d288027653b7546e8468612e0e490ebebfca85461a0e4872887f8fda41d5b97  pc/biblioteca.py
-03fe9ee23dc110d147d365c248b03a099414303c66d1b06be725785421f87ced  pc/comum.py
+fcbcb7c2cf0e8b951d644abcefdcb172fa10f0e9fe823e859934b2ac9231319b  pc/comum.py
 f7000d73bbdf80c47247e3b61f30efc9a36e80d0032f1b7294745f31d36b3e5b  pc/contas.py
 187b9e04173f446b594984ffbe75d75baa6d6804f749c845ac991007b8103f18  pc/inicio.py
 91ecb6a22dc229528ab140e5e849f24f181f5016351abfe637226a18c0f634bf  pc/jogar.py
@@ -60,7 +60,7 @@ c391d5db196a50e81b6ce7a9fdeba333ef3a9f44e61611abe7490c96f17ca591  requirements.t
 bde271885171616e923ea225fe7ed051084a26466222a48ad7a37bd6ae032fd9  static/app/admin.js
 4785fe55ebcbd0241aaa08addcbb70406feb42aab0f7f1e98168c70f96ddec58  static/app/ajustes.js
 0f2a02619fffb56dba9e75410c12e5a703ee0fb3af2d0eb3e9927b8ed78af790  static/app/biblioteca.js
-b3897595c66765d2bcacf685b4b6e4fce1551e56094bac1ec4cc013bdd9f2a40  static/app/casca.js
+a74dba2ca9a1631a895f6b81da713b07283821d348b614a36194addf5accfb85  static/app/casca.js
 cc47b52882bfa6e5d8ef2d7506fc4c031079708196dc930d00fedf215c2e3dcf  static/app/cenas.js
 d01dbefcae7b51f4c670511de64d72f7306145b423bb478a6b5ba0351fefc311  static/app/cliques.js
 3dd50ea8a9afc978c2d0bc17ec8d16b891b5fcff06ab2f5b150e87ce4853721f  static/app/inicio.js

@@ -942,3 +942,4 @@ apagar os cartuchos ruins.
 - Tag automatica "multi" = filtro "Vários cartuchos" (chips da biblioteca e ficha do jogo). META_V 7 (a releitura e a
   mesma da do bloco anterior: quem ainda nao rodou b27471f rele uma vez so).
 - Testes: cartinfo (7 sim, 11 nao), API 131 OK, e2e 317 OK / 0 FALHA (filtro com 3 jogos na parte "grande").
+- Bloco 1b03ce2: instalador 22 OK; tarball conferido (TODOS OK).
