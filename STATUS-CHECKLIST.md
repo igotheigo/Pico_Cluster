@@ -33,7 +33,7 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Leitor de musicas dos cartuchos no lobby | FEITO | sintetizador proprio (8 ondas, efeitos, loop); mini-player de vidro; comeca no 1o toque; pausa no jogo |
 | Botoes turbo | FEITO | Aᵗ verde, Bᵗ amarelo; desligado / A, B + turbo / so turbo (com aviso); ~10 Hz |
 | Filtros CRT / suavizacao | FEITO | WebGL: CRT (curvatura, scanlines, mascara RGB, vinheta) e Suave (Scale2x/EPX 2x = 4x) |
-| Save compativel entre nucleos | FEITO | save do jogo (cartdata) no formato do PICO-8, continua entre FAKE-08 e Retro8 (testado); com o nativo: a confirmar com save real |
+| Save compativel entre nucleos | FEITO | save do jogo (cartdata) no formato do PICO-8. Nativo <-> FAKE-08: Igor confirmou com jogo real (20/12). FAKE-08 <-> Retro8: teste automatico (e2e nucleos); Igor nao conseguiu testar no Retro8 (poucos jogos rodam nele) |
 | Integracao com o BBS da Lexaloffle | FEITO | Loja dentro da aba Busca (Melhores/Novos/busca, Adicionar/Atualizar), permissao por usuario (diario 19:25) |
 | Nome real do jogo lido do cartucho | FEITO | titulo e autor das 2 primeiras linhas do codigo (.p8 e .p8.png, 3 formatos); sem titulo -> nome do arquivo; admin pode renomear (titulo e autor). Ler o nome desenhado no rotulo / consultar o BBS: DISPENSADO pelo Igor 20/12 |
 | Backup/exportacao de saves | FEITO | ZIP por usuario (sem WebDAV) |

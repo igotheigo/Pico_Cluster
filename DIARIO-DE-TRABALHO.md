@@ -837,3 +837,4 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - Testes: API 70 OK; e2e 270 OK / 0 FALHA (novos no offline: toque entra, gesto de voltar sai e o toque seguinte volta, sair
   do jogo continua, chave em Ajustes desliga, navegador comum nao entra sozinho).
 - Bloco 1774b20: instalador 20 OK; tarball conferido (TODOS OK).
+- 17:24 Igor: saves entre o PICO-8 nativo e o FAKE-08 funcionando (jogo real). Checklist: item do save entre nucleos marcado [x]. Retro8 ele nao conseguiu testar; FAKE-08 <-> Retro8 segue coberto pelo teste automatico.
