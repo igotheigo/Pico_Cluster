@@ -70,3 +70,4 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Jogos feitos no PICO-8 mais novo | alguns abrem com erro de sintaxe na 0.2.5g; resolve atualizando para 0.2.7 |
 
 | Temas extras Candy e Sun (pedido do Igor 21:05) | FEITO | cenas animadas no #scene; Branco corrigido para o modo escuro forcado do celular |
+| Outros emuladores com save state | PARCIAL | FAKE-08 FEITO (escolha por jogo, 4 espacos + automatico, continuar de onde parou); Open8 e Retro8 a seguir |
