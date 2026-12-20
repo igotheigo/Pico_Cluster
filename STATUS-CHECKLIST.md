@@ -58,7 +58,7 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Avaliacao de compatibilidade por emulador | FEITO | 🤔 Nao testado, 😵 Nao funciona, 😕 Funciona com falhas (+ observacao), 😄 Perfeito; selo, filtro |
 | Papel Curador | FEITO | avalia compatibilidade; sem poderes de admin |
 | Cartucho substituido continua o mesmo jogo | FEITO | mesmo caminho, arquivo movido ou versao nova com mesmo titulo; saves/favoritos/colecoes ficam |
-| Filtro "Melhores" e Loja com Melhores/Novos | PARCIAL | Loja com Melhores/Novos FEITA; falta o filtro "Melhores" na biblioteca (parte 2) |
+| Filtro "Melhores" e Loja com Melhores/Novos | FEITO | Loja com Melhores/Novos/Atualizacoes + filtro Melhores (top 50) na biblioteca |
 | Filtros novos | FALTA | LCD, Game Boy verde, Brilho, So linhas; depois Suave HD (xBR), CRT arcade/NTSC |
 
 ## Pendencias anotadas

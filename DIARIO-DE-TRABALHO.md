@@ -432,3 +432,15 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - e2e (retrato e paisagem): sem botao de pausa no canto; Start do lado direito sem encostar em A/B/turbo; segura 64 e solta zera;
   nao fica em cima do jogo na paisagem. Instalador fixado em 2dc9571.
 - PENDENTE ainda: Into Ruins precisa do PICO-8 0.2.7 (subir pico-8_0.2.7_amd64.zip em /root/media e rodar o bloco).
+
+### 2026-12-19 21:35 - LOJA parte 2: filtro "Melhores" na biblioteca - FEITO (bloco 4ee0016)
+- Igor escolheu: so os 50 primeiros dos destaques ("featured") da Lexaloffle = 2 paginas.
+- Servidor: ranking guardado em data/melhores.json, buscado de novo a cada 12 h em segundo plano (ao abrir a biblioteca; se falhar,
+  tenta de novo em 30 min). /api/games e /api/games/<id> devolvem "top" (posicao 1-50 ou null) e /api/games devolve top.running.
+  Casamento: nome do arquivo = id da Lexaloffle > mesmo nome-base em outra versao > titulo igual (so se houver UM jogo com o titulo).
+- Tela: chip "🏆 Melhores N" antes das outras tags (so aparece se algum jogo bater); com ele ligado, a biblioteca fica na ordem do
+  ranking e cada cartao ganha a posicao (1º, 2º...) em selo dourado no canto (a carinha de compatibilidade desce). Tela do jogo:
+  "🏆 Nº entre os Melhores da Lexaloffle". Enquanto o servidor busca, o app pega de novo em 4 s e redesenha (evento pc-games).
+- Testes: unitarios nunca falam com o site real (bbs._get trocado); 2 novos (top 50, Lexaloffle fora do ar). e2e: chip com 2 jogos,
+  ordem e selos, linha na tela do jogo. Instalador fixado em 4ee0016.
+- Loja COMPLETA (partes 1 e 2). Pendente: Into Ruins precisa do PICO-8 0.2.7; vibracao; cobrar teste de mouse/teclado; filtros novos.
