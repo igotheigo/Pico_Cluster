@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=0082a5da383e342c6ae86381c855bfcb8805e9dc
+REV=2c53c2725116b0f999cd74ecb2209c45ad917c19
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
@@ -43,7 +43,7 @@ ea00d9ae351efbe6297212b19c9e3ae32ec29c63bb535a270cbf741015310ad6  static/app.css
 50befccde5888493c0ca80a3662ebce72846fe42ab5694b9fe9fb770659f5d5a  static/app.js
 b3564bc6ba9493d483ac7290c2d0114fb68b7c9c0dc73e8ee100427d64f77b9c  static/awake.mp4
 5f02a2686bf765a25a2f1107c9171b288cb92a3d5a11c2b8eadee610f48015e0  static/awake.webm
-f943bf7035a4bf7966e6eb18330230f90618012000e3787f0167b99d2af3b72d  static/filters.js
+4b52f2f4e47b050d37c146022844e2e4dd6ca46c85e65a7cc733c853d3564242  static/filters.js
 6f4bf0ae5ede70f7b7fc6424f19400fe95db86bbe00bd55cf2cb6e9447d2c7d6  static/index.html
 2e2329734b51e96d1473d654bc2cb1a475c67f95380f95254fac1cacecedc56e  static/music.js
 6da2ab25ca622e770cacac410894bda9a6b4d05564b5389e4c67b2ff2c599279  static/player.js
