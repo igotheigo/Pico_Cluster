@@ -581,3 +581,29 @@ o que fez, como, problemas, próximo passo) e faça commit.
   (o caminho .p8 roda o arquivo como Lua puro). Nao e libretro: precisaria de um frontend proprio (SDL3 no navegador).
 - Conclusao: ligar agora daria jogos mudos e sem save. Perguntei ao Igor se pula para o Retro8 (core libretro, entra no mesmo
   corehost.js do FAKE-08, tem som e musica basicos, GPLv3, sem save state) ou se para nos emuladores.
+
+### 2026-12-20 08:20 - Etapa 4: Retro8 integrado - FEITO (bloco f055735)
+- Igor escolheu pular o Open8 e ir para o Retro8.
+- Retro8 (GPLv3, github.com/libretro/retro8 em ddc06a1) e nucleo libretro: entra no MESMO corehost.js do FAKE-08.
+  nucleos/build_retro8.sh compila para WebAssembly (emsdk 4.0.10 reinstalado em /home/claude/ferramentas/emsdk;
+  o antigo sumiu com o scratchpad). Binario 329 KB + licenca + BUILDINFO com o link do codigo-fonte (exigencia da GPL).
+- nucleos/patch_retro8.py (5 remendos, todos com teste):
+  1) time()/t() devolvia sempre 0 no libretro -> conta pelo quadro.
+  2) cartdata/dget/dset eram de mentira (nao guardavam e cortavam fracao) -> numero 16.16 em 0x5e00 e arquivo
+     /user_data/cdata/<id>.p8d.txt no formato do PICO-8/FAKE-08 (dget devolve inteiro como "2", nao "2.0").
+  3) pc_flush_cartdata() (o PicoCluster chama a cada 3 s, como no FAKE-08).
+  4) .p8.png com codigo em texto puro (formato legado) fechava o nucleo (assert) -> le o texto.
+  5) formato ":c:": usava o tamanho do codigo descomprimido como se fosse o comprimido (podia cortar o codigo).
+- corehost.js: taxa de som lida do nucleo (Retro8 44100 Hz, FAKE-08 22050 Hz); Retro8 le A=O e B=X (mapa proprio);
+  o .p8 vai com zero no fim (o Retro8 le como texto).
+- app.py CORES/CORE_JS + retro8; app.js: "Retro8" no seletor Emulador com aviso "Sem save state; som mais simples";
+  player.js: save state so no FAKE-08 (o Retro8 nao tem: o menu Home esconde a faixa).
+- e2e_fixture.png_cart(): gera .p8.png de verdade nos 3 formatos (pxa so com literais - conferido com o decodificador
+  oficial da Lexaloffle; ":c:"; texto). Abrem no Retro8 e no FAKE-08.
+- Achado no teste: carregar um save state tambem volta o cartdata da memoria para o daquele momento (normal).
+- Estrelas do tema PicoCluster: a velocidade era por quadro (em aparelho lento andavam devagar) -> agora por tempo.
+- Testes do e2e mais tolerantes ao navegador de teste lento (apertos de 170 ms, assistente espera soltar 400 ms).
+- PROXIMO: Igor instalar o bloco, testar jogos no Retro8 e avaliar; pendencias de sempre (vibracao, Into Ruins 0.2.7,
+  pausa no nativo, touch como mouse, remapear com controle real).
+- Testes: e2e 223 OK / 0 FALHA (novos: Retro8 abre, ~60 qps, controle, som 44100, menu pausa sem save states, save do jogo
+  continua do FAKE-08 para o Retro8, .p8.png pxa/:c:/texto nos 2 nucleos); API 112; instalador 20. Bloco f055735 (22 arquivos).
