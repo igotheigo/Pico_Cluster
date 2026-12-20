@@ -1355,7 +1355,17 @@
       window.PicoMusic.setEnabled(!!S.user && S.prefs.music !== false);
       if (!S.user) return renderAuth();
       return loadGames().then(function () { if (!location.hash || location.hash === '#/') history.replaceState(null, '', '#/lobby'); onRoute(); });
-    }).catch(function (e) { $('#app').innerHTML = '<div class="center-wrap"><div class="login-card glass glass-thick"><h2>Sem conexão com o servidor</h2><p class="muted">' + esc(e.message) + '</p><button class="btn primary" onclick="location.reload()">Tentar de novo</button></div></div>'; });
+    }).catch(function (e) {
+      var rede = !navigator.onLine || e instanceof TypeError;   // fetch sem rede da TypeError ("Failed to fetch")
+      $('#app').innerHTML = '<div class="center-wrap"><div class="login-card glass glass-thick"><h2>Sem conexão com o PicoCluster</h2><p class="muted">' +
+        (rede ? 'Confira a internet e se o Tailscale está ligado neste aparelho. Assim que a conexão voltar, o PicoCluster abre sozinho.' : esc(e.message)) +
+        '</p><button class="btn primary" onclick="location.reload()">Tentar de novo</button></div></div>';
+      if (rede) addEventListener('online', function () { location.reload(); }, { once: true });
+    });
+  }
+  /* modo offline (passo 2): instalar como app. O navegador so aceita no endereco https. */
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () { /* ok: segue como site */ }); });
   }
   var pl = document.createElement('div'); pl.id = 'player'; pl.innerHTML = playerHtml(); document.body.appendChild(pl);
   window.PicoPlayer.init(api, toast); window.PicoPlayer.wire(); window.PicoPlayer.applyDev();

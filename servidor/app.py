@@ -1600,6 +1600,16 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
     def index():
         return send_from_directory(HERE / "static", "index.html", max_age=0)
 
+    @app.get("/manifest.webmanifest")
+    def manifest():   # modo offline: o navegador le isto para "instalar como app"
+        return send_from_directory(HERE / "static", "manifest.webmanifest", max_age=0, mimetype="application/manifest+json")
+
+    @app.get("/sw.js")
+    def service_worker():   # na raiz para valer para o site todo (escopo "/")
+        r = send_from_directory(HERE / "static", "sw.js", max_age=0, mimetype="text/javascript")
+        r.headers["Cache-Control"] = "no-cache"
+        return r
+
     @app.get("/static/<path:name>")
     def static_files(name):
         if name.endswith(".wasm"):   # o navegador so compila WebAssembly em streaming com o tipo certo

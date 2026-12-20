@@ -1121,3 +1121,18 @@ def test_save_states(env):
     ana, _ = login(app, "ana", "senha123")
     assert ana.get("/api/games/%s/states?core=fake08" % g).get_json()["slots"] == {}
     assert ana.get("/api/games/%s/states/auto?core=fake08" % g).status_code == 404
+
+
+def test_pwa_manifest_and_sw(env):
+    app, c, tmp = env
+    anon = app.test_client()                         # sem login: o navegador busca isto antes de entrar
+    m = anon.get("/manifest.webmanifest")
+    assert m.status_code == 200 and m.mimetype == "application/manifest+json"
+    j = m.get_json(force=True)
+    assert j["display"] == "standalone" and j["start_url"].startswith("/") and {"192x192", "512x512"} <= {i["sizes"] for i in j["icons"]}
+    assert any(i.get("purpose") == "maskable" for i in j["icons"])
+    for i in j["icons"]:
+        r = anon.get(i["src"]); assert r.status_code == 200 and r.data[:8] == b"\x89PNG\r\n\x1a\n"
+    sw = anon.get("/sw.js")
+    assert sw.status_code == 200 and "javascript" in sw.mimetype and sw.headers["Cache-Control"] == "no-cache" and "pc-casca-" in sw.get_data(as_text=True)
+    assert 'rel="manifest"' in anon.get("/").get_data(as_text=True)
