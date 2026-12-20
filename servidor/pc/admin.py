@@ -78,10 +78,13 @@ def registrar(ctx):
         binp = Path(app.config["BIN"])
         ex = data / "exports"
         size = sum(f.stat().st_size for f in ex.rglob("*") if f.is_file())
-        return jsonify({"pico8": (binp / "pico8").is_file(), "pico8_dat": (binp / "pico8.dat").is_file(), "pico8_version": pico8_version(),
+        vs = ctx.versoes()
+        return jsonify({"pico8": bool(vs), "pico8_dat": bool(vs) and all((v["dir"] / "pico8.dat").is_file() for v in vs), "pico8_version": pico8_version(),
+                        "pico8_versions": [{"ver": v["ver"], "arq": v["arq"], "dat": (v["dir"] / "pico8.dat").is_file(),
+                                            "pronto": ctx.comando_pico8(v) is not None} for v in vs],
                         "carts_dir": str(app.config["CARTS"]), "carts_dir_ok": Path(app.config["CARTS"]).is_dir(),
                         "games": db().execute("SELECT COUNT(*) c FROM games WHERE present=1").fetchone()["c"],
-                        "exports": len([d for d in ex.iterdir() if d.is_dir()]), "exports_bytes": size})
+                        "exports": len(list(ex.rglob("game.html"))), "exports_bytes": size})
 
     @app.post("/api/admin/clear-cache")
     def admin_clear_cache():

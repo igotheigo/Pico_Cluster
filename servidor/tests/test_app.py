@@ -689,7 +689,7 @@ def test_replaced_file_same_name_keeps_game_and_user_data(env):
     c.put("/api/collections/%d/games/%s" % (cid, g), headers=H)
     c.put("/api/games/%s/compat" % g, json={"level": "perfeito"}, headers=H)
     c.post("/api/games/%s/export" % g, headers=H)
-    assert (tmp / "data" / "exports" / g / "game.html").is_file()
+    assert len(list((tmp / "data" / "exports").glob("*/%s/game.html" % g))) == 1   # exports/<versao do PICO-8>/<jogo>
     old_v = [x for x in c.get("/api/games").get_json()["games"] if x["id"] == g][0]["v"]
     f.write_text(_p8("racer turbo", "v=2 cartdata('r')"))           # versao nova, mesmo nome de arquivo
     os.utime(f, (9, 9))
@@ -700,7 +700,7 @@ def test_replaced_file_same_name_keeps_game_and_user_data(env):
     assert me[0]["v"] != old_v and me[0]["compat"]["nativo"]["level"] == "perfeito"
     assert c.get("/api/games/%s/save" % g).get_json()["exists"]
     assert c.get("/api/collections").get_json()["collections"][0]["games"] == [g]
-    assert not (tmp / "data" / "exports" / g).exists()               # exportacao antiga apagada
+    assert not list((tmp / "data" / "exports").glob("*/" + g))          # exportacao antiga apagada (todas as versoes)
     assert len([x for x in games if x["title"].startswith("Racer")]) == 1   # ("Pico Racer" do fixture e outro jogo)
 
 
@@ -1180,3 +1180,56 @@ def test_daily_update_check_at_3am(env):
     assert [x["lid_new"] for x in j["items"]] == ["driftmania-9"] and j["checked_at"] > 0 and not j["running"]
     n = len(calls)
     c.get("/api/store/updates"); assert len(calls) == n                 # abrir a Loja depois nao procura de novo
+
+
+def test_varias_versoes_do_pico8(env, tmp_path):
+    """Mais de uma versao do PICO-8 na VM (pedido do Igor): a mais nova e o "nativo"; as outras aparecem como "p8-<versao>";
+    a versao de ARM (PocketCHIP) exporta pelo tradutor qemu-arm (aqui, um falso que so anota e roda o programa)."""
+    from pc.pico8 import chave
+    assert sorted(["0.2.6", "0.2.10", "0.2.5g", "0.2.6b", "0.2.5c"], key=chave) == ["0.2.5c", "0.2.5g", "0.2.6", "0.2.6b", "0.2.10"]
+    _, _, tmp = env
+    b = tmp_path / "bin2"
+    for ver, arq in (("0.2.5g", "amd64"), ("0.2.6b", "armhf")):
+        d = b / ver; d.mkdir(parents=True)
+        exe = d / "pico8"
+        exe.write_text('#!/bin/bash\nfor a in "$@"; do [ "$a" = "-export" ] && X=1; done\n'
+                       'if [ -n "$X" ]; then echo \'<html><script src="game.js"></script></html>\' > "$PWD/game.html"; echo "js %s" > "$PWD/game.js"; fi\n' % ver)
+        exe.chmod(0o755); (d / "pico8.dat").write_text("dat"); (d / "ARQ").write_text(arq + "\n")
+    log = tmp_path / "qemu.log"
+    q = tmp_path / "qemu-arm-falso"
+    q.write_text('#!/bin/bash\necho "$@" >> %s\n[ "$1" = "-L" ] || exit 9\nshift 2\nexec "$@"\n' % log); q.chmod(0o755)
+    app = create_app({"DATA": str(tmp / "data2"), "CARTS": str(tmp / "carts"), "BIN": str(b), "TESTING": True, "QEMU_ARM": str(q)})
+    c = app.test_client(); setup_admin(c)
+    st = c.get("/api/state").get_json()
+    assert st["pico8_version"] == "0.2.6b"
+    assert st["pico8_versions"] == [{"id": "nativo", "ver": "0.2.6b", "arq": "armhf"}, {"id": "p8-0.2.5g", "ver": "0.2.5g", "arq": "amd64"}]
+    adm = c.get("/api/admin/status").get_json()
+    assert adm["pico8"] and adm["pico8_dat"] and [(v["ver"], v["pronto"]) for v in adm["pico8_versions"]] == [("0.2.6b", True), ("0.2.5g", True)]
+    g = _gid_by_title(c, "Pico Racer")[0]
+    assert c.get("/api/games/%s" % g).get_json()["exported"] is False
+    assert c.post("/api/games/%s/export" % g, headers=H).status_code == 200
+    assert c.get("/frame/game.js?g=" + g).get_data(as_text=True).strip() == "js 0.2.6b"      # padrao = a mais nova (ARM)
+    assert log.read_text().startswith("-L /usr/arm-linux-gnueabihf ") and log.read_text().count("-export") == 1
+    assert c.get("/frame/game.js?g=" + g).headers["Cache-Control"].startswith("no-cache") or "max-age=0" in c.get("/frame/game.js?g=" + g).headers["Cache-Control"]
+    # escolher a 0.2.5g para este jogo: exporta de novo com ela e o mesmo endereco passa a servir a 0.2.5g
+    assert c.put("/api/games/%s/state" % g, json={"core": "p8-0.2.5g"}, headers=H).status_code == 200
+    j = c.get("/api/games/%s" % g).get_json()
+    assert j["core"] == "p8-0.2.5g" and j["exported"] is False
+    assert c.post("/api/games/%s/export" % g, headers=H).status_code == 200
+    assert c.get("/frame/game.js?g=" + g).get_data(as_text=True).strip() == "js 0.2.5g"
+    assert "game.js?g=" + g in c.get("/frame/game.html?g=" + g).get_data(as_text=True)
+    assert log.read_text().count("-export") == 1                                                # amd64 nao usa o tradutor
+    assert sorted(p.parent.parent.name for p in (tmp / "data2" / "exports").glob("*/*/game.html")) == ["0.2.5g", "0.2.6b"]
+    # avaliacao de compatibilidade por versao; versao que nao existe e recusada
+    assert c.put("/api/games/%s/compat" % g, json={"core": "p8-0.2.5g", "level": "perfeito"}, headers=H).status_code == 200
+    assert c.get("/api/games/%s" % g).get_json()["compat"]["p8-0.2.5g"]["level"] == "perfeito"
+    assert c.put("/api/games/%s/state" % g, json={"core": "p8-9.9.9"}, headers=H).status_code == 400
+    # o outro usuario continua no padrao (cada um escolhe o seu)
+    c.post("/api/admin/users", json={"username": "ana", "password": "senha123"}, headers=H)
+    ana, _ = login(app, "ana", "senha123")
+    assert ana.get("/frame/game.js?g=" + g).get_data(as_text=True).strip() == "js 0.2.6b"
+    # cartucho com conteudo novo: apaga as exportacoes de todas as versoes
+    f = tmp / "carts" / "1234567.p8"
+    f.write_text("pico-8 cartridge\nversion 42\n__lua__\n-- pico racer\n-- by zep\nprint(2)\n"); os.utime(f, (7, 7))
+    c.post("/api/admin/scan", headers=H)
+    assert not list((tmp / "data2" / "exports").glob("*/" + g))

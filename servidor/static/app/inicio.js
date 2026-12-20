@@ -60,7 +60,7 @@
   function boot() {
     return api('/api/state').then(function (st) {
       S.setup = st.setup_needed; S.signup = st.signup_open; S.user = st.user;
-      setPico8Version(st.pico8_version);
+      setPico8Version(st.pico8_version, st.pico8_versions);
       if (S.user) { S.prefs = S.user.prefs || {}; window.PicoOffline.init(api, toast, function () {}, S.user.username); }
       applyPrefs();
       window.PicoMusic.setEnabled(!!S.user && S.prefs.music !== false);

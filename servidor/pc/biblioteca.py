@@ -128,7 +128,7 @@ def registrar(ctx):
                     c.execute("UPDATE games SET relpath=?, kind=?, size=?, mtime=?, sha=?, present=1 WHERE id=?",
                               (rel, kind, st.st_size, st.st_mtime, sha, gid))
                     if changed:   # conteudo novo: o HTML exportado antigo nao serve mais
-                        shutil.rmtree(ctx.export_dir(gid), ignore_errors=True)
+                        ctx.export_clear(gid)
                     if r["meta_v"] < META_V or changed:
                         title, author, tags = e["meta"] or cart_meta(p)
                         if r["title_manual"]:   # nome dado pelo admin fica; so as tags atualizam

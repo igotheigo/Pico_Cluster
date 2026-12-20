@@ -55,7 +55,7 @@ def registrar(ctx):
         game_row(gid)
         j = body()
         core = j.get("core", "nativo")
-        if core not in CORES:
+        if not ctx.core_ok(core):
             abort(400, "Emulador desconhecido.")
         level = j.get("level")
         note = re.sub(r"\s+", " ", str(j.get("note") or "")).strip()[:200]
@@ -176,7 +176,7 @@ def registrar(ctx):
             abort(400, "Status invalido.")
         notes = str(j["notes"])[:2000] if "notes" in j else (cur["notes"] if cur else "")
         core = j["core"] if "core" in j else ((cur["core"] if cur else "") or "nativo")
-        if core not in CORES:
+        if not ctx.core_ok(core):
             abort(400, "Emulador invalido.")
         db().execute("INSERT INTO user_games(user_id,game_id,favorite,status,notes,core) VALUES(?,?,?,?,?,?) "
                      "ON CONFLICT(user_id,game_id) DO UPDATE SET favorite=excluded.favorite,status=excluded.status,notes=excluded.notes,"

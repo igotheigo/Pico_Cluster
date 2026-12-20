@@ -111,7 +111,7 @@ def registrar(ctx):
         r = game_row(gid)
         ug = user_games_map(u["id"]).get(gid)
         j = game_json(r, ug, compat_map())
-        j["exported"] = ctx.export_ready(gid)
+        j["exported"] = ctx.export_ready(gid, ctx.versao_de(j["core"]))
         j["top"] = top_ranks(db().execute("SELECT id, relpath, title FROM games WHERE present=1").fetchall()).get(gid)
         return jsonify(j)
 

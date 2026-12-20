@@ -16,10 +16,6 @@ if docker compose version >/dev/null 2>&1 < /dev/null; then DC="docker compose"
 elif command -v docker-compose >/dev/null 2>&1; then DC="docker-compose"
 else echo "ERRO: docker compose nao encontrado. Nada foi alterado."; exit 1; fi
 if [ -d "$CARTS" ]; then :; else echo "ERRO: pasta de cartuchos $CARTS nao existe. Nada foi alterado."; exit 1; fi
-# usa o zip amd64 MAIS NOVO que achar (ex.: 0.2.7 ganha de 0.2.5g)
-ZIP=$(find /root "$MEDIA" -maxdepth 4 -name 'pico-8_*_amd64.zip' 2>/dev/null | sed 's#^\(.*/\)\(pico-8_[^/]*\)$#\2 \1\2#' | sort -V -k1,1 | tail -1 | cut -d' ' -f2-)
-if [ -z "$ZIP" ]; then echo "ERRO: nao achei nenhum pico-8_*_amd64.zip. Nada foi alterado."; exit 1; fi
-echo "Zip do PICO-8: $ZIP"
 echo "Cartuchos: $CARTS ($(find "$CARTS" -maxdepth 3 \( -name '*.p8' -o -name '*.p8.png' \) | wc -l) arquivos)"
 RUNNING=$(docker ps -q -f name=^picocluster$ < /dev/null)
 if [ -z "$RUNNING" ] && ss -ltnH 2>/dev/null | grep -q ":$PORT\b"; then
@@ -27,6 +23,15 @@ if [ -z "$RUNNING" ] && ss -ltnH 2>/dev/null | grep -q ":$PORT\b"; then
 fi
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
+# TODOS os zips do PICO-8: de PC (_amd64) e do PocketCHIP (_chip, ARM: roda pelo tradutor qemu-arm so para exportar).
+# Cada versao fica numa pasta; o PicoCluster usa a mais nova por padrao e mostra as outras na escolha do emulador.
+# Mesma versao em PC e em ARM: fica a de PC.
+find /root "$MEDIA" -maxdepth 4 \( -name 'pico-8_*_amd64.zip' -o -name 'pico-8_*_chip.zip' \) -not -path "$BASE/*" 2>/dev/null | sort -u | while IFS= read -r Z; do
+  B=$(basename "$Z"); V=$(echo "$B" | sed -n 's/^pico-8_\([0-9][0-9a-z.]*\)_\(amd64\|chip\)\.zip$/\1/p'); K=${B##*_}; K=${K%.zip}
+  [ -n "$V" ] && echo "$K $V $Z"
+done | sort -k1,1 -k2,2V > "$TMP/zips.txt"
+if [ -s "$TMP/zips.txt" ]; then :; else echo "ERRO: nao achei nenhum pico-8_*_amd64.zip (nem _chip.zip). Nada foi alterado."; exit 1; fi
+while read -r K V Z; do echo "Zip do PICO-8: $Z"; done < "$TMP/zips.txt"
 echo "-- 1/5 baixando o codigo (versao ${REV:0:7}) do GitHub"
 if curl -fsSL --max-time 180 -o "$TMP/src.tgz" "https://codeload.github.com/$REPO/tar.gz/$REV"; then :; else
   echo "ERRO: nao consegui baixar do GitHub. Nada foi alterado."; exit 1; fi
@@ -100,24 +105,32 @@ N=$(find "$TMP/src" -type f | wc -l); M=$(grep -c . "$TMP/manifest")
 if [ "$N" -eq "$M" ]; then :; else echo "ERRO: esperava $M arquivos, vieram $N. Nada foi alterado."; exit 1; fi
 echo "   $N arquivos conferidos (sha256)"
 echo "-- 2/5 descompactando o PICO-8 (fica so na VM)"
-mkdir -p "$TMP/z"
-cp "$ZIP" "$TMP/z/p8.zip"
-docker run --rm -v "$TMP/z":/a python:3.13-alpine python -I -c \
-  "import zipfile; zipfile.ZipFile('/a/p8.zip').extractall('/a/x')" < /dev/null > "$TMP/unzip.log" 2>&1
-BIN=$(find "$TMP/z/x" -type f -name pico8 2>/dev/null | head -1)
-if [ -z "$BIN" ] || [ -f "$(dirname "$BIN")/pico8.dat" ]; then :; else BIN=""; fi
-if [ -z "$BIN" ]; then echo "ERRO: pico8 e pico8.dat nao encontrados no zip."; tail -3 "$TMP/unzip.log"; echo "Nada foi alterado."; exit 1; fi
 mkdir -p "$TMP/pico8"
-cp -p "$(dirname "$BIN")"/* "$TMP/pico8"/
-chmod 755 "$TMP/pico8/pico8"
-# versao do PICO-8 tirada do nome do zip (pico-8_0.2.5g_amd64.zip -> 0.2.5g): aparece no nome do emulador no PicoCluster
-VER=$(basename "$ZIP" | sed -n 's/^pico-8_\([0-9][0-9a-z.]*\)_amd64\.zip$/\1/p')
-if [ -n "$VER" ]; then echo "$VER" > "$TMP/pico8/VERSAO.txt"; echo "Versao do PICO-8: $VER"; fi
+ARM=0; NV=0; VERS=""
+while read -r K V Z; do
+  if [ -d "$TMP/pico8/$V" ]; then echo "   $(basename "$Z"): a versao $V ja veio do zip de PC, este fica de fora"; continue; fi
+  W="$TMP/z/$K-$V"; mkdir -p "$W"; cp "$Z" "$W/p8.zip"
+  docker run --rm -v "$W":/a python:3.13-alpine python -I -c \
+    "import zipfile; zipfile.ZipFile('/a/p8.zip').extractall('/a/x')" < /dev/null > "$TMP/unzip.log" 2>&1
+  BIN=$(find "$W/x" -type f -name pico8 2>/dev/null | head -1)
+  if [ -z "$BIN" ] || [ -f "$(dirname "$BIN")/pico8.dat" ]; then :; else BIN=""; fi
+  if [ -z "$BIN" ]; then echo "ERRO: pico8 e pico8.dat nao encontrados em $(basename "$Z")."; tail -3 "$TMP/unzip.log"; echo "Nada foi alterado."; exit 1; fi
+  mkdir -p "$TMP/pico8/$V"
+  cp -p "$(dirname "$BIN")"/* "$TMP/pico8/$V"/
+  chmod 755 "$TMP/pico8/$V/pico8"
+  rm -rf "$W"
+  if [ "$K" = chip ]; then echo armhf > "$TMP/pico8/$V/ARQ"; ARM=1; VERS="$VERS $V(ARM)"; else echo amd64 > "$TMP/pico8/$V/ARQ"; VERS="$VERS $V"; fi
+  NV=$((NV + 1))
+done < "$TMP/zips.txt"
+echo "Versoes do PICO-8:$VERS  (a mais nova e a padrao)"
 cat > "$TMP/src/docker-compose.yml" <<COMPOSE
 # PicoCluster - gerado pelo instalador. Porta so no IP do Tailscale.
 services:
   picocluster:
-    build: .
+    build:
+      context: .
+      args:
+        P8_ARM: "$ARM"     # 1 = instala o tradutor qemu-arm (ha versao do PICO-8 de ARM, como a do PocketCHIP)
     image: picocluster:local
     container_name: picocluster
     restart: unless-stopped
@@ -153,25 +166,28 @@ desfazer() {
 mkdir -p "$BASE/data"
 if cp -r "$TMP/src" "$BASE/app" && cp -rp "$TMP/pico8" "$BASE/pico8"; then :; else echo "ERRO: falha ao gravar arquivos."; desfazer; exit 1; fi
 if [ -n "$BKP8" ] && [ -d "$BASE/data/exports" ]; then
-  if cmp -s "$BKP8/pico8" "$BASE/pico8/pico8" && cmp -s "$BKP8/pico8.dat" "$BASE/pico8/pico8.dat"; then :; else
+  if diff -rq "$BKP8" "$BASE/pico8" > /dev/null 2>&1; then :; else
     rm -rf "$BASE/data/exports"; echo "   PICO-8 mudou: cache de jogos exportados limpo (serao exportados de novo)"; fi
 fi
-cmp -s "$TMP/src/app.py" "$BASE/app/app.py" && cmp -s "$TMP/pico8/pico8" "$BASE/pico8/pico8" || { echo "ERRO: copia nao confere."; desfazer; exit 1; }
+cmp -s "$TMP/src/app.py" "$BASE/app/app.py" && diff -rq "$TMP/pico8" "$BASE/pico8" > /dev/null 2>&1 || { echo "ERRO: copia nao confere."; desfazer; exit 1; }
 echo "-- 4/5 montando e subindo o container (a primeira vez demora alguns minutos)"
 if (cd "$BASE/app" && $DC -p picocluster up -d --build < /dev/null > "$TMP/up.log" 2>&1); then :; else
   echo "ERRO: o docker compose falhou:"; tail -8 "$TMP/up.log"; desfazer; exit 1; fi
 OK=0
 for i in $(seq 1 45); do if health; then OK=1; break; fi; sleep 2; done
 if [ "$OK" = 1 ]; then :; else echo "ERRO: o servico nao respondeu em http://$IP:$PORT"; docker logs --tail 8 picocluster < /dev/null 2>&1; desfazer; exit 1; fi
-echo "-- 5/5 testando a exportacao com o PICO-8 dentro do container"
+echo "-- 5/5 testando a exportacao com cada versao do PICO-8 dentro do container"
 docker exec picocluster sh -c 'C=$(find /carts -name "*.p8.png" | head -1); [ -z "$C" ] && C=$(find /carts -name "*.p8" | head -1);
-  D=$(mktemp -d); cp "$C" "$D/c.p8.png"; cd "$D"; SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 90 /pico8/pico8 -home "$D" -root_path "$D" -x "$D/c.p8.png" -export game.html > "$D/log" 2>&1;
-  if [ -s "$D/game.html" ] && [ -s "$D/game.js" ]; then echo EXPORT_OK; else echo EXPORT_FALHOU; tail -3 "$D/log"; fi; rm -rf "$D"' < /dev/null > "$TMP/exp.log" 2>&1
-if grep -q EXPORT_OK "$TMP/exp.log"; then EXP=1; else EXP=0; fi
+  for V in /pico8/*/; do V=${V%/}; R=""; if [ "$(cat "$V/ARQ" 2>/dev/null)" = armhf ]; then
+      Q=$(command -v qemu-arm || command -v qemu-arm-static); if [ -z "$Q" ]; then echo "EXPORT_FALHOU ${V##*/}: sem o tradutor qemu-arm"; continue; fi
+      R="$Q -L /usr/arm-linux-gnueabihf"; fi
+    D=$(mktemp -d); cp "$C" "$D/c.p8.png"; cd "$D"; SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 90 $R "$V/pico8" -home "$D" -root_path "$D" -x "$D/c.p8.png" -export game.html > "$D/log" 2>&1;
+    if [ -s "$D/game.html" ] && [ -s "$D/game.js" ]; then echo "EXPORT_OK ${V##*/}"; else echo "EXPORT_FALHOU ${V##*/}"; tail -3 "$D/log"; fi; cd /; rm -rf "$D"; done' < /dev/null > "$TMP/exp.log" 2>&1
+if grep -q EXPORT_FALHOU "$TMP/exp.log"; then EXP=0; elif grep -q EXPORT_OK "$TMP/exp.log"; then EXP=1; else EXP=0; fi
 echo
 if [ "$EXP" = 1 ]; then echo "PRONTO: PicoCluster no ar em http://$IP:$PORT"; else
   echo "ATENCAO: o servico subiu em http://$IP:$PORT, mas a exportacao do PICO-8 falhou dentro do container:"; sed 's/^/   /' "$TMP/exp.log" | tail -4; fi
-echo "Conferido: codigo do GitHub (sha256), pico8 e pico8.dat, /healthz respondendo$( [ "$EXP" = 1 ] && echo ', exportacao de um cartucho real')."
+echo "Conferido: codigo do GitHub (sha256), pico8 e pico8.dat de cada versao, /healthz respondendo$( [ "$EXP" = 1 ] && echo ', exportacao de um cartucho real em cada versao')."
 echo "Abra o endereco acima: o PRIMEIRO acesso cria a sua conta de administrador."
 echo
 echo "Para desfazer:"

@@ -14,9 +14,9 @@
       '<div class="muted small">Tempo jogado: <b>' + fmtTime(g.seconds) + '</b>' + (g.last_played ? ' · último: ' + fmtDate(g.last_played) : '') + '</div>' +
       '<div class="actions"><button class="btn primary" data-play="' + g.id + '">Jogar</button><button class="btn" data-fav="' + g.id + '" aria-pressed="' + g.favorite + '">' + (g.favorite ? '★ Favorito' : '☆ Favoritar') + '</button><a class="btn" href="/api/games/' + g.id + '/download">Baixar</a>' + offBtn(g) + (S.user.is_admin ? '<button class="btn" data-rename="' + g.id + '">Renomear</button>' : '') + '</div></div></div>' +
       '<div class="stack" style="margin-top:1.2rem"><div><div class="eyebrow" style="margin-bottom:.4rem">Status</div><div class="seg" data-statusseg>' + STATUS.map(function (s) { return '<button data-status="' + s[0] + '" aria-pressed="' + (g.status === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div></div>' +
-      '<div><div class="eyebrow" style="margin-bottom:.4rem">Emulador <span class="small">(da sua conta, só este jogo)</span></div><div class="seg" data-coreseg role="group" aria-label="Emulador">' +
-        CORE_LIST.map(function (c) { return '<button data-core="' + c[0] + '" aria-pressed="' + ((g.core || 'nativo') === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>' +
-        '<div class="small" style="margin-top:.35rem">' + (CORE_NOTE[g.core || 'nativo'] || '') + '</div></div>' +
+      '<div><div class="eyebrow" style="margin-bottom:.4rem">Emulador <span class="small">(da sua conta, só este jogo)</span></div><div class="seg' + (CORE_LIST.length > 3 ? ' seg-grade' : '') + '" data-coreseg role="group" aria-label="Emulador">' +
+        CORE_LIST.map(function (c) { return '<button data-core="' + c[0] + '" aria-pressed="' + (PC.coreDe(g) === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>' +
+        '<div class="small" style="margin-top:.35rem">' + (CORE_NOTE[PC.coreDe(g)] || '') + '</div></div>' +
       '<div class="field"><label for="notes">Anotações pessoais</label><textarea id="notes" placeholder="Senhas, controles, onde parou…" maxlength="2000">' + esc(g.notes) + '</textarea></div>' +
       (g.top ? '<div class="top-line">🏆 <b>' + g.top + 'º</b> entre os Melhores da Lexaloffle</div>' : '') +
       (g.tags.filter(function (t) { return TAGS[t]; }).length ? '<div><div class="eyebrow" style="margin-bottom:.4rem">Tags automáticas</div><div class="chips static">' + g.tags.filter(function (t) { return TAGS[t]; }).map(function (t) { return '<span class="chip on">' + TAGS[t] + '</span>'; }).join('') + '</div></div>' : '') +
@@ -65,7 +65,7 @@
   addEventListener('offline', function () { toast('Sem internet. Os jogos guardados neste aparelho continuam abrindo.'); });
   function compatHtml(g) {
     var c = compatOf(g), L = COMPAT[c.level];
-    var h = '<div class="eyebrow" style="margin-bottom:.4rem">Compatibilidade · ' + CORE_NAME[g.core || 'nativo'] + '</div><div class="compat-now"><span class="face" aria-hidden="true">' + L[0] + '</span><div><b>' + L[1] + '</b>' +
+    var h = '<div class="eyebrow" style="margin-bottom:.4rem">Compatibilidade · ' + CORE_NAME[PC.coreDe(g)] + '</div><div class="compat-now"><span class="face" aria-hidden="true">' + L[0] + '</span><div><b>' + L[1] + '</b>' +
       (c.note ? '<div class="small">' + esc(c.note) + '</div>' : '') + (c.by ? '<div class="small">avaliado por ' + esc(c.by) + ' em ' + fmtDate(c.at) + '</div>' : '') + '</div></div>';
     if (S.user.can_rate) {
       h += '<div class="chips" style="margin-top:.6rem" role="group" aria-label="Avaliar compatibilidade">' + ['perfeito', 'falhas', 'nao_funciona', 'nao_testado'].map(function (l) {
@@ -75,7 +75,7 @@
     return h;
   }
   function saveCompat(g, level, note) {
-    return api('/api/games/' + g.id + '/compat', { method: 'PUT', body: { core: g.core || 'nativo', level: level, note: note } })
+    return api('/api/games/' + g.id + '/compat', { method: 'PUT', body: { core: PC.coreDe(g), level: level, note: note } })
       .then(function (r) { g.compat = r.compat; var box = $('#sh-compat'); if (box) { box.innerHTML = compatHtml(g); } var cd = document.querySelector('.card[data-game="' + g.id + '"]'); if (cd) cd.outerHTML = card(g); })
       .catch(function (x) { toast(x.message); });
   }

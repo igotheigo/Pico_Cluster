@@ -86,14 +86,26 @@
   var TAGS = { mouse: 'Mouse', '2p': '2 jogadores', save: 'Save' };
   var COMPAT = { perfeito: ['😄', 'Perfeito'], falhas: ['😕', 'Funciona com falhas'], nao_funciona: ['😵', 'Não funciona'], nao_testado: ['🤔', 'Não testado'] };
   var CORE_LIST = [['nativo', 'PICO-8'], ['fake08', 'FAKE-08'], ['retro8', 'Retro8']], CORE_NAME = { nativo: 'PICO-8 nativo', fake08: 'FAKE-08', retro8: 'Retro8' };
-  function setPico8Version(v) {   // "PICO-8 0.2.5g": a versao instalada na VM aparece no nome do emulador
-    var nome = 'PICO-8' + (v ? ' ' + v : '');
-    CORE_LIST[0][1] = nome; CORE_NAME.nativo = nome + ' (oficial)';
-    CORE_NOTE.nativo = 'PICO-8 oficial' + (v ? ', versão ' + v : '') + '. Sem save state.';
+  /* versoes do PICO-8 instaladas na VM: a mais nova e o "nativo"; as outras aparecem como "PICO-8 <versao>" (id p8-<versao>).
+     Os emuladores abertos vem depois. As listas sao mudadas no lugar porque outros arquivos guardam a referencia. */
+  function setPico8Version(v, lista) {
+    lista = lista && lista.length ? lista : [{ id: 'nativo', ver: v || '' }];
+    var abertos = CORE_LIST.filter(function (c) { return c[0] === 'fake08' || c[0] === 'retro8'; });
+    Object.keys(CORE_NAME).forEach(function (k) { if (k === 'nativo' || k.indexOf('p8-') === 0) { delete CORE_NAME[k]; delete CORE_NOTE[k]; } });
+    CORE_LIST.length = 0;
+    lista.forEach(function (x) {
+      var nome = 'PICO-8' + (x.ver ? ' ' + x.ver : '');
+      CORE_LIST.push([x.id, nome]);
+      CORE_NAME[x.id] = nome + ' (oficial)';
+      CORE_NOTE[x.id] = 'PICO-8 oficial' + (x.ver ? ', versão ' + x.ver : '') + (x.id === 'nativo' && lista.length > 1 ? ' (a mais nova instalada)' : '') +
+        (x.arq === 'armhf' ? '. É a versão de ARM (PocketCHIP), rodando por um tradutor na hora de preparar o jogo' : '') + '. Sem save state.';
+    });
+    abertos.forEach(function (c) { CORE_LIST.push(c); });
   }
+  function coreDe(g) { var c = (g && g.core) || 'nativo'; return CORE_NAME[c] ? c : 'nativo'; }   // versao que saiu da VM: volta ao padrao
   var CORE_NOTE = { nativo: 'PICO-8 oficial. Sem save state.', fake08: 'FAKE-08 (código aberto). Tem save state no menu Home; alguns jogos podem rodar diferente.',
     retro8: 'Retro8 (código aberto, parado desde 2020): só roda jogos mais antigos; nos novos aparece um aviso. Sem save state; som mais simples.' };
-  function compatOf(g, core) { return (g.compat && g.compat[core || g.core || 'nativo']) || { level: 'nao_testado', note: '' }; }   // do emulador escolhido
+  function compatOf(g, core) { return (g.compat && g.compat[core || coreDe(g)]) || { level: 'nao_testado', note: '' }; }   // do emulador escolhido
   function newCollection(thenAdd) {
     return PC.askText('Nome da nova coleção', 'text', 'Criar').then(function (v) {
       if (!v) return null;
@@ -116,5 +128,5 @@
   PC.COMPAT = COMPAT; PC.CORE_LIST = CORE_LIST; PC.CORE_NAME = CORE_NAME; PC.CORE_NOTE = CORE_NOTE; PC.TAGS = TAGS; PC.card = card;
   PC.compatOf = compatOf; PC.emptyMsg = emptyMsg; PC.gameById = gameById; PC.go = go; PC.loadColls = loadColls; PC.loadGames = loadGames;
   PC.newCollection = newCollection; PC.onRoute = onRoute; PC.peekUpd = peekUpd; PC.renderAuth = renderAuth; PC.route = route;
-  PC.setPico8Version = setPico8Version; PC.setUpdBadge = setUpdBadge;
+  PC.setPico8Version = setPico8Version; PC.coreDe = coreDe; PC.setUpdBadge = setUpdBadge;
 })(window.PC = window.PC || {});

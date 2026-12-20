@@ -9,32 +9,47 @@ def registrar(ctx):
     app = ctx.app
     body = ctx.body
     data = ctx.data
+    db = ctx.db
     game_row = ctx.game_row
     glock = ctx.glock
     locks = ctx.locks
     need_user = ctx.need_user
 
     # ---------------- exportacao (PICO-8 nativo, sem tela) ----------------
-    def export_dir(gid):
-        return data / "exports" / gid
+    # Cada versao do PICO-8 exporta para a sua pasta: data/exports/<versao>/<jogo>.
+    def export_dir(gid, v=None):
+        v = v or ctx.versao_de("nativo")
+        return data / "exports" / (v["ver"] if v else "nenhuma") / gid
 
-    def export_ready(gid):
-        d = export_dir(gid)
+    def export_ready(gid, v=None):
+        d = export_dir(gid, v)
         return (d / "game.html").is_file() and (d / "game.js").is_file()
 
-    def do_export(r):
+    def export_clear(gid):
+        """Conteudo novo do cartucho: os HTML exportados antigos (de todas as versoes) nao servem mais."""
+        ex = data / "exports"
+        for d in list(ex.glob("*/" + gid)) + [ex / gid]:
+            shutil.rmtree(d, ignore_errors=True)
+
+    def versao_do_usuario(u, gid):
+        r = db().execute("SELECT core FROM user_games WHERE user_id=? AND game_id=?", (u["id"], gid)).fetchone()
+        return ctx.versao_de((r["core"] if r else "") or "nativo")
+
+    def do_export(r, v=None):
         gid = r["id"]
-        if export_ready(gid):
+        v = v or ctx.versao_de("nativo")
+        if v is None:
+            return "Binario do PICO-8 nao encontrado em %s." % app.config["BIN"]
+        if export_ready(gid, v):
             return None
         with glock:
-            lk = locks.setdefault(gid, threading.Lock())
+            lk = locks.setdefault((gid, v["ver"]), threading.Lock())
         with lk:
-            if export_ready(gid):
+            if export_ready(gid, v):
                 return None
-            binp = Path(app.config["BIN"])
-            exe = binp / "pico8"
-            if not exe.is_file():
-                return "Binario do PICO-8 nao encontrado em %s." % binp
+            cmd = ctx.comando_pico8(v)
+            if not cmd:
+                return ("O PICO-8 %s e de ARM e precisa do tradutor qemu-arm, que nao esta instalado. Rode o instalador de novo." % v["ver"])
             src = Path(app.config["CARTS"]) / r["relpath"]
             if not src.is_file():
                 return "Cartucho nao encontrado."
@@ -51,17 +66,18 @@ def registrar(ctx):
                             fut + [str(work / cart), "-export", "game.html"],
                             fut + ["-x", str(work / cart), "-export", str(work / "game.html")]]
                 log = ""
-                for v in variants:
+                for va in variants:
                     for f in list(work.glob("*.html")) + list(work.glob("*.js")):
                         f.unlink()
                     try:
-                        p = subprocess.run([str(exe), "-home", str(home), "-root_path", str(work)] + v, cwd=str(work), env=env,
+                        p = subprocess.run(cmd + ["-home", str(home), "-root_path", str(work)] + va, cwd=str(work), env=env,
                                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=app.config["EXPORT_TIMEOUT"])
                         log = p.stdout.decode("utf8", "replace")[-400:]
                     except subprocess.TimeoutExpired:
                         log = "tempo esgotado"
                     if (work / "game.html").is_file() and (work / "game.js").is_file():
-                        out = export_dir(gid)
+                        out = export_dir(gid, v)
+                        out.parent.mkdir(parents=True, exist_ok=True)
                         tmpo = out.with_name(gid + ".part")
                         shutil.rmtree(tmpo, ignore_errors=True)
                         tmpo.mkdir(parents=True)
@@ -71,17 +87,18 @@ def registrar(ctx):
                         tmpo.rename(out)
                         return None
                 if "future version" in log:
-                    return ("Este cartucho foi feito numa versao mais nova do PICO-8 do que a instalada no servidor. "
-                            "Atualize o PICO-8 (baixe o zip amd64 mais novo na sua conta da Lexaloffle) e rode o instalador de novo.")
+                    return ("Este cartucho foi feito numa versao mais nova do PICO-8 do que a %s, usada neste jogo. " % v["ver"] +
+                            "Escolha outra versao do PICO-8 na pagina do jogo, ou atualize o PICO-8 (baixe o zip amd64 mais novo "
+                            "na sua conta da Lexaloffle) e rode o instalador de novo.")
                 return "A exportacao falhou. %s" % log
             finally:
                 shutil.rmtree(work, ignore_errors=True)
 
     @app.post("/api/games/<gid>/export")
     def game_export(gid):
-        need_user()
+        u = need_user()
         r = game_row(gid)
-        e = do_export(r)
+        e = do_export(r, versao_do_usuario(u, gid))
         if e:
             abort(500, e)
         return jsonify({"ok": True})
@@ -93,12 +110,13 @@ def registrar(ctx):
     @app.get("/frame/game.html")
     def frame_html():
         """Caminho FIXO para todos os jogos: o IndexedDB do Emscripten depende do caminho da pagina."""
-        need_user()
+        u = need_user()
         gid = request.args.get("g", "")
         game_row(gid)
-        if not export_ready(gid):
+        v = versao_do_usuario(u, gid)          # a versao do PICO-8 escolhida para este jogo (o endereco nao muda)
+        if not export_ready(gid, v):
             abort(404, "Jogo ainda nao exportado.")
-        html = (export_dir(gid) / "game.html").read_text("utf8", "replace")
+        html = (export_dir(gid, v) / "game.html").read_text("utf8", "replace")
         html = re.sub(r"""(["'])(?:\./)?game\.js\1""", lambda m: m.group(1) + "/frame/game.js?g=" + gid + m.group(1), html)
         # Mostra so a tela do jogo: esconde a moldura cinza, a coluna de botoes e os controles de toque do proprio PICO-8
         # (os controles sao os nossos, de vidro) e tira as barras de rolagem.
@@ -217,12 +235,15 @@ def registrar(ctx):
 
     @app.get("/frame/game.js")
     def frame_js():
-        need_user()
+        u = need_user()
         gid = request.args.get("g", "")
         game_row(gid)
-        if not export_ready(gid):
+        v = versao_do_usuario(u, gid)
+        if not export_ready(gid, v):
             abort(404)
-        return send_file(export_dir(gid) / "game.js", mimetype="text/javascript", max_age=3600)
+        # max_age 0: o endereco e o mesmo para todas as versoes; o navegador confere (ETag) e baixa de novo se trocou
+        return send_file(export_dir(gid, v) / "game.js", mimetype="text/javascript", max_age=0)
 
     ctx.export_dir = export_dir
     ctx.export_ready = export_ready
+    ctx.export_clear = export_clear

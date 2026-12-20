@@ -48,8 +48,10 @@ def test_fresh_install(env):
     assert "PRONTO" in out and "exportacao de um cartucho real" in out, out
     pc = tmp / "pc"
     assert (pc / "app" / "app.py").is_file() and (pc / "app" / "static" / "player.js").is_file()
-    assert (pc / "pico8" / "pico8").stat().st_mode & 0o111 and (pc / "pico8" / "pico8.dat").is_file()
+    v = pc / "pico8" / "0.2.5g"                                   # uma pasta por versao do PICO-8
+    assert (v / "pico8").stat().st_mode & 0o111 and (v / "pico8.dat").is_file() and (v / "ARQ").read_text().strip() == "amd64"
     comp = (pc / "app" / "docker-compose.yml").read_text()
+    assert 'P8_ARM: "0"' in comp and "Versoes do PICO-8: 0.2.5g" in out
     assert "network_mode: bridge" in comp  # sem rede nova: a VM esgotou as faixas do Docker
     assert '"100.80.17.50:8097:8090"' in comp and ":/carts:ro" not in comp and ":/carts " in comp and ":/pico8:ro" in comp
     assert "rm -rf %s" % pc in out and "apaga tambem usuarios e saves" in out
@@ -179,14 +181,15 @@ def test_same_version_but_unhealthy_is_not_nothing_to_do(env):
 def test_picks_newest_zip_and_clears_export_cache(env):
     tmp, _ = env
     run(env)
-    assert (tmp / "pc" / "pico8" / "VERSAO.txt").read_text().strip() == "0.2.5g"   # versao tirada do nome do zip
+    assert [p.name for p in (tmp / "pc" / "pico8").iterdir()] == ["0.2.5g"]       # versao tirada do nome do zip
     ex = tmp / "pc" / "data" / "exports" / "abc"; ex.mkdir(parents=True); (ex / "game.html").write_text("velho")
     with zipfile.ZipFile(tmp / "media" / "pico-8_0.2.7_amd64.zip", "w") as z:
         z.writestr("pico-8/pico8", "#!/bin/sh\n# 0.2.7\n"); z.writestr("pico-8/pico8.dat", "dat 0.2.7")
     out = run(env)
     assert "pico-8_0.2.7_amd64.zip" in out and "cache de jogos exportados limpo" in out, out
-    assert "0.2.7" in (tmp / "pc" / "pico8" / "pico8.dat").read_text()
-    assert (tmp / "pc" / "pico8" / "VERSAO.txt").read_text().strip() == "0.2.7" and "Versao do PICO-8: 0.2.7" in out
+    assert "0.2.7" in (tmp / "pc" / "pico8" / "0.2.7" / "pico8.dat").read_text()
+    assert (tmp / "pc" / "pico8" / "0.2.5g" / "pico8.dat").read_text() == "dat"            # a antiga continua (as duas lado a lado)
+    assert "Versoes do PICO-8: 0.2.5g 0.2.7" in out
     assert not (tmp / "pc" / "data" / "exports").exists()
 
 
@@ -197,3 +200,21 @@ def test_same_pico8_keeps_export_cache(env):
     (tmp / "pc" / "app" / "app.py").write_text("velho")
     out = run(env)
     assert "PRONTO" in out and (ex / "game.html").is_file(), out
+
+
+def test_pico8_de_arm_pocketchip(env):
+    """Zip do PocketCHIP (_chip, ARM): entra como mais uma versao, marcada armhf, e a imagem ganha o tradutor (P8_ARM=1).
+    A mesma versao em PC e em ARM: fica a de PC."""
+    tmp, _ = env
+    for nome in ("pico-8_0.2.6b_chip.zip", "pico-8_0.2.5g_chip.zip"):
+        with zipfile.ZipFile(tmp / "media" / nome, "w") as z:
+            z.writestr("pico-8/pico8", "#!/bin/sh\n# arm\n"); z.writestr("pico-8/pico8.dat", "dat arm")
+    out = run(env)
+    assert "PRONTO" in out, out
+    pc = tmp / "pc" / "pico8"
+    assert sorted(p.name for p in pc.iterdir()) == ["0.2.5g", "0.2.6b"]
+    assert (pc / "0.2.6b" / "ARQ").read_text().strip() == "armhf" and (pc / "0.2.6b" / "pico8").stat().st_mode & 0o111
+    assert (pc / "0.2.5g" / "ARQ").read_text().strip() == "amd64" and (pc / "0.2.5g" / "pico8.dat").read_text() == "dat"
+    assert "pico-8_0.2.5g_chip.zip: a versao 0.2.5g ja veio do zip de PC" in out and "Versoes do PICO-8: 0.2.5g 0.2.6b(ARM)" in out
+    assert 'P8_ARM: "1"' in (tmp / "pc" / "app" / "docker-compose.yml").read_text()
+    assert "exportacao de um cartucho real em cada versao" in out and leftovers(tmp) == []

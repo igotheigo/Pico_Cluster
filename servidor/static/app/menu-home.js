@@ -51,7 +51,7 @@
   function fillMenu() {
     var P = window.PicoPlayer, g = P.game || {};
     $('#hm-title').textContent = g.title || '';
-    $('#hm-sub').textContent = (P.core ? CORE_NAME[P.core] : CORE_LIST[0][1]) + (P.pausedOk ? ' · pausado' : '');
+    $('#hm-sub').textContent = (CORE_NAME[P.core || PC.coreDe(P.game)] || CORE_LIST[0][1]) + (P.pausedOk ? ' · pausado' : '');
     $('#player .hm-cover').style.backgroundImage = g.id ? 'url("/api/games/' + g.id + '/cover?v=' + (g.v || '') + '")' : '';
     soundBtn(); tilesMenu(); statesStrip();
   }

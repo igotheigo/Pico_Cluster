@@ -105,18 +105,16 @@ def registrar(ctx):
         session.permanent = True
 
     def pico8_version():
-        """Versao do PICO-8 instalado (o instalador grava VERSAO.txt ao lado do binario, tirada do nome do zip)."""
-        try:
-            v = (Path(app.config["BIN"]) / "VERSAO.txt").read_text("ascii", "replace").strip()
-        except OSError:
-            return None
-        return v if re.fullmatch(r"[0-9][0-9a-z.]{0,15}", v) else None
+        """Versao do PICO-8 usada por padrao (a mais nova instalada; o instalador tira o nome do zip)."""
+        v = ctx.versao_de("nativo")
+        return v["ver"] if v and v["ver"] != "local" else None
 
     @app.get("/api/state")
     def state():
         u = current_user()
         return jsonify({"setup_needed": user_count() == 0, "signup_open": setting("signup_open") == "1",
-                        "user": public_user(u) if u else None, "pico8_version": pico8_version() if u else None})
+                        "user": public_user(u) if u else None, "pico8_version": pico8_version() if u else None,
+                        "pico8_versions": ctx.lista_cores() if u else []})
 
     @app.post("/api/setup")
     def setup():

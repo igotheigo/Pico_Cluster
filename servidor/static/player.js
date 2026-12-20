@@ -451,7 +451,7 @@
     status('Preparando o jogo…', true);
     var base = '/api/games/' + game.id;
     // emulador escolhido para este jogo: '' = PICO-8 nativo (exportado); 'fake08' = nucleo aberto em WebAssembly (sem exportar)
-    P.core = game.core && game.core !== 'nativo' ? game.core : '';
+    P.core = game.core && game.core !== 'nativo' && game.core.indexOf('p8-') !== 0 ? game.core : '';   // p8-<versao> = PICO-8 oficial (outra versao)
     var O = window.PicoOffline, pend0 = O && O.pendingSave(game.id);
     P.offWarned = false;
     (pend0 && O.online() ? O.flush() : Promise.resolve()).then(function () { return P.api(base); }).then(function (g) { return P.core || g.exported ? null : (status('Exportando pela primeira vez. Isso pode levar alguns segundos…', true), P.api(base + '/export', { method: 'POST' })); })

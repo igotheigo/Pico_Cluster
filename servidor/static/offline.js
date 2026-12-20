@@ -16,7 +16,7 @@
   O.isOn = function (gid) { return !!load(KEY)[gid]; };
   O.online = function () { return navigator.onLine !== false; };
   function cacheName(gid) { return 'pc-jogo-' + gid; }
-  function coreOf(g) { return g.core && g.core !== 'nativo' ? g.core : ''; }
+  function coreOf(g) { return g.core && g.core !== 'nativo' && g.core.indexOf('p8-') !== 0 ? g.core : ''; }   // p8-<versao> = PICO-8 oficial
   /* o jogo vai guardado para os 3 emuladores (da para trocar sem internet). Os emuladores ficam numa copia so, para todos os jogos. */
   var NUCLEOS = ['fake08', 'retro8'], NCACHE = 'pc-nucleos';
   function urls(g) {

@@ -24,7 +24,7 @@
       var gk = gameById(S.sheetId), prevCore = gk.core;
       gk.core = D.core; $('#sheet').innerHTML = sheetHtml(gk); attachDrag($('#sheet'));
       return api('/api/games/' + gk.id + '/state', { method: 'PUT', body: { core: D.core } }).then(function () {
-        toast(D.core === 'nativo' ? 'Este jogo volta para o PICO-8 oficial.' : 'Este jogo vai abrir no ' + CORE_NAME[D.core] + '.');
+        toast('Este jogo vai abrir no ' + CORE_NAME[D.core] + '.');
         var cd = document.querySelector('.card[data-game="' + gk.id + '"]'); if (cd) cd.outerHTML = card(gk);
         if (Object.keys(window.PicoOffline.list()).length) window.PicoOffline.saveLists();   // a lista guardada no aparelho ja sai com o emulador novo
       }).catch(function (x) {
