@@ -565,8 +565,11 @@ try:
         ct = br.new_context(viewport={"width": 1280, "height": 720})
         ct.add_init_script("""window.__gp = {b: Array(17).fill(false), ax: [0, 0, 0, 0]};
             Navigator.prototype.getGamepads = function () { var s = (window.top && window.top.__gp) || window.__gp;
-              return [{id: 'controle de teste', index: 0, connected: true, mapping: 'standard', axes: s.ax.slice(),
-                       buttons: s.b.map(function (p) { return {pressed: p, touched: p, value: p ? 1 : 0}; })}]; };""")
+              var mk = function (st, i, id, map) { return {id: id, index: i, connected: true, mapping: map, axes: st.ax.slice(),
+                       buttons: st.b.map(function (p) { return {pressed: p, touched: p, value: p ? 1 : 0}; })}; };
+              var s2 = (window.top && window.top.__gp2) || window.__gp2, out = [mk(s, 0, 'controle de teste', 'standard')];
+              if (s2) out.push(mk(s2, 1, 'Controle Torto (Vendor: 0001)', ''));
+              return out; };""")
         pt = ct.new_page(); pt.on("pageerror", lambda e: errors.append(str(e)))
         login(pt, "igor", "segredo1")
         pt.goto(URL + "/#/biblioteca"); pt.wait_for_selector(".grid .card"); pt.wait_for_timeout(300)
@@ -601,21 +604,73 @@ try:
             if frt and frt[0].evaluate("window.__ready === true"):
                 break
             pt.wait_for_timeout(250)
-        press(13); press(0); pt.wait_for_timeout(200)
-        check(pt.locator("#player .homemenu.on").count() == 0, "Modo TV: no jogo, direcional e A vao para o jogo (nao abrem menu)")
-        press(8, 9, hold=150); pt.wait_for_timeout(400)
+        hold_read = lambda ks, slot=0: (pt.evaluate("ks => ks.forEach(k => window.__gp.b[k] = true)", list(ks)), pt.wait_for_timeout(160),
+                                        frt[0].evaluate("window.pico8_buttons[%d]" % slot), pt.evaluate("ks => ks.forEach(k => window.__gp.b[k] = false)", list(ks)),
+                                        pt.wait_for_timeout(120))[2]
+        v = hold_read([13, 0])
+        check(pt.locator("#player .homemenu.on").count() == 0 and v == 8 | 16 and frt[0].evaluate("window.pico8_buttons[0]") == 0,
+              "Modo TV: no jogo, direcional e A vao para o jogo pelo PicoCluster (baixo+O = %s) e soltar zera" % v)
+        check(frt[0].evaluate("navigator.getGamepads().length") == 0, "o jogo nao le o controle sozinho (quem le e o PicoCluster, com o mapa de botoes)")
+        check(hold_read([9]) == 64, "Start do controle = Start do PICO-8 (bit 64)")
+        pt.evaluate("ks => ks.forEach(k => window.__gp.b[k] = true)", [8, 9]); pt.wait_for_timeout(60)
+        combo = frt[0].evaluate("window.pico8_buttons[0]"); pt.wait_for_timeout(110)
+        pt.evaluate("ks => ks.forEach(k => window.__gp.b[k] = false)", [8, 9]); pt.wait_for_timeout(400)
         opened = pt.locator("#player .homemenu.on").count() == 1
-        blocked = frt[0].evaluate("navigator.getGamepads().length") == 0
+        check(combo & 64 == 0, "Select+Start (atalho do menu) nao pausa o jogo junto (%s)" % combo)
+        pt.evaluate("window.__gp.ax[1] = 1"); pt.wait_for_timeout(160)        # analogico para baixo: no menu so move o foco
+        blocked = frt[0].evaluate("window.pico8_buttons[0]") == 0 and pt.locator("#player .homemenu.on").count() == 1
+        pt.evaluate("window.__gp.ax[1] = 0"); pt.wait_for_timeout(120)
         pt.screenshot(path=str(SHOTS / "19-modo-tv-menu.png"))
         press(13); in_menu = pt.evaluate("!!document.activeElement.closest('.homemenu')")
         check(opened and blocked and in_menu, "Modo TV: Select+Start abre o menu, jogo nao recebe o controle, foco no menu (%s %s %s)" % (opened, blocked, in_menu))
         press(1); pt.wait_for_timeout(400)
-        check(pt.locator("#player .homemenu.on").count() == 0 and frt[0].evaluate("navigator.getGamepads().length") == 1, "Modo TV: B fecha o menu e devolve o controle ao jogo")
+        check(pt.locator("#player .homemenu.on").count() == 0 and hold_read([0]) == 16, "Modo TV: B fecha o menu e devolve o controle ao jogo")
+        # 2 jogadores: o 2o controle escreve em pico8_buttons[1]; da para trocar no menu Home
+        pt.evaluate("window.__gp2 = {b: Array(17).fill(false), ax: [0, 0, 0, 0]}"); pt.wait_for_timeout(200)
+        pt.evaluate("window.__gp2.ax[0] = 1"); pt.wait_for_timeout(160)
+        two = frt[0].evaluate("[window.pico8_buttons[0], window.pico8_buttons[1]]")
+        pt.evaluate("window.__gp2.ax[0] = 0"); pt.wait_for_timeout(150)
+        check(two == [0, 2], "2 jogadores: analogico do 2o controle para a direita = jogador 2 (%s)" % two)
+        pt.evaluate("PicoPlayer.dev.menuKey = 'select_start'"); press(8, 9, hold=150); pt.wait_for_timeout(400)
+        pl_txt = pt.inner_text("#m-players")
+        check("J1" in pl_txt and "J2" in pl_txt and "Controle Torto" in pl_txt, "menu Home mostra os jogadores (%s)" % pl_txt.replace("\n", " "))
+        pt.locator("#m-players").scroll_into_view_if_needed(); pt.wait_for_timeout(300)
+        pt.screenshot(path=str(SHOTS / "37-menu-jogadores.png"))
+        pt.click("[data-pl=swapplayers]"); pt.wait_for_timeout(200); press(1); pt.wait_for_timeout(400)
+        pt.evaluate("window.__gp2.ax[0] = 1"); pt.wait_for_timeout(160)
+        two = frt[0].evaluate("[window.pico8_buttons[0], window.pico8_buttons[1]]")
+        pt.evaluate("window.__gp2.ax[0] = 0"); pt.wait_for_timeout(150)
+        check(two == [2, 0], "Trocar jogadores: o 2o controle vira o jogador 1 (%s)" % two)
+        pt.evaluate("PicoPlayer.dev.swapPlayers = false")
         pt.evaluate("PicoPlayer.dev.menuKey = 'home'"); press(16); pt.wait_for_timeout(400)
         check(pt.locator("#player .homemenu.on").count() == 1, "Modo TV: atalho configuravel (botao Home do controle)")
         press(16); pt.wait_for_timeout(300)
         pt.evaluate("PicoPlayer.dev.menuKey = 'hold_select'"); pt.evaluate("window.__gp.b[8] = true"); pt.wait_for_timeout(1100); pt.evaluate("window.__gp.b[8] = false"); pt.wait_for_timeout(300)
         check(pt.locator("#player .homemenu.on").count() == 1, "Modo TV: atalho configuravel (segurar Select)")
+        # remapear: o "Controle Torto" tem O e X trocados (O no botao 2, X no botao 0). Configura em Ajustes com o assistente.
+        pt.click("[data-pl=exit]"); pt.wait_for_timeout(800)
+        pt.goto(URL + "/#/ajustes"); pt.wait_for_selector("#padlist [data-padcfg]")
+        check(pt.locator("#padlist [data-padcfg]").count() == 2, "Ajustes lista os 2 controles")
+        pt.click("[data-padcfg='1']"); pt.wait_for_selector("#padwiz"); pt.wait_for_timeout(700)
+        check(pt.locator("#padwiz .box").is_visible() and "Cima" in pt.inner_text("#padwiz"), "assistente abre pedindo Cima")
+        pt.screenshot(path=str(SHOTS / "38-configurar-botoes.png"))
+        def press2(k, hold=110):
+            pt.evaluate("k => window.__gp2.b[k] = true", k); pt.wait_for_timeout(hold); pt.evaluate("k => window.__gp2.b[k] = false", k); pt.wait_for_timeout(110)
+        for k in (12, 13, 14, 15, 2, 0, 9):     # cima, baixo, esquerda, direita, O (no 2), X (no 0), Start
+            press2(k)
+        for _ in range(4):
+            pt.click("#pw-skip"); pt.wait_for_timeout(80)
+        pt.wait_for_timeout(300)
+        saved = pt.evaluate("JSON.parse(localStorage.getItem('pc.padmaps'))['Controle Torto (Vendor: 0001)']")
+        check(pt.locator("#padwiz").count() == 0 and saved and saved["o"] == [{"b": 2}] and saved["x"] == [{"b": 0}] and "select" not in saved,
+              "assistente salva o mapa deste controle neste aparelho (%s)" % saved)
+        check("Voltar ao padrão" in pt.inner_text("#padlist"), "controle configurado aparece com Voltar ao padrao")
+        pt.screenshot(path=str(SHOTS / "38-controles-fisicos.png"))
+        st2 = pt.evaluate("(() => { window.__gp2.b[2] = true; const g = navigator.getGamepads()[1]; const r = PicoPads.read(g); window.__gp2.b[2] = false; return [r.o, r.x]; })()")
+        st1 = pt.evaluate("(() => { window.__gp.b[2] = true; const g = navigator.getGamepads()[0]; const r = PicoPads.read(g); window.__gp.b[2] = false; return [r.o, r.x]; })()")
+        check(st2 == [True, False] and st1 == [False, True], "botao 2 vira O no controle configurado e continua X no outro (%s %s)" % (st2, st1))
+        pt.click("[data-padreset='1']"); pt.wait_for_timeout(200)
+        check(pt.evaluate("JSON.parse(localStorage.getItem('pc.padmaps') || '{}')['Controle Torto (Vendor: 0001)']") is None, "Voltar ao padrao apaga o mapa")
         ct.close()
         # ---- toque como mouse e teclado virtual (celular) ----
         cmz = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True)

@@ -4,7 +4,7 @@
   'use strict';
   var BTN = { L: 1, R: 2, U: 4, D: 8, O: 16, X: 32, MENU: 64 };
   var DEV_KEY = 'pc.dev';
-  var DEFAULT_DEV = { ctl: 'auto', style: 'transparente', scale: 1, opacity: 0.9, swap: false, haptic: true, awake: true, stick: 'dpad', turbo: 'off', menuKey: 'select_start', filter: 'none' };
+  var DEFAULT_DEV = { ctl: 'auto', style: 'transparente', scale: 1, opacity: 0.9, swap: false, haptic: true, awake: true, stick: 'dpad', turbo: 'off', menuKey: 'select_start', filter: 'none', swapPlayers: false };
 
   function loadDev() {
     try { return Object.assign({}, DEFAULT_DEV, JSON.parse(localStorage.getItem(DEV_KEY) || '{}')); } catch (e) { return Object.assign({}, DEFAULT_DEV); }
@@ -192,9 +192,20 @@
     if (P.pad.at && P.turboPhase) bits |= d.swap ? BTN.X : BTN.O;
     if (P.pad.bt && P.turboPhase) bits |= d.swap ? BTN.O : BTN.X;
     if (P.pad.st) bits |= BTN.MENU;   // Start: segura enquanto o dedo esta no botao (jogos que leem btn(6) e o menu de pausa)
-    var cur = w.pico8_buttons[0] | 0;
-    w.pico8_buttons[0] = (cur & ~P.mask) | bits;
-    P.mask = bits;
+    P.touchBits = bits;
+    flushBits();
+  }
+  /* Junta toque (jogador 1) e controles fisicos (jogador 1, 2...) e escreve em pico8_buttons[jogador]. Cada fonte guarda o que
+     escreveu da ultima vez (P.written) para soltar so o que era dela. */
+  function flushBits() {
+    var w = win(); if (!w || !w.pico8_buttons) return;
+    var n = Math.max(1, P.padBits.length);
+    for (var s = 0; s < Math.max(n, P.written.length); s++) {
+      var bits = (s === 0 ? P.touchBits : 0) | (P.padsBlocked ? 0 : (P.padBits[s] || 0));
+      var cur = w.pico8_buttons[s] | 0;
+      w.pico8_buttons[s] = (cur & ~(P.written[s] || 0)) | bits;
+      P.written[s] = bits;
+    }
   }
   /* vibracao curta ao tocar (checklist: 10-15 ms). Android: Vibration API. iPhone (Safari nao tem Vibration API): no iOS 18+ tocar
      num <input type=checkbox switch> gera um toque haptico do sistema; usamos um escondido. Se o aparelho bloquear, avisa uma vez. */
@@ -230,9 +241,8 @@
   }
   P.tiltDpad = tiltDpad;
   function tap(bit) {
-    var w = win(); if (!w || !w.pico8_buttons) return;
-    w.pico8_buttons[0] |= bit;
-    setTimeout(function () { var w2 = win(); if (w2 && w2.pico8_buttons) w2.pico8_buttons[0] &= ~bit; }, 120);
+    P.touchBits |= bit; flushBits();
+    setTimeout(function () { P.touchBits &= ~bit; flushBits(); }, 120);
   }
 
   function dirFromPoint(el, x, y) {
@@ -323,14 +333,52 @@
     root.addEventListener('touchstart', function () { if (P.padActive) { P.padActive = false; P.applyDev(); } }, { passive: true });
   }
 
+  /* ---------- controles fisicos: remapear e 2 jogadores ----------
+     O jogo (iframe) NAO le mais o controle sozinho: o /frame/game.html devolve lista vazia em navigator.getGamepads() e quem le e o
+     PicoCluster, aqui. Assim cada controle pode ter os botoes trocados (mapa salvo NESTE aparelho, por modelo de controle) e cada
+     controle vira um jogador: o 1o conectado e o jogador 1, o 2o e o jogador 2 (da para trocar). O toque e sempre o jogador 1. */
+  var MAP_KEY = 'pc.padmaps';
+  var Pads = {
+    KEYS: ['up', 'down', 'left', 'right', 'o', 'x', 'start', 'select', 'lb', 'rb', 'home'],
+    DEFAULT: { up: [{ b: 12 }, { a: 1, s: -1 }], down: [{ b: 13 }, { a: 1, s: 1 }], left: [{ b: 14 }, { a: 0, s: -1 }], right: [{ b: 15 }, { a: 0, s: 1 }],
+      o: [{ b: 0 }, { b: 3 }], x: [{ b: 1 }, { b: 2 }], start: [{ b: 9 }], select: [{ b: 8 }], lb: [{ b: 4 }], rb: [{ b: 5 }], home: [{ b: 16 }] },
+    maps: function () { try { return JSON.parse(localStorage.getItem(MAP_KEY) || '{}') || {}; } catch (e) { return {}; } },
+    saveMap: function (id, m) { var all = Pads.maps(); if (m) all[id] = m; else delete all[id]; try { localStorage.setItem(MAP_KEY, JSON.stringify(all)); } catch (e) { /* ok */ } },
+    custom: function (gp) { return !!Pads.maps()[gp.id]; },
+    on: function (gp, inp) {
+      if (inp.b !== undefined) { var bt = gp.buttons[inp.b]; return !!bt && (bt.pressed || bt.value > 0.5); }
+      return ((gp.axes[inp.a] || 0) * inp.s) > 0.55;
+    },
+    read: function (gp) {   // {up, down, ..., home} ja com o mapa deste controle
+      var m = Pads.maps()[gp.id] || {}, st = {};
+      Pads.KEYS.forEach(function (k) { st[k] = (m[k] || Pads.DEFAULT[k]).some(function (inp) { return Pads.on(gp, inp); }); });
+      return st;
+    },
+    list: function () {     // controles conectados, na ordem dos jogadores
+      var gps = navigator.getGamepads ? navigator.getGamepads() : [], out = [];
+      for (var i = 0; i < gps.length; i++) if (gps[i] && gps[i].connected !== false) out.push(gps[i]);
+      out.sort(function (a, b) { return a.index - b.index; });
+      if (P.dev.swapPlayers && out.length >= 2) { var t = out[0]; out[0] = out[1]; out[1] = t; }
+      return out;
+    },
+    name: function (gp) { return String(gp.id || 'Controle').replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Controle'; }
+  };
+  window.PicoPads = Pads;
+  P.padBits = []; P.written = []; P.touchBits = 0; P.padsBlocked = false;
   function pollPads() {
     if (!P.on) return;
-    var gps = navigator.getGamepads ? navigator.getGamepads() : [], used = false;
-    for (var i = 0; i < gps.length; i++) {
-      var g = gps[i]; if (!g) continue;
-      for (var b = 0; b < g.buttons.length; b++) if (g.buttons[b].pressed) used = true;
-      for (var a = 0; a < g.axes.length; a++) if (Math.abs(g.axes[a]) > 0.6) used = true;
-    }
+    var pads = Pads.list(), used = false, bits = [], combo = (P.dev.menuKey || 'select_start') === 'select_start';
+    pads.slice(0, 8).forEach(function (gp, slot) {
+      for (var b = 0; b < gp.buttons.length; b++) if (gp.buttons[b].pressed) used = true;
+      for (var a = 0; a < gp.axes.length; a++) if (Math.abs(gp.axes[a]) > 0.6 && Math.abs(gp.axes[a]) < 0.99) used = true;
+      var st = Pads.read(gp), v = 0;
+      if (st.left) v |= BTN.L; if (st.right) v |= BTN.R; if (st.up) v |= BTN.U; if (st.down) v |= BTN.D;
+      if (st.o) v |= BTN.O; if (st.x) v |= BTN.X;
+      if (st.start && !(combo && st.select)) v |= BTN.MENU;   // Select+Start e o atalho do menu Home: nao pausa o jogo junto
+      bits[slot] = v;
+    });
+    P.padBits = bits;
+    flushBits();
     if (used && !P.padActive) { P.padActive = true; P.applyDev(); }
     requestAnimationFrame(pollPads);
   }
@@ -375,7 +423,7 @@
 
   P.start = function (game, onExit) {
     var el = stage();
-    P.game = game; P.onExit = onExit; P.on = true; P.padActive = false; P.menuOpen = false; P.mask = 0; P.pad = { dir: 0, a: false, b: false, at: false, bt: false, st: false }; turboStop();
+    P.game = game; P.onExit = onExit; P.on = true; P.padActive = false; P.menuOpen = false; P.touchBits = 0; P.padBits = []; P.written = []; P.padsBlocked = false; P.pad = { dir: 0, a: false, b: false, at: false, bt: false, st: false }; turboStop();
     document.documentElement.classList.add('playing');
     el.classList.add('on');
     el.querySelector('.homemenu').classList.remove('on');
@@ -430,20 +478,14 @@
     try { var b = w.document.getElementById('p8b_sound'); if (b) { b.click(); return; } } catch (e) { /* ok */ }
     try { if (w.Module && w.Module.pico8ToggleSound) w.Module.pico8ToggleSound(); } catch (e) { /* ok */ }
   };
-  /* com o menu Home aberto o jogo nao deve receber o controle: o HTML do PICO-8 le navigator.getGamepads() dentro do iframe,
-     entao trocamos por uma lista vazia (mesma origem) e zeramos os botoes; ao fechar, volta o original. */
+  /* com o menu Home aberto o jogo nao deve receber o controle: os controles fisicos param de escrever e tudo e solto */
   P.blockPads = function (on) {
-    var w = win(); if (!w) return;
-    try {
-      if (on) {
-        Object.defineProperty(w.navigator, 'getGamepads', { value: function () { return []; }, configurable: true });
-        if (w.pico8_buttons) for (var i = 0; i < w.pico8_buttons.length; i++) w.pico8_buttons[i] = 0;
-        P.mask = 0;
-      } else {
-        delete w.navigator.getGamepads;
-      }
-    } catch (e) { /* ok */ }
+    P.padsBlocked = !!on;
+    if (on) { P.padBits = []; var w = win(); if (w && w.pico8_buttons) for (var i = 0; i < w.pico8_buttons.length; i++) w.pico8_buttons[i] = 0; P.written = []; P.touchBits = 0; }
+    flushBits();
   };
+  P.buzzTap = function () { buzz(); };
+  P.swapPlayers = function () { P.dev.swapPlayers = !P.dev.swapPlayers; saveDev(P.dev); };
   /* ---------- toque como mouse (jogos com mouse no celular) ----------
      Uma camada transparente sobre a tela do jogo recebe o toque e escreve pico8_mouse = [x, y, botoes] no iframe
      (x, y de 0 a 127 na tela do PICO-8; botoes: 1 = esquerdo, 2 = direito). Tocar = clique; arrastar = segurando;

@@ -510,3 +510,16 @@ input[type=range]:focus-visible { outline: 3px solid color-mix(in srgb, var(--ac
 .seg[data-dev=filter] { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); width: 100%; border-radius: 20px; }
 .seg[data-dev=filter] button { padding: 0 .5rem; white-space: nowrap; }
 .li:has(> .seg[data-dev=filter]), .homemenu .row:has(> #m-filter) { flex-wrap: wrap; }
+
+/* controles fisicos: etiqueta do jogador, assistente de configurar botoes */
+.pl-tag { display: inline-grid; place-items: center; min-width: 28px; height: 22px; padding: 0 6px; border-radius: 999px; font-size: .72rem; font-weight: 800;
+  background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); margin-right: 4px; vertical-align: 1px; }
+.m-players { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; justify-content: flex-end; }
+.pw-dots { display: flex; gap: 6px; margin-bottom: 1rem; }
+.pw-dots i { flex: 1; height: 4px; border-radius: 2px; background: var(--fill); transition: background .3s; }
+.pw-dots i.done { background: var(--accent); } .pw-dots i.cur { background: color-mix(in srgb, var(--accent) 50%, transparent); }
+.pw-ask { display: flex; align-items: center; gap: 1rem; }
+.pw-key { flex: none; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 1.5rem;
+  background: var(--fill); border: 2px solid var(--accent); animation: pwpulse 1.4s var(--spring) infinite; }
+.pw-name { font-size: 1.1rem; font-weight: 650; line-height: 1.3; }
+@keyframes pwpulse { 50% { transform: scale(1.07); box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 18%, transparent); } }

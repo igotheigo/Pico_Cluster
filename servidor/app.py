@@ -47,7 +47,10 @@ FRAME_JS = ("<script id=\"pc-bbs\">(function(){function m(u){try{var s=String(u)
             "return '/api/bbs/nfo?lid='+l;}}catch(e){}return null;}"
             "var o=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(a,u){var n=m(u);if(n)arguments[1]=n;"
             "return o.apply(this,arguments);};if(window.fetch){var f=window.fetch;window.fetch=function(r,i){var n=m(typeof r==='string'?r:"
-            "(r&&r.url));return f.call(this,n||r,i);};}})();</script>")
+            "(r&&r.url));return f.call(this,n||r,i);};}"
+            # o jogo nao le o controle sozinho: o PicoCluster le (com os botoes remapeados) e escreve em pico8_buttons por jogador
+            "try{Object.defineProperty(navigator,'getGamepads',{value:function(){return [];},configurable:true});}catch(e){}"
+            "})();</script>")
 FRAME_CSS = ("<style id=\"pc-frame\">html,body{margin:0 !important;padding:0 !important;width:100%;height:100%;overflow:hidden !important;"
              "background:#000 !important}body *{visibility:hidden !important}"
              "#canvas{visibility:visible !important;position:fixed !important;inset:0 !important;margin:auto !important;"

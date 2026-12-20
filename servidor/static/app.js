@@ -757,16 +757,81 @@
       '<div class="li"><div><span>Atalho do controle para abrir o menu no jogo</span><div class="small">Fora do jogo: direcional move, A escolhe, B volta, LB e RB trocam de aba.</div></div>' +
       seg('menuKey', [['select_start', 'Select + Start'], ['home', 'Botão Home'], ['hold_select', 'Segurar Select']], d.menuKey) + '</div>' +
       '<div class="li"><div><span>Manter a tela acesa durante o jogo</span><div class="small">Útil jogando com controle, sem tocar na tela.</div></div><label class="switch"><input type="checkbox" data-chk="awake"' + (d.awake ? ' checked' : '') + ' aria-label="Manter a tela acesa durante o jogo"></label></div></div></section>' +
+      '<section><h2 style="margin-bottom:.2rem">Controles físicos <span class="small">(só neste aparelho)</span></h2><p class="muted" style="margin:0 0 .8rem">O 1º controle é o jogador 1 e o 2º é o jogador 2. Se algum botão estiver trocado, configure os botões: fica salvo para esse modelo de controle.</p><div id="padlist"></div></section>' +
       '<section><h2 style="margin-bottom:.8rem">Minhas coleções</h2>' + (S.colls.length ? '<div class="list glass">' + S.colls.map(function (c) {
         return '<div class="li"><div><b>' + esc(c.name) + '</b> <span class="small">' + c.games.length + ' jogo(s)</span></div><div class="actions"><button class="btn sm" data-colren="' + c.id + '">Renomear</button><button class="btn sm" data-coldel="' + c.id + '">Apagar</button></div></div>';
       }).join('') + '</div>' : '<div class="empty glass">Nenhuma coleção ainda. Crie na aba Jogos ou na tela de um jogo.</div>') + '</section>' +
       '<section><h2 style="margin-bottom:.8rem">Conta</h2><form class="glass" id="pw" style="padding:16px;border-radius:var(--r-md)"><h3 style="margin-bottom:.7rem">Trocar senha</h3><div class="field"><label for="po">Senha atual</label><input id="po" type="password" autocomplete="current-password" required></div><div class="field"><label for="pn">Nova senha</label><input id="pn" type="password" autocomplete="new-password" required></div><div class="err" id="pe"></div><button class="btn primary" type="submit">Trocar senha</button></form>' +
       '<div class="actions" style="margin-top:12px"><a class="btn" href="/api/me/saves.zip">Baixar meus saves (ZIP)</a><button class="btn danger" id="out">Sair</button></div></section>';
+    refreshPads();
+  }
+
+  /* ---------- controles fisicos: lista em Ajustes, assistente para configurar botoes, jogadores ---------- */
+  var PAD_STEPS = [['up', 'Cima', '▲'], ['down', 'Baixo', '▼'], ['left', 'Esquerda', '◀'], ['right', 'Direita', '▶'],
+    ['o', 'Botão 🅾️ (O do PICO-8; confirma nos menus)', 'O'], ['x', 'Botão ❎ (X do PICO-8; volta nos menus)', 'X'],
+    ['start', 'Start (pausa)', '▶︎'], ['select', 'Select', '⧉', 1], ['lb', 'LB (aba anterior)', 'LB', 1], ['rb', 'RB (próxima aba)', 'RB', 1], ['home', 'Home', '⌂', 1]];
+  function padListHtml() {
+    var pads = window.PicoPads.list(), P = window.PicoPlayer;
+    if (!pads.length) return '<div class="empty glass small">Nenhum controle conectado. Ligue o controle e aperte qualquer botão nele (o navegador só mostra o controle depois de um botão apertado).</div>';
+    return '<div class="list glass">' + pads.map(function (gp, i) {
+      var cus = window.PicoPads.custom(gp);
+      return '<div class="li"><div><span class="pl-tag">J' + (i + 1) + '</span> <b>' + esc(window.PicoPads.name(gp)) + '</b><div class="small">' + (cus ? 'Botões configurados neste aparelho' : 'Botões no padrão') + '</div></div>' +
+        '<div class="actions"><button class="btn sm primary" data-padcfg="' + gp.index + '">Configurar botões</button>' + (cus ? '<button class="btn sm" data-padreset="' + gp.index + '">Voltar ao padrão</button>' : '') + '</div></div>';
+    }).join('') + (pads.length >= 2 ? '<div class="li"><span>Trocar jogador 1 e jogador 2</span><label class="switch"><input type="checkbox" id="padswap"' + (P.dev.swapPlayers ? ' checked' : '') + ' aria-label="Trocar jogador 1 e jogador 2"></label></div>' : '') + '</div>';
+  }
+  function refreshPads() { var el = $('#padlist'); if (el) el.innerHTML = padListHtml(); var m = $('#m-players'); if (m) m.innerHTML = playersMenuHtml(); }
+  ['gamepadconnected', 'gamepaddisconnected'].forEach(function (ev) { window.addEventListener(ev, function () { setTimeout(refreshPads, 50); }); });
+  function playersMenuHtml() {
+    var pads = window.PicoPads.list();
+    if (!pads.length) return '<span class="small">Nenhum controle. O toque é o jogador 1.</span>';
+    return pads.slice(0, 2).map(function (gp, i) { return '<span class="small"><span class="pl-tag">J' + (i + 1) + '</span> ' + esc(window.PicoPads.name(gp)) + '</span>'; }).join('') +
+      (pads.length >= 2 ? '<button class="btn sm" data-pl="swapplayers">Trocar</button>' : '');
+  }
+  function gpByIndex(ix) { var gps = navigator.getGamepads ? navigator.getGamepads() : []; for (var i = 0; i < gps.length; i++) if (gps[i] && gps[i].index === ix) return gps[i]; return null; }
+  /* Assistente: pede um botao por vez. Le o controle escolhido; vale o que MUDOU em relacao a como ele estava parado (alguns
+     gatilhos ficam em -1 parados). Espera soltar antes do proximo. Os opcionais tem "Pular" (fica o padrao). */
+  function padWizard(ix) {
+    var gp0 = gpByIndex(ix); if (!gp0) return;
+    var id = gp0.id, rec = {}, step = 0, base = null, waitRelease = true, raf = 0;
+    window.__padWizard = true;
+    var md = document.createElement('div'); md.className = 'modal'; md.id = 'padwiz';
+    md.innerHTML = '<div class="box glass glass-thick" role="dialog" aria-label="Configurar botões"><div class="eyebrow">' + esc(window.PicoPads.name(gp0)) + '</div><h2 style="margin:.2rem 0 .8rem">Configurar botões</h2>' +
+      '<div class="pw-dots" aria-hidden="true">' + PAD_STEPS.map(function () { return '<i></i>'; }).join('') + '</div>' +
+      '<div class="pw-ask"><span class="pw-key"></span><div><div class="small">Aperte no controle:</div><div class="pw-name"></div></div></div>' +
+      '<div class="actions" style="margin-top:1rem"><button class="btn" id="pw-skip">Pular</button><button class="btn" id="pw-cancel">Cancelar</button></div></div>';
+    document.body.appendChild(md);
+    function snap(gp) { return { b: gp.buttons.map(function (x) { return x.pressed || x.value > 0.5; }), a: gp.axes.slice() }; }
+    function show() {
+      var st = PAD_STEPS[step];
+      $('.pw-key', md).textContent = st[2]; $('.pw-name', md).textContent = st[1] + (st[3] ? ' (opcional)' : '');
+      $('#pw-skip', md).style.display = st[3] ? '' : 'none';
+      $$('.pw-dots i', md).forEach(function (d, i) { d.className = i < step ? 'done' : i === step ? 'cur' : ''; });
+    }
+    function finish(save) {
+      cancelAnimationFrame(raf); md.remove(); setTimeout(function () { window.__padWizard = false; }, 300);
+      if (save) { window.PicoPads.saveMap(id, rec); toast('Botões configurados para este controle.'); }
+      refreshPads();
+    }
+    function next() { step++; waitRelease = true; if (step >= PAD_STEPS.length) return finish(true); show(); }
+    function tick() {
+      var gp = gpByIndex(ix); if (!gp) { toast('O controle desconectou.'); return finish(false); }
+      var now = snap(gp);
+      if (!base) base = now;
+      var changed = null;
+      now.b.forEach(function (p, i) { if (p && !base.b[i] && !changed) changed = { b: i }; });
+      if (!changed) now.a.forEach(function (v, i) { var d = v - (base.a[i] || 0); if (Math.abs(d) > 0.6 && !changed) changed = { a: i, s: d > 0 ? 1 : -1 }; });
+      if (waitRelease) { if (!changed) waitRelease = false; }
+      else if (changed) { rec[PAD_STEPS[step][0]] = [changed]; window.PicoPlayer.buzzTap && window.PicoPlayer.buzzTap(); next(); }
+      raf = requestAnimationFrame(tick);
+    }
+    $('#pw-skip', md).onclick = function () { next(); };
+    $('#pw-cancel', md).onclick = function () { finish(false); };
+    show(); raf = requestAnimationFrame(tick);
   }
 
   /* ---------- cliques (delegacao) ---------- */
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-go],[data-game],[data-play],[data-fav],[data-status],[data-backups],[data-restore],[data-rename],[data-rencancel],[data-renauto],[data-upload],[data-coltoggle],[data-newcollfor],[data-colren],[data-coldel],[data-compat],[data-ucur],[data-ustore],[data-pick],[data-dev] button,[data-uadmin],[data-uactive],[data-upass],#scan,#clear,#out,[data-pl]');
+    var t = e.target.closest('[data-go],[data-game],[data-play],[data-fav],[data-status],[data-backups],[data-restore],[data-rename],[data-rencancel],[data-renauto],[data-upload],[data-coltoggle],[data-newcollfor],[data-colren],[data-coldel],[data-compat],[data-ucur],[data-ustore],[data-pick],[data-dev] button,[data-uadmin],[data-uactive],[data-upass],[data-padcfg],[data-padreset],#scan,#clear,#out,[data-pl]');
     if (!t) return;
     var D = t.dataset, P = window.PicoPlayer;
     if (D.go) return go('#/' + D.go);
@@ -775,6 +840,8 @@
     if (D.fav) { var g = gameById(D.fav); api('/api/games/' + g.id + '/state', { method: 'PUT', body: { favorite: !g.favorite } }).then(function () { g.favorite = !g.favorite; $('#sheet').innerHTML = sheetHtml(g); attachDrag($('#sheet')); }).catch(function (x) { toast(x.message); }); return; }
     if (D.status !== undefined && t.closest('[data-statusseg]')) { var g2 = gameById(S.sheetId), nv = g2.status === D.status ? '' : D.status; api('/api/games/' + g2.id + '/state', { method: 'PUT', body: { status: nv } }).then(function () { g2.status = nv; $$('[data-statusseg] button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.status === nv); }); }).catch(function (x) { toast(x.message); }); return; }
     if (D.upload) return openUpload();
+    if (D.padcfg !== undefined) return padWizard(+D.padcfg);
+    if (D.padreset !== undefined) { var gr0 = gpByIndex(+D.padreset); if (gr0) { window.PicoPads.saveMap(gr0.id, null); toast('Botões de volta ao padrão.'); } return refreshPads(); }
     if (D.compat) { var gq = gameById(S.sheetId), nt = $('#compat-note'); return saveCompat(gq, D.compat, D.compat === 'nao_testado' ? '' : (nt ? nt.value : '')).then(function () { toast(COMPAT[D.compat][0] + ' ' + COMPAT[D.compat][1]); }); }
     if (D.ustore) return api('/api/admin/users/' + D.ustore, { method: 'PATCH', body: { store: D.v === '1' } }).then(function () { onRoute(); }).catch(function (x) { toast(x.message); });
     if (D.ucur) return api('/api/admin/users/' + D.ucur, { method: 'PATCH', body: { curator: D.v === '1' } }).then(function () { onRoute(); }).catch(function (x) { toast(x.message); });
@@ -821,6 +888,7 @@
     if (t.id === 'rm') savePref('reduce_motion', t.checked);
     if (t.id === 'mus') { savePref('music', t.checked); window.PicoMusic.setEnabled(t.checked); }
     if (t.id === 'm-mouse') window.PicoPlayer.setMouse(t.checked);
+    if (t.id === 'padswap') { P.dev.swapPlayers = t.checked; P.applyDev(); refreshPads(); }
     if (t.id === 'so') api('/api/admin/settings', { method: 'PUT', body: { signup_open: t.checked } }).catch(function (x) { toast(x.message); });
   });
   document.addEventListener('change', function (e) {
@@ -848,6 +916,7 @@
       '<div class="row"><span>Tamanho</span><input type="range" min="0.7" max="1.5" step="0.05" data-range="scale" id="m-scale" aria-label="Tamanho"></div><div class="row"><span>Opacidade</span><input type="range" min="0.3" max="1" step="0.05" data-range="opacity" id="m-op" aria-label="Opacidade"></div>' +
       '<div class="row"><span>Inverter A e B</span><label class="switch"><input type="checkbox" data-chk="swap" id="m-swap" aria-label="Inverter A e B"></label></div><div class="row"><span>Vibração</span><label class="switch"><input type="checkbox" data-chk="haptic" id="m-hap" aria-label="Vibração"></label></div>' +
       '<div class="row"><div><span>Toque como mouse</span><div class="small">Tocar clica; arrastar segura; segurar o dedo = clique direito.</div></div><label class="switch"><input type="checkbox" id="m-mouse" aria-label="Toque como mouse"></label></div>' +
+      '<div class="row"><span>Jogadores</span><div class="m-players" id="m-players"></div></div>' +
       '<div class="row"><span>Teclado</span><button class="btn sm" data-pl="kb">Abrir teclado</button></div>' +
       '<div class="row"><span>Tela sempre acesa</span><label class="switch"><input type="checkbox" data-chk="awake" id="m-awake" aria-label="Tela sempre acesa"></label></div>' +
       '<div class="row"><span class="small">Emulador: PICO-8 nativo. Save state existe só em núcleos alternativos (em breve).</span></div>' +
@@ -861,6 +930,7 @@
     $('#m-filter').innerHTML = mk([['none', 'Nenhum'], ['crt', 'CRT'], ['lines', 'Só linhas'], ['ntsc', 'TV antiga'], ['smooth', 'Suave'], ['xbr', 'Suave HD'], ['lcd', 'LCD'], ['gb', 'Game Boy'], ['bloom', 'Brilho']], d.filter);
     $('#m-turbo').innerHTML = mk([['off', 'Desligado'], ['add', 'A, B + turbo'], ['only', 'Só turbo']], d.turbo);
     $('#m-scale').value = d.scale; $('#m-op').value = d.opacity; rangeFill($('#m-scale')); rangeFill($('#m-op')); $('#m-swap').checked = d.swap; $('#m-hap').checked = d.haptic; $('#m-awake').checked = d.awake; $('#m-mouse').checked = window.PicoPlayer.mouseOn();
+    $('#m-players').innerHTML = playersMenuHtml();
   }
   function closeMenu() { var m = $('#player .homemenu'); m.classList.remove('on'); window.PicoPlayer.blockPads(false); if (document.activeElement && m.contains(document.activeElement)) document.activeElement.blur(); }
   function playerAct(a) {
@@ -872,6 +942,7 @@
     if (a === 'full') return P.fullscreen();
     if (a === 'kb') { closeMenu(); return P.openKeyboard(); }
     if (a === 'kbclose') return P.closeKeyboard();
+    if (a === 'swapplayers') { P.swapPlayers(); $('#m-players').innerHTML = playersMenuHtml(); return toast('Jogadores trocados.'); }
     if (a === 'exit') { closeMenu(); var id = P.game && P.game.id; return P.stop(false).then(function () { if (id) { history.replaceState(null, '', '#/jogo/' + id); } }); }
   }
 
@@ -880,14 +951,12 @@
   var NAV_SEL = 'button:not([disabled]), a.btn, input:not([type=hidden]):not([type=file]), select, textarea, label.drop';
   function padButtons() {
     var gps = navigator.getGamepads ? navigator.getGamepads() : [], b = {}, any = false;
-    for (var i = 0; i < gps.length; i++) {
+    for (var i = 0; i < gps.length; i++) {   // ja com os botoes remapeados de cada controle (PicoPads, player.js)
       var g = gps[i]; if (!g) continue; any = true;
-      var pr = function (k) { return !!(g.buttons[k] && g.buttons[k].pressed); };
-      b.a = b.a || pr(0); b.b = b.b || pr(1); b.lb = b.lb || pr(4); b.rb = b.rb || pr(5);
-      b.select = b.select || pr(8); b.start = b.start || pr(9); b.home = b.home || pr(16);
-      var ax = g.axes || [];
-      b.up = b.up || pr(12) || (ax[1] || 0) < -0.55; b.down = b.down || pr(13) || (ax[1] || 0) > 0.55;
-      b.left = b.left || pr(14) || (ax[0] || 0) < -0.55; b.right = b.right || pr(15) || (ax[0] || 0) > 0.55;
+      var st = window.PicoPads.read(g);
+      b.a = b.a || st.o; b.b = b.b || st.x; b.lb = b.lb || st.lb; b.rb = b.rb || st.rb;
+      b.select = b.select || st.select; b.start = b.start || st.start; b.home = b.home || st.home;
+      b.up = b.up || st.up; b.down = b.down || st.down; b.left = b.left || st.left; b.right = b.right || st.right;
     }
     return any ? b : null;
   }
@@ -943,6 +1012,7 @@
     Nav.raf = 0;
     var b = padButtons();
     if (!b) return;   // sem controle: para de olhar (volta no gamepadconnected)
+    if (window.__padWizard) { Nav.prev = b; Nav.raf = requestAnimationFrame(navLoop); return; }   // configurando botoes: o controle nao navega
     var now = performance.now(), P = window.PicoPlayer, inGame = P.on && !$('#player .homemenu.on') && !document.querySelector('.modal');
     function edge(k) { return b[k] && !Nav.prev[k]; }
     if (P.on) {   // atalho para abrir/fechar o menu Home no jogo
