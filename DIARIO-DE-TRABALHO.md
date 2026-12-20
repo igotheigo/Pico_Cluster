@@ -553,3 +553,23 @@ o que fez, como, problemas, próximo passo) e faça commit.
   botoes reais mudam ao vivo. Deitado: jogo a esquerda, painel de 2 colunas a direita.
 - Prototipo clicavel: canvas "Menu Home do PicoCluster" (Claude Design), artboards "Celular em pe" (clicavel) e "Celular deitado".
 - PROXIMO: Igor testar o prototipo e aprovar/ajustar; depois aplicar no app (app.js fillMenu/playerAct, app.css .homemenu).
+
+### 2026-12-20 00:20 - Menu Home novo aplicado no app - FEITO (bloco 1a218f4)
+- Igor aprovou o prototipo ("Ficou perfeito, pode por pra rodar").
+- app.js: o menu antigo (13 linhas, 45 controles, rolava) virou: cabecalho (capa, nome, emulador), Continuar, 4 acoes redondas
+  (Reiniciar, Som/Mudo, Tela cheia, Sair), faixa de save states (so FAKE-08: Salvar rapido = 1o espaco vazio ou o mais antigo,
+  Carregar ultimo = o mais recente, tocar numa miniatura = Salvar no N / Carregar o N) e atalhos (Filtro, Controles, Tela acesa;
+  Jogadores so com 2+ controles; Mouse e Teclado so em jogo com tag mouse). 2o nivel com Voltar: Filtro (grade 3x3 com foto da
+  tela do jogo; Game Boy com os 8 tons de verdade), Controles na tela (todos os ajustes antigos, mesmos ids m-*), Save states
+  (lista completa), Jogadores. Esc e o B do controle voltam um nivel; no principal fecham. Modo TV: foco comeca em Continuar.
+- Layout: o jogo fica num invólucro (.stagewrap) que encolhe/move com transform. Em pe = folha de baixo (arrastar para baixo fecha,
+  com velocidade projetada como no APPLE.md) e o jogo encolhe para cima; deitado = painel de 2 colunas a direita e o jogo a
+  esquerda; em Controles o painel vai para cima (em pe) ou para o meio (deitado) e os botoes reais mudam ao vivo.
+- Pausa: FAKE-08 para de verdade (corehost: state.pause, sem quadros e sem som). Nativo: chama Module.pauseMainLoop se o export
+  tiver e suspende o som; o selo "Pausado" e o "pausado" do cabecalho so aparecem quando parou de verdade. A CONFIRMAR no PICO-8 real.
+- Correcao achada no caminho: o filtro escolhia a resolucao pelo tamanho na tela (getBoundingClientRect) e, com o jogo encolhido,
+  ficava com resolucao menor; agora usa offsetWidth.
+- Medido sem rolar: iPhone SE 375x667, iPhone 390x844, deitado 844x390, tablet 820x1180, PC 1280x800 (principal e telas de
+  dentro), nos temas PicoCluster, Branco e Candy. e2e: 214 OK, 0 FALHA (novos: sem rolar e jogo a vista em pe/deitado, X e
+  tocar fora fecham, Controles ao vivo, grade de filtros, jogo parado com menu aberto, foco em Continuar). API 112, instalador 20.
+- PROXIMO: Igor testar o menu no celular (em pe e deitado) e dizer se o PICO-8 nativo pausa. Depois: Open8 (etapa 3), Retro8.
