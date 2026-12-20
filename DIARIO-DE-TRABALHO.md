@@ -542,3 +542,14 @@ o que fez, como, problemas, próximo passo) e faça commit.
   cartdata no servidor, estado auto ao sair, "Continuar" volta. 112 testes de API.
 - PROXIMO: Igor testar com Into Ruins, Dank Tomb, Guncho, Driftmania, Scrapboy no FAKE-08 e avaliar com as carinhas.
   Depois: Open8 (etapa 3), Retro8 (etapa 4).
+
+### 2026-12-20 - Menu Home: analise + prototipo (sem mexer no app)
+- Igor: Home poluido, no celular em pe precisa rolar. Medido: 45 controles em 13 linhas; em pe 1177-1960 px para 818 visiveis.
+- Proposta aprovada para prototipo: tela principal sem rolar (Continuar grande, 4 acoes redondas Reiniciar/Som/Tela cheia/Sair,
+  faixa de save states com 5 miniaturas + Salvar rapido/Carregar ultimo, 4 atalhos Filtro/Controles/Tela acesa/Jogadores);
+  2o nivel com Voltar (Filtro em grade 3x3 com miniaturas, Controles na tela com previa ao vivo, Save states, Jogadores).
+- Igor: "Tela sempre acesa" FICA no Home (virou atalho) e o menu em pe NAO pode atrapalhar o jogo -> em pe o jogo pausa e
+  encolhe para cima (inteiro a vista) e o menu sobe por baixo, sobre a area dos controles; em Controles o painel sobe e os
+  botoes reais mudam ao vivo. Deitado: jogo a esquerda, painel de 2 colunas a direita.
+- Prototipo clicavel: canvas "Menu Home do PicoCluster" (Claude Design), artboards "Celular em pe" (clicavel) e "Celular deitado".
+- PROXIMO: Igor testar o prototipo e aprovar/ajustar; depois aplicar no app (app.js fillMenu/playerAct, app.css .homemenu).
