@@ -32,7 +32,7 @@ if curl -fsSL --max-time 180 -o "$TMP/src.tgz" "https://codeload.github.com/$REP
   echo "ERRO: nao consegui baixar do GitHub. Nada foi alterado."; exit 1; fi
 mkdir -p "$TMP/src"
 tar -xzf "$TMP/src.tgz" -C "$TMP/src" --strip-components=2 --wildcards '*/servidor/app.py' '*/servidor/cartinfo.py' '*/servidor/bbs.py' '*/servidor/requirements.txt' \
-  '*/servidor/Dockerfile' '*/servidor/static/*' 2>/dev/null
+  '*/servidor/Dockerfile' '*/servidor/pc/*' '*/servidor/static/*' 2>/dev/null
 cat > "$TMP/manifest" <<'MANIFESTO'
 fea86245f3dd0d4702805c916802b79cd69b5645d3a586fbcb753ef4d5b88399  Dockerfile
 0143e4b185a952ae1c173188d094be69ed3834a9ff220e2b545d79dcd95e82b2  app.py

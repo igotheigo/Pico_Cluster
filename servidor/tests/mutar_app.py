@@ -1,23 +1,24 @@
-"""Mutacao: estraga UM ponto do app.py por vez; a bateria de testes tem de falhar."""
-import shutil
+"""Mutacao: estraga UM ponto do servidor (app.py e pc/*.py) por vez; a bateria de testes tem de falhar."""
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "app.py"
+FILES = [ROOT / "app.py"] + sorted((ROOT / "pc").glob("*.py"))
 MUTS = [
     ('                if r is not None and r["id"] not in claimed:\n                    e["row"] = r; claimed.add(r["id"])\n            # 3)', '                if False:\n                    e["row"] = r; claimed.add(r["id"])\n            # 3)'),
     ('                if len(cands) == 1 and len(twins) == 1:', '                if len(cands) >= 1:'),
     ('                if not t or t == key(pretty_title(e["p"].name)):', '                if not t:'),
     ('                    if changed:   # conteudo novo', '                    if False:   # conteudo novo'),
     ('                    while gid in used_ids:', '                    while False:'),
-    ('        known = {r["sha"] or r["id"] for r in', '        known = {r["id"] for r in'),
+    ('abort(400, "Nenhum arquivo enviado.")\n        known = {r["sha"] or r["id"] for r in', 'abort(400, "Nenhum arquivo enviado.")\n        known = {r["id"] for r in'),
+    ('"code": 502}), 502\n        known = {r["sha"] or r["id"] for r in', '"code": 502}), 502\n        known = {r["id"] for r in'),
     ('                if sha in seen_sha:\n                    continue', '                if False:\n                    continue'),
     ('        if not (u["is_admin"] or u["curator"]):\n            abort(403)', '        if False:\n            abort(403)'),
     ('        u = need_rater()\n        game_row(gid)', '        u = need_user()\n        game_row(gid)'),
     ('        if level == "nao_testado":\n            db().execute("DELETE FROM compat', '        if False:\n            db().execute("DELETE FROM compat'),
-    ('        if core not in CORES:', '        if False:'),
+    ('core = j.get("core", "nativo")\n        if core not in CORES:', 'core = j.get("core", "nativo")\n        if False:'),
+    ('or "nativo")\n        if core not in CORES:', 'or "nativo")\n        if False:'),
     ('.strip()[:200]', '.strip()'),
     ('new_cur = bool(j["curator"]) if "curator" in j else bool(u["curator"])', 'new_cur = bool(u["curator"])'),
     ('"tags": [t for t in (r["tags"] or "").split(",") if t],', '"tags": [],'),
@@ -42,7 +43,7 @@ MUTS = [
     ('        if "author" not in cols:', '        if False:'),
     ('fut = ["-accept_future", "1"]', 'fut = []'),
     ('if "future version" in log:', 'if False:'),
-    ('lambda m: m.group(1) + FRAME_CSS, html', 'lambda m: m.group(1), html'),
+    ('inject = FRAME_CSS + FRAME_JS', 'inject = FRAME_JS'),
     ('if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.headers.get("X-PC") != "1":', 'if False:'),
     ('if user_count() > 0:\n            abort(403, "O PicoCluster', 'if False:\n            abort(403, "O PicoCluster'),
     ('and admins_left(excluding=uid) == 0', 'and False'),
@@ -57,25 +58,28 @@ MUTS = [
     ('len(pw) < 6', 'len(pw) < 1'),
     ('need_user()\n        gid = request.args.get("g", "")\n        game_row(gid)\n        if not export_ready(gid):\n            abort(404, "Jogo ainda', 'gid = request.args.get("g", "")\n        game_row(gid)\n        if not export_ready(gid):\n            abort(404, "Jogo ainda'),
 ]
-orig = SRC.read_text()
-bak = ROOT / "app.py.orig"
-shutil.copy(SRC, bak)
+orig = {f: f.read_text() for f in FILES}
 survivors = []
 try:
     for old, new in MUTS:
-        if orig.count(old) != 1:
+        onde = [f for f in FILES if orig[f].count(old) == 1]
+        if len(onde) != 1 or sum(orig[f].count(old) for f in FILES) != 1:
             print("TRECHO NAO ACHADO (ajuste a mutacao):", old[:60].replace("\n", " "))
             survivors.append(old)
             continue
-        SRC.write_text(orig.replace(old, new))
-        r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", str(ROOT / "tests" / "test_app.py")],
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        f = onde[0]
+        f.write_text(orig[f].replace(old, new))
+        try:
+            r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", str(ROOT / "tests" / "test_app.py")],
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        finally:
+            f.write_text(orig[f])
         if r.returncode == 0:
             print("SOBREVIVEU:", old[:70].replace("\n", " "))
             survivors.append(old)
         else:
-            print("pega:", old[:70].replace("\n", " "))
+            print("pega:", old[:70].replace("\n", " "), "(" + f.name + ")")
 finally:
-    shutil.copy(bak, SRC)
-    bak.unlink()
+    for f in FILES:
+        f.write_text(orig[f])
 sys.exit(1 if survivors else 0)

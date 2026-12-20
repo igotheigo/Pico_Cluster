@@ -1,0 +1,228 @@
+"""PicoCluster - jogar: exportar com o PICO-8, paginas do jogo (nativo e emuladores) e save states.
+Parte do servidor (antes tudo no create_app do app.py). registrar(ctx) cria as rotas e funcoes desta parte;
+no comeco, os nomes que ela usa das partes registradas ANTES (ctx.nome); ctx.nome no meio do codigo = parte registrada DEPOIS.
+No fim, ctx.nome = nome para o que as outras partes usam."""
+from .comum import *  # noqa: F401,F403
+
+
+def registrar(ctx):
+    app = ctx.app
+    body = ctx.body
+    data = ctx.data
+    game_row = ctx.game_row
+    glock = ctx.glock
+    locks = ctx.locks
+    need_user = ctx.need_user
+
+    # ---------------- exportacao (PICO-8 nativo, sem tela) ----------------
+    def export_dir(gid):
+        return data / "exports" / gid
+
+    def export_ready(gid):
+        d = export_dir(gid)
+        return (d / "game.html").is_file() and (d / "game.js").is_file()
+
+    def do_export(r):
+        gid = r["id"]
+        if export_ready(gid):
+            return None
+        with glock:
+            lk = locks.setdefault(gid, threading.Lock())
+        with lk:
+            if export_ready(gid):
+                return None
+            binp = Path(app.config["BIN"])
+            exe = binp / "pico8"
+            if not exe.is_file():
+                return "Binario do PICO-8 nao encontrado em %s." % binp
+            src = Path(app.config["CARTS"]) / r["relpath"]
+            if not src.is_file():
+                return "Cartucho nao encontrado."
+            work = Path(tempfile.mkdtemp(dir=str(data / "tmp")))
+            try:
+                cart = "cart.p8.png" if r["kind"] == "png" else "cart.p8"
+                shutil.copy(src, work / cart)
+                home = work / "home"
+                home.mkdir()
+                env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
+                # -accept_future 1: aceita cartuchos feitos em versoes mais novas do PICO-8 (existe desde a 0.1.12)
+                fut = ["-accept_future", "1"]
+                variants = [fut + ["-x", str(work / cart), "-export", "game.html"],
+                            fut + [str(work / cart), "-export", "game.html"],
+                            fut + ["-x", str(work / cart), "-export", str(work / "game.html")]]
+                log = ""
+                for v in variants:
+                    for f in list(work.glob("*.html")) + list(work.glob("*.js")):
+                        f.unlink()
+                    try:
+                        p = subprocess.run([str(exe), "-home", str(home), "-root_path", str(work)] + v, cwd=str(work), env=env,
+                                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=app.config["EXPORT_TIMEOUT"])
+                        log = p.stdout.decode("utf8", "replace")[-400:]
+                    except subprocess.TimeoutExpired:
+                        log = "tempo esgotado"
+                    if (work / "game.html").is_file() and (work / "game.js").is_file():
+                        out = export_dir(gid)
+                        tmpo = out.with_name(gid + ".part")
+                        shutil.rmtree(tmpo, ignore_errors=True)
+                        tmpo.mkdir(parents=True)
+                        shutil.copy(work / "game.html", tmpo / "game.html")
+                        shutil.copy(work / "game.js", tmpo / "game.js")
+                        shutil.rmtree(out, ignore_errors=True)
+                        tmpo.rename(out)
+                        return None
+                if "future version" in log:
+                    return ("Este cartucho foi feito numa versao mais nova do PICO-8 do que a instalada no servidor. "
+                            "Atualize o PICO-8 (baixe o zip amd64 mais novo na sua conta da Lexaloffle) e rode o instalador de novo.")
+                return "A exportacao falhou. %s" % log
+            finally:
+                shutil.rmtree(work, ignore_errors=True)
+
+    @app.post("/api/games/<gid>/export")
+    def game_export(gid):
+        need_user()
+        r = game_row(gid)
+        e = do_export(r)
+        if e:
+            abort(500, e)
+        return jsonify({"ok": True})
+
+    @app.errorhandler(500)
+    def err500(e):
+        return jsonify({"error": getattr(e, "description", "Erro interno."), "code": 500}), 500
+
+    @app.get("/frame/game.html")
+    def frame_html():
+        """Caminho FIXO para todos os jogos: o IndexedDB do Emscripten depende do caminho da pagina."""
+        need_user()
+        gid = request.args.get("g", "")
+        game_row(gid)
+        if not export_ready(gid):
+            abort(404, "Jogo ainda nao exportado.")
+        html = (export_dir(gid) / "game.html").read_text("utf8", "replace")
+        html = re.sub(r"""(["'])(?:\./)?game\.js\1""", lambda m: m.group(1) + "/frame/game.js?g=" + gid + m.group(1), html)
+        # Mostra so a tela do jogo: esconde a moldura cinza, a coluna de botoes e os controles de toque do proprio PICO-8
+        # (os controles sao os nossos, de vidro) e tira as barras de rolagem.
+        inject = FRAME_CSS + FRAME_JS
+        html = inject + html if "<head" not in html.lower() else re.sub(r"(<head[^>]*>)", lambda m: m.group(1) + inject, html, count=1, flags=re.I)
+        return Response(html, mimetype="text/html", headers={"Cache-Control": "no-store"})
+
+    # ---------------- emuladores alternativos (FAKE-08...): frame proprio com o nucleo em WebAssembly ----------------
+    CORE_JS = {"fake08": "fake08.js", "retro8": "retro8.js"}
+
+    @app.get("/frame/core.html")
+    def frame_core():
+        """Mesmo papel do /frame/game.html, mas com um nucleo de codigo aberto (static/cores) e o corehost.js.
+        Caminho fixo para todos os jogos (o IndexedDB dos saves e o mesmo)."""
+        need_user()
+        gid, core = request.args.get("g", ""), request.args.get("core", "")
+        game_row(gid)
+        if core not in CORE_JS:
+            abort(404, "Emulador desconhecido.")
+        html = ("<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\">"
+                "<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}"
+                "#canvas{display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;image-rendering:crisp-edges}"
+                ".pc-err{position:fixed;inset:0;display:grid;place-items:center;padding:1rem;text-align:center;color:#fff;font:600 15px system-ui;white-space:pre-line}</style>"
+                "</head><body><canvas id=\"canvas\" width=\"128\" height=\"128\"></canvas>"
+                "<script>window.pico8_buttons=[0,0,0,0,0,0,0,0];window.pico8_mouse=[0,0,0];</script>"
+                "<script src=\"/static/cores/" + CORE_JS[core] + "\"></script><script src=\"/static/corehost.js\"></script></body></html>")
+        return Response(html, mimetype="text/html", headers={"Cache-Control": "no-store"})
+
+    # ---------------- save state (so nos emuladores que tem: FAKE-08) ----------------
+    # 4 espacos + "auto" (gravado ao sair do jogo), por usuario, jogo e emulador. O navegador manda o estado ja comprimido
+    # (gzip, base64) e uma miniatura PNG da tela. Fica em data/states/<usuario>/<jogo>/<emulador>-<espaco>.{bin,json}.
+    STATE_SLOTS = ("1", "2", "3", "4", "auto")
+    STATE_CORES = ("fake08",)
+
+    def state_dir(uid, gid):
+        return data / "states" / str(int(uid)) / gid
+
+    def state_args(gid, slot=None):
+        u = need_user()
+        game_row(gid)
+        core = request.args.get("core", "")
+        if core not in STATE_CORES:
+            abort(400, "Este emulador nao tem save state.")
+        if slot is not None and slot not in STATE_SLOTS:
+            abort(404)
+        return u, core
+
+    @app.get("/api/games/<gid>/states")
+    def states_list(gid):
+        u, core = state_args(gid)
+        out = {}
+        d = state_dir(u["id"], gid)
+        for sl in STATE_SLOTS:
+            m = d / ("%s-%s.json" % (core, sl))
+            if m.is_file() and (d / ("%s-%s.bin" % (core, sl))).is_file():
+                try:
+                    out[sl] = json.loads(m.read_text("utf-8"))
+                except ValueError:
+                    pass
+        return jsonify({"core": core, "slots": out})
+
+    @app.put("/api/games/<gid>/states/<slot>")
+    def states_put(gid, slot):
+        u, core = state_args(gid, slot)
+        j = body()
+        try:
+            raw = base64.b64decode(str(j.get("data", "")), validate=True)
+        except (ValueError, TypeError):
+            abort(400, "Estado invalido.")
+        if not raw or len(raw) > 8 * 1024 * 1024:
+            abort(400, "Estado vazio ou grande demais.")
+        thumb = str(j.get("thumb", ""))
+        if not thumb.startswith("data:image/png;base64,") or len(thumb) > 60000:
+            thumb = ""
+        meta = {"at": time.time(), "gz": bool(j.get("gz")), "size": len(raw), "thumb": thumb}
+        d = state_dir(u["id"], gid)
+        d.mkdir(parents=True, exist_ok=True)
+        for name, content in (("%s-%s.bin" % (core, slot), raw), ("%s-%s.json" % (core, slot), json.dumps(meta).encode())):
+            tmpf = d / (".tmp-" + secrets.token_hex(4))
+            tmpf.write_bytes(content)
+            os.replace(tmpf, d / name)
+        return jsonify({"ok": True, "slot": slot, "at": meta["at"]})
+
+    @app.get("/api/games/<gid>/states/<slot>")
+    def states_get(gid, slot):
+        u, core = state_args(gid, slot)
+        d = state_dir(u["id"], gid)
+        f, m = d / ("%s-%s.bin" % (core, slot)), d / ("%s-%s.json" % (core, slot))
+        if not f.is_file() or not m.is_file():
+            abort(404, "Espaco vazio.")
+        meta = json.loads(m.read_text("utf-8"))
+        return jsonify({"slot": slot, "at": meta.get("at"), "gz": meta.get("gz", False), "data": base64.b64encode(f.read_bytes()).decode()})
+
+    @app.delete("/api/games/<gid>/states/<slot>")
+    def states_del(gid, slot):
+        u, core = state_args(gid, slot)
+        d = state_dir(u["id"], gid)
+        for ext in ("bin", "json"):
+            try:
+                (d / ("%s-%s.%s" % (core, slot, ext))).unlink()
+            except FileNotFoundError:
+                pass
+        return jsonify({"ok": True})
+
+    @app.get("/api/games/<gid>/cart")
+    def game_cart(gid):
+        """O cartucho em si (para os nucleos alternativos, que rodam o cartucho direto, sem exportar)."""
+        need_user()
+        r = game_row(gid)
+        f = Path(app.config["CARTS"]) / r["relpath"]
+        if not f.is_file():
+            abort(404, "Arquivo do cartucho sumiu da pasta.")
+        resp = send_file(f, mimetype="application/octet-stream", max_age=0)
+        resp.headers["X-Cart-Name"] = re.sub(r"[^A-Za-z0-9._-]", "_", f.name)[:80]
+        return resp
+
+    @app.get("/frame/game.js")
+    def frame_js():
+        need_user()
+        gid = request.args.get("g", "")
+        game_row(gid)
+        if not export_ready(gid):
+            abort(404)
+        return send_file(export_dir(gid) / "game.js", mimetype="text/javascript", max_age=3600)
+
+    ctx.export_dir = export_dir
+    ctx.export_ready = export_ready

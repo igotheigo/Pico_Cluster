@@ -1,0 +1,206 @@
+"""Ponta a ponta (Chromium) - curador, Modo TV (so com o controle), toque como mouse e teclado virtual, iPhone.
+Sozinha: python tests/e2e_contas_tv.py [pasta_de_capturas]   |   todas, ao mesmo tempo: python tests/e2e.py"""
+import base64 as _b64  # noqa: F401
+
+from e2e_base import *  # noqa: F401,F403
+
+ADM = criar_admin()
+
+with navegador() as (pw, br):
+    ctx = br.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=1)
+    page = ctx.new_page(); page.on("pageerror", lambda e: errors.append(str(e)))
+    login(page, "igor", "segredo1")
+    # ---- Curador: admin cria, curador avalia, nao ve Admin ----
+    page.goto(URL + "/#/admin"); page.wait_for_selector("#newu")
+    page.fill("#nu", "cura"); page.fill("#np", "senha123"); page.click("label:has(#nc)"); page.click("#newu button[type=submit]")
+    page.wait_for_selector(".pill:has-text('curador')", timeout=5000)
+    check(page.locator("[data-ucur]").count() >= 1, "admin ve Tornar/Remover curador")
+    page.screenshot(path=str(SHOTS / "21-admin-curador.png"))
+    cc = br.new_context(viewport={"width": 1280, "height": 800}); pc = cc.new_page(); login(pc, "cura", "senha123")
+    check(pc.locator("[data-go=admin]").count() == 0, "curador nao ve a aba Admin")
+    pc.goto(URL + "/#/biblioteca"); pc.wait_for_selector(".grid .card"); pc.locator(".card", has_text="Pico Hero").click(); pc.wait_for_selector("#sheet.on")
+    check(pc.locator("[data-rename]").count() == 0, "curador nao ve Renomear")
+    pc.click("[data-compat=perfeito]"); pc.wait_for_timeout(500)
+    check("😄" in pc.inner_text("#sh-compat") and "avaliado por cura" in pc.inner_text("#sh-compat"), "curador avalia 😄 Perfeito")
+    cc.close()
+    # ---- Modo TV: controle de mentira (Gamepad padrao W3C) ----
+    ct = br.new_context(viewport={"width": 1280, "height": 720})
+    ct.add_init_script("""window.__gp = {b: Array(17).fill(false), ax: [0, 0, 0, 0]};
+        Navigator.prototype.getGamepads = function () { var s = (window.top && window.top.__gp) || window.__gp;
+          var mk = function (st, i, id, map) { return {id: id, index: i, connected: true, mapping: map, axes: st.ax.slice(),
+                   buttons: st.b.map(function (p) { return {pressed: p, touched: p, value: p ? 1 : 0}; })}; };
+          var s2 = (window.top && window.top.__gp2) || window.__gp2, out = [mk(s, 0, 'controle de teste', 'standard')];
+          if (s2) out.push(mk(s2, 1, 'Controle Torto (Vendor: 0001)', ''));
+          return out; };""")
+    pt = ct.new_page(); pt.on("pageerror", lambda e: errors.append(str(e)))
+    login(pt, "igor", "segredo1")
+    pt.goto(URL + "/#/biblioteca"); pt.wait_for_selector(".grid .card"); pt.wait_for_timeout(300)
+    pt.evaluate("window.__nav.start()")
+    def press(*ks, hold=170):   # 170 ms: com o navegador de teste ocupado um quadro pode passar de 90 ms
+        pt.evaluate("ks => ks.forEach(k => window.__gp.b[k] = true)", list(ks)); pt.wait_for_timeout(hold)
+        pt.evaluate("ks => ks.forEach(k => window.__gp.b[k] = false)", list(ks)); pt.wait_for_timeout(130)
+    act = lambda: pt.evaluate("(document.activeElement.dataset.game || document.activeElement.dataset.go || document.activeElement.textContent || '').trim().slice(0, 30)")
+    press(13); a0 = act()
+    press(15); a1 = act()
+    check(a0 != "" and a1 != a0 and pt.evaluate("document.documentElement.classList.contains('padnav')"), "Modo TV: direcional move o foco (%s -> %s)" % (a0, a1))
+    pt.screenshot(path=str(SHOTS / "19-modo-tv-foco.png"))
+    while not pt.evaluate("!!document.activeElement.closest('.card')"):
+        press(13)
+    press(0); pt.wait_for_timeout(500)
+    check(pt.locator("#sheet.on").count() == 1, "Modo TV: A abre o jogo focado")
+    press(13); press(13); f_in = pt.evaluate("!!document.activeElement.closest('#sheet')")
+    check(f_in, "Modo TV: com o detalhe aberto o foco fica dentro dele")
+    press(1); pt.wait_for_timeout(600)
+    check(pt.locator("#sheet").count() == 0, "Modo TV: B fecha o detalhe")
+    press(5); pt.wait_for_timeout(400)
+    check(pt.evaluate("document.querySelector('#tabs [aria-current=page]').dataset.go") == "busca", "Modo TV: RB vai para a proxima aba")
+    press(4); pt.wait_for_timeout(400)
+    check(pt.evaluate("document.querySelector('#tabs [aria-current=page]').dataset.go") == "biblioteca", "Modo TV: LB volta uma aba")
+    pt.mouse.move(10, 10); pt.mouse.move(60, 60); pt.wait_for_timeout(100)
+    check(not pt.evaluate("document.documentElement.classList.contains('padnav')"), "Modo TV: destaque some ao usar o mouse")
+    # no jogo: Select + Start abre o menu, o jogo nao recebe o controle, B fecha
+    pt.locator(".card", has_text="Celeste Classic").click(); pt.wait_for_selector("#sheet.on"); pt.click("#sheet [data-play]")
+    frt = None
+    for _ in range(60):
+        frt = [x for x in pt.frames if "/frame/game.html" in x.url]
+        if frt and frt[0].evaluate("window.__ready === true"):
+            break
+        pt.wait_for_timeout(250)
+    hold_read = lambda ks, slot=0: (pt.evaluate("ks => ks.forEach(k => window.__gp.b[k] = true)", list(ks)), pt.wait_for_timeout(160),
+                                    frt[0].evaluate("window.pico8_buttons[%d]" % slot), pt.evaluate("ks => ks.forEach(k => window.__gp.b[k] = false)", list(ks)),
+                                    pt.wait_for_timeout(120))[2]
+    v = hold_read([13, 0])
+    check(pt.locator("#player .homemenu.on").count() == 0 and v == 8 | 16 and frt[0].evaluate("window.pico8_buttons[0]") == 0,
+          "Modo TV: no jogo, direcional e A vao para o jogo pelo PicoCluster (baixo+O = %s) e soltar zera" % v)
+    check(frt[0].evaluate("navigator.getGamepads().length") == 0, "o jogo nao le o controle sozinho (quem le e o PicoCluster, com o mapa de botoes)")
+    check(hold_read([9]) == 64, "Start do controle = Start do PICO-8 (bit 64)")
+    pt.evaluate("window.__gp.b[6] = true"); seen = set()
+    for _ in range(16):
+        seen.add(frt[0].evaluate("window.pico8_buttons[0]")); pt.wait_for_timeout(23)
+    pt.evaluate("window.__gp.b[6] = false"); pt.wait_for_timeout(120)
+    check(seen == {0, 16} and frt[0].evaluate("window.pico8_buttons[0]") == 0, "LT do controle = turbo O (liga e desliga sozinho) (%s)" % seen)
+    pt.evaluate("ks => ks.forEach(k => window.__gp.b[k] = true)", [8, 9]); pt.wait_for_timeout(60)
+    combo = frt[0].evaluate("window.pico8_buttons[0]"); pt.wait_for_timeout(110)
+    pt.evaluate("ks => ks.forEach(k => window.__gp.b[k] = false)", [8, 9]); pt.wait_for_timeout(400)
+    opened = pt.locator("#player .homemenu.on").count() == 1
+    check(pt.evaluate("document.activeElement && document.activeElement.classList.contains('hm-go')"), "Modo TV: ao abrir o menu o foco comeca em Continuar")
+    check(combo & 64 == 0, "Select+Start (atalho do menu) nao pausa o jogo junto (%s)" % combo)
+    pt.evaluate("window.__gp.ax[1] = 1"); pt.wait_for_timeout(160)        # analogico para baixo: no menu so move o foco
+    blocked = frt[0].evaluate("window.pico8_buttons[0]") == 0 and pt.locator("#player .homemenu.on").count() == 1
+    pt.evaluate("window.__gp.ax[1] = 0"); pt.wait_for_timeout(120)
+    pt.screenshot(path=str(SHOTS / "19-modo-tv-menu.png"))
+    press(13); in_menu = pt.evaluate("!!document.activeElement.closest('.homemenu')")
+    check(opened and blocked and in_menu, "Modo TV: Select+Start abre o menu, jogo nao recebe o controle, foco no menu (%s %s %s)" % (opened, blocked, in_menu))
+    press(1); pt.wait_for_timeout(400)
+    check(pt.locator("#player .homemenu.on").count() == 0 and hold_read([0]) == 16, "Modo TV: B fecha o menu e devolve o controle ao jogo")
+    # 2 jogadores: o 2o controle escreve em pico8_buttons[1]; da para trocar no menu Home
+    pt.evaluate("window.__gp2 = {b: Array(17).fill(false), ax: [0, 0, 0, 0]}"); pt.wait_for_timeout(200)
+    pt.evaluate("window.__gp2.ax[0] = 1"); pt.wait_for_timeout(160)
+    two = frt[0].evaluate("[window.pico8_buttons[0], window.pico8_buttons[1]]")
+    pt.evaluate("window.__gp2.ax[0] = 0"); pt.wait_for_timeout(150)
+    check(two == [0, 2], "2 jogadores: analogico do 2o controle para a direita = jogador 2 (%s)" % two)
+    pt.evaluate("PicoPlayer.dev.menuKey = 'select_start'"); press(8, 9, hold=150); pt.wait_for_timeout(400)
+    pt.click("[data-pl=pg-players]"); pt.wait_for_timeout(400)
+    pl_txt = pt.inner_text("#hm-body")
+    check("J1" in pl_txt and "J2" in pl_txt and "Controle Torto" in pl_txt, "menu Home mostra os jogadores (%s)" % pl_txt.replace("\n", " "))
+    pt.screenshot(path=str(SHOTS / "37-menu-jogadores.png"))
+    pt.click("[data-pl=swapplayers]"); pt.wait_for_timeout(200); press(1); pt.wait_for_timeout(300)
+    check(pt.locator("#player .homemenu.on").count() == 1 and pt.locator("#player .hm-main").is_visible(), "Modo TV: B numa tela de dentro volta para o menu principal")
+    press(1); pt.wait_for_timeout(400)
+    pt.evaluate("window.__gp2.ax[0] = 1"); pt.wait_for_timeout(160)
+    two = frt[0].evaluate("[window.pico8_buttons[0], window.pico8_buttons[1]]")
+    pt.evaluate("window.__gp2.ax[0] = 0"); pt.wait_for_timeout(150)
+    check(two == [2, 0], "Trocar jogadores: o 2o controle vira o jogador 1 (%s)" % two)
+    pt.evaluate("PicoPlayer.dev.swapPlayers = false")
+    pt.evaluate("PicoPlayer.dev.menuKey = 'home'"); press(16); pt.wait_for_timeout(400)
+    check(pt.locator("#player .homemenu.on").count() == 1, "Modo TV: atalho configuravel (botao Home do controle)")
+    press(16); pt.wait_for_timeout(300)
+    pt.evaluate("PicoPlayer.dev.menuKey = 'hold_select'"); pt.evaluate("window.__gp.b[8] = true"); pt.wait_for_timeout(1100); pt.evaluate("window.__gp.b[8] = false"); pt.wait_for_timeout(300)
+    check(pt.locator("#player .homemenu.on").count() == 1, "Modo TV: atalho configuravel (segurar Select)")
+    # remapear: o "Controle Torto" tem O e X trocados (O no botao 2, X no botao 0). Configura em Ajustes com o assistente.
+    menu_back(pt); pt.click("[data-pl=exit]"); pt.wait_for_timeout(800)
+    pt.goto(URL + "/#/ajustes"); pt.wait_for_selector("#padlist [data-padcfg]")
+    check(pt.locator("#padlist [data-padcfg]").count() == 2, "Ajustes lista os 2 controles")
+    pt.click("[data-padcfg='1']"); pt.wait_for_selector("#padwiz"); pt.wait_for_timeout(700)
+    check(pt.locator("#padwiz .box").is_visible() and "Cima" in pt.inner_text("#padwiz"), "assistente abre pedindo Cima")
+    pt.screenshot(path=str(SHOTS / "38-configurar-botoes.png"))
+    def press2(k):   # aperta ate o assistente passar para o proximo passo e solta (ate 3 tentativas: o navegador de teste pode pular quadros)
+        before = pt.inner_text("#padwiz .pw-name")
+        for _try in range(3):
+            pt.evaluate("k => window.__gp2.b[k] = true", k)
+            moved = False
+            for _ in range(40):
+                pt.wait_for_timeout(25)
+                if not pt.locator("#padwiz").count() or pt.inner_text("#padwiz .pw-name") != before:
+                    moved = True; break
+            pt.evaluate("k => window.__gp2.b[k] = false", k); pt.wait_for_timeout(300)   # o assistente precisa VER tudo solto antes do proximo
+            if moved:
+                return
+    for k in (12, 13, 14, 15, 2, 0):        # cima, baixo, esquerda, direita, O (no 2), X (no 0)
+        press2(k)
+    pt.click("#pw-skip"); pt.wait_for_timeout(80); pt.click("#pw-skip"); pt.wait_for_timeout(80)   # turbos: padrao
+    press2(9)                                # Start
+    for _ in range(4):
+        pt.click("#pw-skip"); pt.wait_for_timeout(80)
+    pt.wait_for_timeout(300)
+    saved = pt.evaluate("JSON.parse(localStorage.getItem('pc.padmaps'))['Controle Torto (Vendor: 0001)']")
+    check(pt.locator("#padwiz").count() == 0 and saved and saved["o"] == [{"b": 2}] and saved["x"] == [{"b": 0}] and "select" not in saved,
+          "assistente salva o mapa deste controle neste aparelho (%s)" % saved)
+    check("Voltar ao padrão" in pt.inner_text("#padlist"), "controle configurado aparece com Voltar ao padrao")
+    pt.screenshot(path=str(SHOTS / "38-controles-fisicos.png"))
+    st2 = pt.evaluate("(() => { window.__gp2.b[2] = true; const g = navigator.getGamepads()[1]; const r = PicoPads.read(g); window.__gp2.b[2] = false; return [r.o, r.x]; })()")
+    st1 = pt.evaluate("(() => { window.__gp.b[2] = true; const g = navigator.getGamepads()[0]; const r = PicoPads.read(g); window.__gp.b[2] = false; return [r.o, r.x]; })()")
+    check(st2 == [True, False] and st1 == [False, True], "botao 2 vira O no controle configurado e continua X no outro (%s %s)" % (st2, st1))
+    pt.click("[data-padreset='1']"); pt.wait_for_timeout(200)
+    check(pt.evaluate("JSON.parse(localStorage.getItem('pc.padmaps') || '{}')['Controle Torto (Vendor: 0001)']") is None, "Voltar ao padrao apaga o mapa")
+    ct.close()
+    # ---- toque como mouse e teclado virtual (celular) ----
+    cmz = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True)
+    pz = cmz.new_page(); pz.on("pageerror", lambda e: errors.append(str(e))); login(pz, "igor", "segredo1")
+    pz.goto(URL + "/#/biblioteca"); pz.wait_for_selector(".grid .card"); pz.locator(".card", has_text="Mouse Paint").click(); pz.wait_for_selector("#sheet.on"); pz.click("#sheet [data-play]")
+    fz = None
+    for _ in range(60):
+        fz = [x for x in pz.frames if "/frame/game.html" in x.url]
+        if fz and fz[0].evaluate("window.__ready === true"):
+            break
+        pz.wait_for_timeout(250)
+    check(pz.evaluate("document.getElementById('player').classList.contains('mousemode')"), "jogo com tag Mouse liga o toque como mouse sozinho no celular")
+    lb = pz.locator(".mouse-layer").bounding_box()
+    pz.mouse.move(lb["x"] + lb["width"] / 2, lb["y"] + lb["height"] / 2); pz.mouse.down(); pz.wait_for_timeout(80)
+    m1 = fz[0].evaluate("pico8_mouse.slice()")
+    pz.mouse.move(lb["x"] + lb["width"] * 0.25, lb["y"] + lb["height"] * 0.75, steps=4); pz.wait_for_timeout(80)
+    m2 = fz[0].evaluate("pico8_mouse.slice()")
+    pz.mouse.up(); pz.wait_for_timeout(80)
+    m3 = fz[0].evaluate("pico8_mouse.slice()")
+    check(m1 == [64, 64, 1] and m2 == [32, 96, 1] and m3[2] == 0, "toque vira mouse: centro=[64,64,clique], arrastar segura, soltar solta (%s %s %s)" % (m1, m2, m3))
+    cdp = cmz.new_cdp_session(pz)   # toque de verdade (pointerType touch) para o "segurar"
+    pt0 = [{"x": lb["x"] + 10, "y": lb["y"] + 10}]
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": pt0}); pz.wait_for_timeout(700)
+    m4 = fz[0].evaluate("pico8_mouse.slice()")
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); pz.wait_for_timeout(60)
+    check(m4[2] == 2, "segurar o dedo parado vira clique direito (%s)" % m4)
+    menu_open(pz)
+    check(pz.locator("[data-pl=mouse][aria-pressed=true]").count() == 1 and pz.locator("[data-pl=kb]").count() == 1, "jogo de mouse: menu Home mostra os atalhos Mouse (ligado) e Teclado")
+    pz.click("[data-pl=mouse]"); pz.wait_for_timeout(200)
+    check(not pz.locator(".mouse-layer").is_visible(), "desligar no menu tira a camada de mouse")
+    pz.click("[data-pl=kb]"); pz.wait_for_timeout(300)
+    check(pz.evaluate("document.activeElement.classList.contains('kb-input')") and pz.locator(".kb-close").is_visible(), "Abrir teclado foca o campo e mostra Fechar teclado")
+    pz.keyboard.type("aZ1"); pz.keyboard.press("Enter"); pz.wait_for_timeout(200)
+    keys = fz[0].evaluate("window.__keys.slice()")
+    want = ["keypress:a:97:97", "keypress:Z:90:90", "keypress:1:49:49", "keydown:Enter:13:0"]
+    check(all(k in keys for k in want) and "keydown:a:65:0" in keys, "teclas chegam ao jogo (keydown/keypress/keyup) (%s)" % keys[:8])
+    pz.screenshot(path=str(SHOTS / "22-teclado.png"))
+    pz.click(".kb-close"); pz.wait_for_timeout(200)
+    check(not pz.evaluate("document.activeElement.classList.contains('kb-input')"), "Fechar teclado tira o foco")
+    cmz.close()
+    ci = br.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True,
+                        user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1")
+    ci.add_init_script("Object.defineProperty(Navigator.prototype, 'vibrate', {value: undefined}); window.__sw = 0; document.addEventListener('click', function (e) { if (e.target.matches && e.target.matches('input[switch]')) window.__sw++; }, true);")
+    pi = ci.new_page(); login(pi, "igor", "segredo1")
+    pi.goto(URL + "/#/biblioteca"); pi.wait_for_selector(".grid .card"); pi.locator(".card", has_text="Celeste Classic").click(); pi.wait_for_selector("#sheet.on"); pi.click("#sheet [data-play]")
+    pi.wait_for_selector("#player.on"); pi.wait_for_timeout(1500)
+    bb = pi.locator(".btnab.A").bounding_box(); pi.mouse.move(bb["x"] + 20, bb["y"] + 20); pi.mouse.down(); pi.wait_for_timeout(100); pi.mouse.up()
+    check(pi.evaluate("window.__sw") >= 1 and "vibra" not in pi.evaluate("document.getElementById('toast').textContent"), "iPhone: toque haptico pelo interruptor do iOS (%s)" % pi.evaluate("window.__sw"))
+    ci.close()
+    check(not [e for e in errors if "favicon" not in e], "sem erros de JS no console (%s)" % [e for e in errors][:3])
+terminar()

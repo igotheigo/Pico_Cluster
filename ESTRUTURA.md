@@ -1,5 +1,33 @@
 # Estrutura do codigo (onde fica cada coisa)
 
+## Servidor (`servidor/`)
+`app.py` so tem a configuracao (`create_app`) e a ordem das partes (`PARTES`). As rotas ficam em `pc/`:
+
+| Arquivo | O que tem |
+|---|---|
+| `pc/comum.py` | imports, constantes (temas, emuladores...), SQL do banco, codigo injetado nas paginas do jogo, fuso e horario da procura diaria |
+| `pc/banco.py` | conexao com o SQLite e configuracoes guardadas |
+| `pc/contas.py` | entrar, sair, primeiro acesso, preferencias, usuario atual e permissoes (`need_user`, `need_admin`...) |
+| `pc/admin.py` | Admin: usuarios, cadastro aberto, status do PICO-8 (com a versao), limpar cache |
+| `pc/biblioteca.py` | ler cartuchos (titulo, autor, tags), lista de jogos, enviar cartuchos, vigia da pasta |
+| `pc/loja.py` | Loja da Lexaloffle, cartuchos extras e procura de atualizacoes (todo dia as 3h) |
+| `pc/jogos.py` | da conta: musicas, compatibilidade, colecoes, favoritos/status/notas, tempo de jogo |
+| `pc/jogar.py` | exportar com o PICO-8, paginas do jogo (nativo e emuladores), save states |
+| `pc/saves.py` | saves por usuario e jogo (copias de seguranca e conflito) |
+| `pc/inicio.py` | pagina do app, arquivos da tela, healthz e o que liga ao subir (varredura, vigia, procura das 3h) |
+
+Cada parte tem `registrar(ctx)`. No comeco, `x = ctx.x` = o que ela usa das partes registradas antes; `ctx.x(...)` no meio do
+codigo = algo de uma parte registrada depois; no fim, `ctx.x = x` = o que as outras partes usam. Arquivo novo em `pc/`: entra
+sozinho no Docker (`COPY pc ./pc`) e no instalador (`servidor/pc/*`).
+
+## Testes (`servidor/tests/`)
+- `test_app.py` (pytest, ~15 s): a API inteira. `mutar_app.py`: estraga um ponto por vez do servidor; os testes tem de pegar.
+- Ponta a ponta (Chromium), em partes que rodam ao mesmo tempo, cada uma com o seu servidor:
+  `python tests/e2e.py [pasta] [--so offline,loja] [-j 2]` (todas: ~4 min; antes ~10) ou `python tests/e2e_<parte>.py` (uma so).
+  Partes: `principal` (primeiro acesso, biblioteca, jogo, saves entre aparelhos, usuarios, colecoes, temas), `controles`
+  (celular em pe/deitado), `contas_tv` (curador, Modo TV, toque como mouse, iPhone), `loja`, `nucleos` (FAKE-08, Retro8),
+  `offline`. O que todas usam (subir servidor, login, criar admin/usuario pela API) fica em `e2e_base.py`.
+
 ## Tela: JavaScript (`servidor/static/app/`)
 Carregados nesta ordem pelo `index.html` (a ordem importa):
 

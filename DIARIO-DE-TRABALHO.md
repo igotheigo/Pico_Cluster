@@ -802,3 +802,24 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - index.html e sw.js (CASCA, pc-casca-v3) com os arquivos novos. ESTRUTURA.md novo (onde fica cada coisa e as regras).
 - e2e 258 OK / 0 FALHA com os arquivos separados (inclui abrir sem internet com a CASCA nova).
 - Bloco a854e92 (etapa 1): instalador 20 OK; tarball conferido (TODOS OK). PROXIMO: etapa 2 (app.py e testes por partes).
+
+### 2026-12-20 - Organizar o codigo por dentro, etapa 2: servidor e testes
+- app.py (1.707 linhas) -> app.py (72: configuracao e ordem) + pc/ (comum, banco, contas, admin, biblioteca, loja, jogos,
+  jogar, saves, inicio). Feito por programa (ast + symtable): cada nome do create_app, em que parte nasce e quem usa;
+  parte anterior = apelido no topo de registrar(ctx), parte posterior = ctx.nome na hora (so 2 casos: export_dir, export_ready).
+  Conferido: nenhum nome redefinido em outra parte, nenhuma escrita entre partes. Problema achado e corrigido: o nome do
+  contexto nao podia ser "c" (o codigo usa c = conexao do SQLite dentro de funcoes) -> ctx. HERE aponta para servidor/.
+  Dockerfile (COPY pc), instalador (servidor/pc/*) e fixar_versao incluem pc/.
+- mutar_app.py agora procura cada mutacao em app.py e pc/*.py. 3 mutacoes ja nao achavam o trecho ANTES da separacao
+  (trecho repetido 2 vezes ou antigo): reescritas com contexto. Uma delas SOBREVIVIA (a Loja reconhecer pelo conteudo um
+  jogo atualizado): teste novo em test_store_update_keeps_same_game (instalar de novo = "repetido", sem copia). 50 mutacoes pegas.
+- e2e.py (1.172 linhas, ~10 min) -> 6 partes que rodam ao mesmo tempo (2 de cada vez), cada uma com servidor, dados e
+  porta proprios: e2e_principal, e2e_controles, e2e_contas_tv, e2e_loja, e2e_nucleos, e2e_offline; base comum em
+  e2e_base.py (sobe servidor, cria admin/usuario pela API, login, menu); e2e.py virou o "rodador" (--so, -j).
+  Cada parte sozinha precisou do que antes vinha das anteriores: admin pela API, usuaria ana (loja), pagina do admin
+  (contas_tv), jogo de teste do nucleo jogado uma vez com internet (offline). Loja sozinha: a procura de atualizacoes
+  redesenha a Loja ao terminar; o teste das setas agora espera ela acabar e a rolagem suave parar.
+  Servidor preso na porta quando uma parte quebrava: atexit encerra.
+  Resultado: 263 OK / 0 FALHA em 220 s (antes 258 em ~600 s). Os 258 testes antigos estao todos la (comparado por nome);
+  os 5 a mais sao o "sem erros de JS" de cada parte.
+- ESTRUTURA.md com o servidor e os testes.

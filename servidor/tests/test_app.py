@@ -962,6 +962,10 @@ def test_store_update_keeps_same_game(env):
     g = [x for x in c.get("/api/games").get_json()["games"] if x["id"] == old][0]
     assert g["favorite"] and len([x for x in c.get("/api/games").get_json()["games"] if "velho" in x["title"].lower()]) == 1
     assert c.get("/api/store").get_json()["items"][0]["status"] == "na_biblioteca"
+    # o jogo atualizado tem id antigo e conteudo novo: instalar de novo o mesmo cartucho e "repetido" (nao cria copia)
+    r2 = c.post("/api/store/install", json={"lid": "jogo_velho-3"}, headers=H).get_json()
+    assert r2["status"] == "repetido" and r2["game_id"] == old, r2
+    assert len(list((tmp / "carts").glob("jogo_velho*"))) == 1
 
 
 
