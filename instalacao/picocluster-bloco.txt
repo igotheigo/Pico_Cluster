@@ -1,7 +1,7 @@
 # PicoCluster - instala o servico na VM (porta 8097 no Tailscale). Cole tudo e de Enter.
 bash <<'INSTALAR'
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=02d3bb779cad47ad56c7dd50933cd362e83aebd5
+REV=a88b65cc18fbaba4d454ac2f250dab26e3f69831
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
@@ -41,13 +41,13 @@ cc6a940676088b826663d9d3f49ea69eb7b30b9424f2a5eaf18601b3fc9f64bf  bbs.py
 4720edf617cf57e9f32c338840c93408566e40188e60dd242187067e31c711d2  cartinfo.py
 b9b4d56308f91387a86f28d4cac4369c1425423aa7383bcc1f6bfa7308dd9871  requirements.txt
 a39c0cc7aa496f234976e49db25a1fe8fe28be80e8336b084dd74d8cd631a66a  static/app.css
-86c420110d6813a7600ac63113b6eea65143cb6af207dd2fb1bda074ebf0d93a  static/app.js
+6f6960bb8d999e417945af3b1c741295f9baaac2959da75be2b6b3ae2a92d2a3  static/app.js
 b3564bc6ba9493d483ac7290c2d0114fb68b7c9c0dc73e8ee100427d64f77b9c  static/awake.mp4
 5f02a2686bf765a25a2f1107c9171b288cb92a3d5a11c2b8eadee610f48015e0  static/awake.webm
 81715d4e9da72dbdd499e09a728a38095c471afcb6b62dc8136ea89a866a6db6  static/filters.js
 6f4bf0ae5ede70f7b7fc6424f19400fe95db86bbe00bd55cf2cb6e9447d2c7d6  static/index.html
 2e2329734b51e96d1473d654bc2cb1a475c67f95380f95254fac1cacecedc56e  static/music.js
-82cf179c314407796105d563314df5d9691d7772cdd2eda37bb98e22759b882f  static/player.js
+e77fb56975e7d09443ad23d0111d909db63f1f2eea736511934f5852066ec9e3  static/player.js
 MANIFESTO
 if (cd "$TMP/src" && sha256sum --quiet -c "$TMP/manifest" > "$TMP/chk" 2>&1); then :; else
   echo "ERRO: arquivos baixados nao conferem:"; head -5 "$TMP/chk"; echo "Nada foi alterado."; exit 1; fi
