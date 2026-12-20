@@ -506,3 +506,7 @@ input[type=range]:focus-visible { outline: 3px solid color-mix(in srgb, var(--ac
 .grid[data-size=P] .card .rank { top: 12px; left: 12px; height: 22px; min-width: 24px; font-size: .7rem; padding: 0 6px; }
 .grid[data-size=P] .card .rank ~ .cbadge { top: 38px; }
 .top-line { font-size: .9rem; color: var(--text2); } .top-line b { color: var(--text); font-variant-numeric: tabular-nums; }
+/* Filtro de imagem tem 7 opcoes: vira uma grade de botoes (mesmo visual do controle segmentado) em vez de uma fila que nao cabe */
+.seg[data-dev=filter] { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); width: 100%; border-radius: 20px; }
+.seg[data-dev=filter] button { padding: 0 .5rem; white-space: nowrap; }
+.li:has(> .seg[data-dev=filter]), .homemenu .row:has(> #m-filter) { flex-wrap: wrap; }

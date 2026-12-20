@@ -1,4 +1,5 @@
-/* PicoCluster - filtros de imagem (WebGL): CRT, Suave (Scale2x/EPX duas vezes = 4x), LCD de portatil e Game Boy verde.
+/* PicoCluster - filtros de imagem (WebGL): CRT, Suave (Scale2x/EPX duas vezes = 4x), LCD de portatil, Game Boy verde,
+   Brilho (bloom) e So linhas.
    Le o #canvas do jogo (iframe da mesma origem) a cada quadro e desenha por cima.
    Visual segue PICOCLUSTER_CHECKLIST.md (filtros CRT e suavizacao) e APPLE.md. */
 (function () {
@@ -61,6 +62,35 @@
     '  r *= mix(0.9, 1.0, g);',
     '  gl_FragColor = vec4(r, 1.0);',
     '}'].join('\n');
+  // So linhas: as linhas horizontais do CRT, sem curvatura, mascara nem cantos escuros (o visual retro mais limpo)
+  var FS_LINES = [
+    'precision mediump float; varying vec2 uv; uniform sampler2D t;',
+    'void main(){',
+    '  vec3 c = texture2D(t, (floor(uv * 128.0) + 0.5) / 128.0).rgb;',
+    '  float row = fract(uv.y * 128.0);',
+    '  c *= 0.5 + 0.56 * sin(row * 3.14159);',
+    '  gl_FragColor = vec4(pow(c * 1.1, vec3(0.94)), 1.0);',
+    '}'].join('\n');
+  // Brilho (bloom), passo 1 (64x64): so o que e claro passa (com transicao suave), o resto fica preto
+  var FS_BRIGHT = [
+    'precision mediump float; varying vec2 uv; uniform sampler2D t;',
+    'void main(){ vec3 a = texture2D(t, (floor(uv * 128.0) + 0.5) / 128.0).rgb, b = texture2D(t, (floor(uv * 128.0) + vec2(1.5, 0.5)) / 128.0).rgb;',
+    '  vec3 c = max(a, b); float l = dot(c, vec3(0.299, 0.587, 0.114));',
+    '  gl_FragColor = vec4(c * smoothstep(0.45, 0.85, l), 1.0); }'].join('\n');
+  // Brilho, passos 2 e 3: desfoque gaussiano separado (horizontal e depois vertical) na imagem pequena
+  var FS_BLUR = [
+    'precision mediump float; varying vec2 uv; uniform sampler2D t; uniform vec2 dir;',
+    'void main(){ vec3 c = texture2D(t, uv).rgb * 0.2;',
+    '  c += (texture2D(t, uv + dir * 1.4).rgb + texture2D(t, uv - dir * 1.4).rgb) * 0.18;',
+    '  c += (texture2D(t, uv + dir * 3.3).rgb + texture2D(t, uv - dir * 3.3).rgb) * 0.13;',
+    '  c += (texture2D(t, uv + dir * 5.3).rgb + texture2D(t, uv - dir * 5.3).rgb) * 0.07;',
+    '  c += (texture2D(t, uv + dir * 7.4).rgb + texture2D(t, uv - dir * 7.4).rgb) * 0.04;',
+    '  gl_FragColor = vec4(c * 1.0, 1.0); }'].join('\n');
+  // Brilho, passo 4 (tela): o jogo nitido + o brilho suave somado por cima (sem passar do branco)
+  var FS_BLOOM = [
+    'precision mediump float; varying vec2 uv; uniform sampler2D t; uniform sampler2D glow; uniform float k;',
+    'void main(){ vec3 c = texture2D(t, (floor(uv * 128.0) + 0.5) / 128.0).rgb; vec3 g = texture2D(glow, uv).rgb;',
+    '  gl_FragColor = vec4(1.0 - (1.0 - c) * (1.0 - g * k), 1.0); }'].join('\n');
   /* Por que 8 tons e nao 4 (conversa com o Igor): com 4 tons, 4 cores do PICO-8 cairiam em cada tom e muita coisa sumiria
      (vermelho, verde-escuro, marrom e lilas ficariam iguais). Com 8, cada tom recebe exatamente 2 cores, as duas de brilho mais
      parecido (L* do CIELAB): preto+azul-escuro, roxo+cinza, marrom+verde-escuro, lilas+vermelho, rosa+azul, laranja+cinza-claro,
@@ -108,6 +138,7 @@
     F.gl = gl; F.cv = cv;
     F.prog.epx = compile(gl, VS, FS_EPX); F.prog.crt = compile(gl, VS, FS_CRT);
     F.prog.ghost = compile(gl, VS, FS_GHOST); F.prog.lcd = compile(gl, VS, FS_LCD); F.prog.gb = compile(gl, VS, FS_GB);
+    F.prog.lines = compile(gl, VS, FS_LINES); F.prog.bright = compile(gl, VS, FS_BRIGHT); F.prog.blur = compile(gl, VS, FS_BLUR); F.prog.bloom = compile(gl, VS, FS_BLOOM);
     var tb = gbTables(); gl.useProgram(F.prog.gb);
     gl.uniform3fv(gl.getUniformLocation(F.prog.gb, 'pal'), tb.pal); gl.uniform3fv(gl.getUniformLocation(F.prog.gb, 'outc'), tb.out);
     var b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
@@ -124,6 +155,13 @@
       return { tex: tx, fb: fb };
     });
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); F.accI = 0;
+    F.blm = [0, 1].map(function () {     // duas imagens 64x64 com filtro linear (o brilho e macio de proposito)
+      var tx = mkTex(gl); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 64, 64, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      var fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tx, 0);
+      return { tex: tx, fb: fb };
+    });
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     return true;
   }
   function gridSize() {      // grade de ~1 px de tela, qualquer que seja o tamanho do jogo na tela
@@ -173,6 +211,23 @@
         gl.uniform1f(gl.getUniformLocation(F.prog.lcd, 'grid'), gridSize());
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         F.accI = 1 - F.accI;
+      } else if (F.mode === 'bloom') {
+        var A = F.blm[0], B = F.blm[1];
+        gl.viewport(0, 0, 64, 64);
+        gl.useProgram(F.prog.bright); gl.bindFramebuffer(gl.FRAMEBUFFER, A.fb); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.useProgram(F.prog.blur);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, B.fb); gl.bindTexture(gl.TEXTURE_2D, A.tex); gl.uniform2f(gl.getUniformLocation(F.prog.blur, 'dir'), 1 / 64, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, A.fb); gl.bindTexture(gl.TEXTURE_2D, B.tex); gl.uniform2f(gl.getUniformLocation(F.prog.blur, 'dir'), 0, 1 / 64); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, F.cv.width, F.cv.height);
+        gl.useProgram(F.prog.bloom);
+        gl.uniform1i(gl.getUniformLocation(F.prog.bloom, 't'), 0); gl.uniform1i(gl.getUniformLocation(F.prog.bloom, 'glow'), 1);
+        gl.uniform1f(gl.getUniformLocation(F.prog.bloom, 'k'), 1.15);
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, A.tex); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, F.tex);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      } else if (F.mode === 'lines') {
+        gl.useProgram(F.prog.lines);
+        gl.viewport(0, 0, F.cv.width, F.cv.height);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       } else if (F.mode === 'gb') {
         gl.useProgram(F.prog.gb);
         gl.viewport(0, 0, F.cv.width, F.cv.height);
@@ -196,7 +251,7 @@
     if (F.mode === 'smooth') { F.cv.width = F.cv.height = 512; }
     else { var r = F.cv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2); var s = Math.round(Math.min(1536, Math.max(256, r.width * d))); F.cv.width = F.cv.height = s; }
   }
-  /** mode: 'none' | 'crt' | 'smooth' | 'lcd' | 'gb' */
+  /** mode: 'none' | 'crt' | 'smooth' | 'lcd' | 'gb' | 'bloom' | 'lines' */
   function set(mode, cv, onFail) {
     F.onFail = onFail || F.onFail;
     cancelAnimationFrame(F.raf); F.raf = 0; F.frames = 0; F.blanks = 0;

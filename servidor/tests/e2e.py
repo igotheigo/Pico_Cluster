@@ -258,6 +258,21 @@ try:
             (function tick() { x.drawImage(c, 0, 0); seen.push(x.getImageData(Math.floor(20.5 * cell), Math.floor(60.5 * cell), 1, 1).data[0]);
               if (++n < 14) requestAnimationFrame(tick); else res(seen); })(); })""")
         check(any(25 < v < 200 for v in ghost) and ghost[-1] < 25, "filtro LCD: rastro que some sozinho (%s)" % ghost)
+        page.screenshot(path=str(SHOTS / "23-filtro-lcd-rastro.png"))
+        # Brilho: quadrado branco no preto -> em volta dele fica um halo; longe continua preto; o quadrado continua nitido
+        page.click("[data-pl=home]"); page.wait_for_timeout(300); page.click("#m-filter [data-v=bloom]"); page.click("[data-pl=resume]"); page.wait_for_timeout(700)
+        px_at = """(pts) => { const c = document.querySelector('canvas.fx'), W = c.width, t = document.createElement('canvas'); t.width = W; t.height = W;
+            const x = t.getContext('2d'); x.drawImage(c, 0, 0); const cell = W / 128;
+            return pts.map(p => { const d = x.getImageData(Math.floor(p[0] * cell), Math.floor(p[1] * cell), 1, 1).data; return d[0] + d[1] + d[2]; }); }"""
+        bl = page.evaluate(px_at, [[100, 60], [76, 60], [72, 60], [10, 10]])   # dentro, 3 px fora, 7 px fora, longe
+        check(bl[0] > 740 and bl[1] > 60 and bl[1] > bl[2] and bl[3] < 15, "filtro Brilho: halo em volta do que e claro, que diminui com a distancia (%s)" % bl)
+        page.screenshot(path=str(SHOTS / "23-filtro-brilho.png"))
+        # So linhas: tela branca -> linhas escuras entre as linhas do PICO-8, mas SEM cantos escuros nem curvatura (diferente do CRT)
+        fr[0].evaluate("() => { const c = document.getElementById('canvas').getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, 128, 128); }")
+        page.click("[data-pl=home]"); page.wait_for_timeout(300); page.click("#m-filter [data-v=lines]"); page.click("[data-pl=resume]"); page.wait_for_timeout(700)
+        ln = page.evaluate(px_at, [[64.5, 64.5], [64.5, 64.02], [0.5, 0.5], [127.5, 127.5]])
+        check(ln[0] > 700 and ln[1] < ln[0] * 0.75 and ln[2] > 700 and ln[3] > 700, "filtro So linhas: linhas escuras, cantos claros sem curvatura (%s)" % ln)
+        page.screenshot(path=str(SHOTS / "23-filtro-linhas.png"))
         fr[0].evaluate("window.__freeze = false")
         page.click("[data-pl=home]"); page.wait_for_timeout(300); page.click("#m-filter [data-v=none]"); page.click("[data-pl=resume]"); page.wait_for_timeout(300)
         check(page.evaluate("getComputedStyle(document.querySelector('canvas.fx')).display") == "none", "filtro Nenhum tira a camada")
