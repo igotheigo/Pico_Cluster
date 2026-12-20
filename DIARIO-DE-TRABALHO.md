@@ -759,3 +759,4 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - Modo offline: a secao "Neste aparelho" com a chave saiu; agora e um botao "Offline" junto de Jogar/Favoritar/Baixar.
   Guardado = "✓ Offline" (verde); tocar de novo apaga a copia. Data e tamanho no title e no aviso ao terminar.
 - Testes: API 69 OK; instalador 20 OK (novo: VERSAO.txt 0.2.5g e 0.2.7); e2e 256 OK / 0 FALHA.
+- Bloco 5c33966: instalador 20 OK; tarball conferido (TODOS OK). PROXIMO: Igor rodar e conferir o nome 'PICO-8 0.2.5g' e o botao Offline.
