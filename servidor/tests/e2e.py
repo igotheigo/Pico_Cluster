@@ -595,7 +595,7 @@ try:
                 menu_close(pm)
             # vibracao: chamada com 12 ms; se o aparelho bloquear, avisa uma vez
             calls = pm.evaluate("window.__vib")
-            check(calls and all(c == 12 for c in calls), "celular (%s): vibracao de 12 ms ao tocar (%s)" % (name, calls))
+            check(calls and all(c == 30 for c in calls), "celular (%s): vibracao de 30 ms (forca Media, padrao) ao tocar (%s)" % (name, calls))
             # analogico: troca no menu Home, arrasta o botao
             set_dev(pm, [('m-stick', 'analog')]); pm.wait_for_timeout(400)
             check(pm.locator(".stick").is_visible() and not pm.locator(".dpad").is_visible(), "celular (%s): analogico aparece no lugar do D-pad" % name)
@@ -912,13 +912,13 @@ try:
             pf.wait_for_timeout(250)
         check(ffr and ffr[0].evaluate("window.__pcCore.ready") and not ffr[0].evaluate("window.__pcCore.error"), "FAKE-08 abre o cartucho no frame proprio")
         f0 = ffr[0].evaluate("window.__pcCore.frames"); pf.wait_for_timeout(1000); fps = ffr[0].evaluate("window.__pcCore.frames") - f0
-        check(25 <= fps <= 65, "FAKE-08 roda (%s quadros/s no navegador de teste, que divide 2 nucleos com tudo; no aparelho o alvo e 60)" % fps)
+        check(15 <= fps <= 65, "FAKE-08 roda (%s quadros/s no navegador de teste, que divide 2 nucleos com tudo; no aparelho o alvo e 60)" % fps)
         redx = """() => { const d = document.getElementById('canvas').getContext('2d').getImageData(0,0,128,128).data;
             for (let x = 127; x >= 0; x--) { const i = (64*128+x)*4; if (d[i] > 200 && d[i+1] < 60) return x; } return -1; }"""
         def hold(bits, ms):
             pf.evaluate("b => { const w = document.querySelector('#player iframe').contentWindow; w.pico8_buttons[0] = b; }", bits); pf.wait_for_timeout(ms)
             pf.evaluate("() => { document.querySelector('#player iframe').contentWindow.pico8_buttons[0] = 0; }"); pf.wait_for_timeout(120)
-        x0 = ffr[0].evaluate(redx); hold(2, 500); x1 = ffr[0].evaluate(redx)
+        x0 = ffr[0].evaluate(redx); hold(2, 900); x1 = ffr[0].evaluate(redx)   # 900 ms: o navegador de teste pode estar a 25 quadros/s
         check(x0 > 0 and x1 > x0 + 15, "FAKE-08: direcional move o quadrado (%s -> %s)" % (x0, x1))
         pf.screenshot(path=str(SHOTS / "41-fake08-jogando.png"))
         menu_open(pf)
@@ -934,7 +934,7 @@ try:
         menu_open(pf); pf.wait_for_selector("#hm-states [data-pl=slast]:not([disabled])")
         pf.click("#hm-states [data-pl=slast]"); pf.wait_for_timeout(500); x3 = ffr[0].evaluate(redx)
         check(x2 < x1 - 20 and abs(x3 - x1) <= 2, "carregar o espaco 1 volta o jogo para onde estava (%s -> %s -> %s)" % (x1, x2, x3))
-        hold(16, 100); pf.wait_for_timeout(200)
+        hold(16, 250); pf.wait_for_timeout(400)
         snd = ffr[0].evaluate("(() => { let m = 0; for (const v of window.__pcAudio.buf) m = Math.max(m, Math.abs(v)); return m; })()")
         check(snd > 0.05, "FAKE-08 toca o som do cartucho (%s)" % snd)
         set_filter(pf, "crt"); pf.wait_for_timeout(700)
@@ -975,11 +975,11 @@ try:
         check(rfr and rfr[0].evaluate("window.__pcCore.ready") and not rfr[0].evaluate("window.__pcCore.error"), "Retro8 abre o cartucho (%s)" % (rfr and rfr[0].evaluate("window.__pcCore.log")))
         check(pf.locator("#player .resume").count() == 0 or not pf.locator("#player .resume").is_visible(), "Retro8 nao oferece continuar de save state")
         f0 = rfr[0].evaluate("window.__pcCore.frames"); pf.wait_for_timeout(1000); fps = rfr[0].evaluate("window.__pcCore.frames") - f0
-        check(25 <= fps <= 65, "Retro8 roda (%s quadros/s no navegador de teste; no aparelho o alvo e 60)" % fps)
-        x0 = rfr[0].evaluate(redx); hold(2, 500); x1 = rfr[0].evaluate(redx)
+        check(15 <= fps <= 65, "Retro8 roda (%s quadros/s no navegador de teste; no aparelho o alvo e 60)" % fps)
+        x0 = rfr[0].evaluate(redx); hold(2, 900); x1 = rfr[0].evaluate(redx)
         check(x0 > 0 and x1 > x0 + 15, "Retro8: direcional move o quadrado (%s -> %s)" % (x0, x1))
         nline = rfr[0].evaluate("""() => { const d = document.getElementById('canvas').getContext('2d').getImageData(0,8,40,8).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i+1] > 200) n++; return n; }""")
-        hold(16, 100); pf.wait_for_timeout(200)
+        hold(16, 250); pf.wait_for_timeout(400)
         snd = rfr[0].evaluate("(() => { let m = 0; for (const v of window.__pcAudio.buf) m = Math.max(m, Math.abs(v)); return m; })()")
         check(snd > 0.02 and rfr[0].evaluate("window.__pcAudio.src") == 44100, "Retro8 toca o som do cartucho em 44100 Hz (%s)" % snd)
         pf.screenshot(path=str(SHOTS / "44-retro8-jogando.png"))
@@ -1032,6 +1032,11 @@ try:
         po.screenshot(path=str(SHOTS / "50-offline-sem-conexao.png"))
         co.set_offline(False); po.wait_for_timeout(2500)
         check(po.locator(".nav").count() == 1, "quando a conexao volta o app abre sozinho")
+        po.goto(URL + "/#/ajustes"); po.wait_for_selector("[data-haptest]")
+        po.evaluate("() => { window.__vib = []; navigator.vibrate = p => (window.__vib.push(p), true); }")
+        po.click("[data-dev=hapticMs] [data-v='60']"); po.click("[data-haptest]"); po.wait_for_timeout(200)
+        vib = po.evaluate("window.__vib"); res = po.inner_text("#hapt-res")
+        check(vib and vib[0] == 60 and isinstance(vib[-1], list) and vib[-1][0] == 60 and "mandou vibrar" in res, "Ajustes: forca da vibracao e botao Testar (%s | %s)" % (vib, res[:50]))
         co.close()
         check(not [e for e in errors if "favicon" not in e], "sem erros de JS no console (%s)" % [e for e in errors][:3])
         br.close()

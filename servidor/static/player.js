@@ -4,7 +4,7 @@
   'use strict';
   var BTN = { L: 1, R: 2, U: 4, D: 8, O: 16, X: 32, MENU: 64 };
   var DEV_KEY = 'pc.dev';
-  var DEFAULT_DEV = { ctl: 'auto', style: 'transparente', scale: 1, opacity: 0.9, swap: false, haptic: true, awake: true, stick: 'dpad', turbo: 'off', menuKey: 'select_start', filter: 'none', swapPlayers: false };
+  var DEFAULT_DEV = { ctl: 'auto', style: 'transparente', scale: 1, opacity: 0.9, swap: false, haptic: true, hapticMs: 30, awake: true, stick: 'dpad', turbo: 'off', menuKey: 'select_start', filter: 'none', swapPlayers: false };
 
   function loadDev() {
     try { return Object.assign({}, DEFAULT_DEV, JSON.parse(localStorage.getItem(DEV_KEY) || '{}')); } catch (e) { return Object.assign({}, DEFAULT_DEV); }
@@ -225,7 +225,7 @@
     if (!P.dev.haptic) return;
     if (navigator.vibrate) {
       var ok = false;
-      try { ok = navigator.vibrate(12); } catch (e) { ok = false; }
+      try { ok = navigator.vibrate(+P.dev.hapticMs || 30); } catch (e) { ok = false; }   // 12 ms era curto demais para alguns motores (Moto G56)
       if (ok === false) warnHaptic('A vibração foi bloqueada pelo celular ou navegador (modo silencioso, economia de bateria ou "vibração ao tocar" desligada).');
       return;
     }
@@ -577,6 +577,13 @@
     flushBits();
   };
   P.buzzTap = function () { buzz(); };
+  /* "Testar vibracao" (Ajustes): diz se o navegador aceitou o pedido. Aceitou e nao sentiu = o celular esta segurando. */
+  P.testHaptic = function () {
+    if (!window.isSecureContext) return 'http';
+    if (!navigator.vibrate) return isIOS() ? 'ios' : 'sem';
+    var ok = false; try { ok = navigator.vibrate([+P.dev.hapticMs || 30, 120, 60, 120, 250]); } catch (e) { ok = false; }
+    return ok ? 'aceitou' : 'recusou';
+  };
   P.swapPlayers = function () { P.dev.swapPlayers = !P.dev.swapPlayers; saveDev(P.dev); };
   /* ---------- toque como mouse (jogos com mouse no celular) ----------
      Uma camada transparente sobre a tela do jogo recebe o toque e escreve pico8_mouse = [x, y, botoes] no iframe

@@ -761,6 +761,8 @@
       '<div class="li"><span>Opacidade</span><input type="range" min="0.3" max="1" step="0.05" value="' + d.opacity + '" data-range="opacity" aria-label="Opacidade dos controles"></div>' +
       '<div class="li"><span>Inverter A e B</span><label class="switch"><input type="checkbox" data-chk="swap"' + (d.swap ? ' checked' : '') + ' aria-label="Inverter A e B"></label></div>' +
       '<div class="li"><span>Vibração ao tocar</span><label class="switch"><input type="checkbox" data-chk="haptic"' + (d.haptic ? ' checked' : '') + ' aria-label="Vibração ao tocar"></label></div>' +
+      '<div class="li"><div><span>Força da vibração</span><div class="small">Alguns celulares não sentem toques muito curtos.</div></div>' + seg('hapticMs', [['15', 'Leve'], ['30', 'Média'], ['60', 'Forte']], d.hapticMs) + '</div>' +
+      '<div class="li"><div><span>Testar vibração</span><div class="small" id="hapt-res" role="status">Toque para o celular vibrar 3 vezes.</div></div><button class="btn" data-haptest>Testar</button></div>' +
       '<div class="li"><div><span>Atalho do controle para abrir o menu no jogo</span><div class="small">Fora do jogo: direcional move, A escolhe, B volta, LB e RB trocam de aba.</div></div>' +
       seg('menuKey', [['select_start', 'Select + Start'], ['home', 'Botão Home'], ['hold_select', 'Segurar Select']], d.menuKey) + '</div>' +
       '<div class="li"><div><span>Manter a tela acesa durante o jogo</span><div class="small">Útil jogando com controle, sem tocar na tela.</div></div><label class="switch"><input type="checkbox" data-chk="awake"' + (d.awake ? ' checked' : '') + ' aria-label="Manter a tela acesa durante o jogo"></label></div></div></section>' +
@@ -833,7 +835,7 @@
 
   /* ---------- cliques (delegacao) ---------- */
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-go],[data-game],[data-play],[data-fav],[data-status],[data-core],[data-backups],[data-restore],[data-rename],[data-rencancel],[data-renauto],[data-upload],[data-coltoggle],[data-newcollfor],[data-colren],[data-coldel],[data-compat],[data-ucur],[data-ustore],[data-pick],[data-dev] button,[data-uadmin],[data-uactive],[data-upass],[data-padcfg],[data-padreset],#scan,#clear,#out,[data-pl]');
+    var t = e.target.closest('[data-go],[data-game],[data-play],[data-fav],[data-status],[data-core],[data-backups],[data-restore],[data-rename],[data-rencancel],[data-renauto],[data-upload],[data-coltoggle],[data-newcollfor],[data-colren],[data-coldel],[data-compat],[data-ucur],[data-ustore],[data-pick],[data-dev] button,[data-uadmin],[data-uactive],[data-upass],[data-padcfg],[data-padreset],[data-haptest],#scan,#clear,#out,[data-pl]');
     if (!t) return;
     var D = t.dataset, P = window.PicoPlayer;
     if (D.go) return go('#/' + D.go);
@@ -850,6 +852,13 @@
     }
     if (D.status !== undefined && t.closest('[data-statusseg]')) { var g2 = gameById(S.sheetId), nv = g2.status === D.status ? '' : D.status; api('/api/games/' + g2.id + '/state', { method: 'PUT', body: { status: nv } }).then(function () { g2.status = nv; $$('[data-statusseg] button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.status === nv); }); }).catch(function (x) { toast(x.message); }); return; }
     if (D.upload) return openUpload();
+    if (D.haptest !== undefined) {
+      var hr = window.PicoPlayer.testHaptic(), out = $('#hapt-res');
+      if (out) out.textContent = { aceitou: 'O navegador mandou vibrar. Se não sentiu nada, o celular está segurando: confira o modo silencioso/não perturbe, a economia de bateria e, nas configurações do Android, Som e vibração > Vibração e tato (feedback ao tocar).',
+        recusou: 'O navegador recusou a vibração (pode ser bloqueio do próprio navegador ou do modo de economia de bateria).',
+        http: 'A vibração só funciona no endereço https do PicoCluster.', ios: 'iPhone e iPad não deixam sites vibrarem.', sem: 'Este navegador não tem vibração.' }[hr];
+      return;
+    }
     if (D.padcfg !== undefined) return padWizard(+D.padcfg);
     if (D.padreset !== undefined) { var gr0 = gpByIndex(+D.padreset); if (gr0) { window.PicoPads.saveMap(gr0.id, null); toast('Botões de volta ao padrão.'); } return refreshPads(); }
     if (D.compat) { var gq = gameById(S.sheetId), nt = $('#compat-note'); return saveCompat(gq, D.compat, D.compat === 'nao_testado' ? '' : (nt ? nt.value : '')).then(function () { toast(COMPAT[D.compat][0] + ' ' + COMPAT[D.compat][1]); }); }
@@ -873,6 +882,7 @@
     var seg = t.closest('[data-dev]');
     if (seg) {
       P.dev[seg.dataset.dev] = t.dataset.v; $$('button', seg).forEach(function (b) { b.setAttribute('aria-pressed', b === t); });
+      if (seg.dataset.dev === 'hapticMs') P.buzzTap();   // ja sente a forca escolhida
       if (seg.dataset.dev === 'turbo' && t.dataset.v === 'only') toast('Só turbo não é recomendado para jogos que pedem precisão (plataforma, ritmo, quebra-cabeça).');
       return P.applyDev();
     }
