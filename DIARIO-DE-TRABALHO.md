@@ -648,3 +648,15 @@ o que fez, como, problemas, próximo passo) e faça commit.
   porta, serve que apaga outro servico, colagem com bracketed paste) e 8/8 mutacoes pegas.
 - PROXIMO: Igor rodar o bloco, abrir o endereco https, entrar de novo (login e ajustes sao por endereco) e testar a vibracao no
   Hermit e no Chrome. Depois: passo 2 (instalar como app) e passo 3 (jogos offline + fila de saves/tempo).
+
+### 2026-12-20 10:40 - Modo offline, passo 2: instalar como app - FEITO (bloco bf32056)
+- Passo 1 rodou na VM do Igor: https://vmi3667820.taile2b6be.ts.net:10443 (8443 e 9443 ja eram de outros servicos dele).
+- static/manifest.webmanifest (servido em /manifest.webmanifest): nome PicoCluster, abre em /#/lobby, standalone, icones 192/512
+  e adaptavel (maskable), cor #03040a. Icones novos em static/icons (mesma ideia do favicon: quadrado vermelho e azul em fundo escuro).
+- static/sw.js (servido em /sw.js, escopo do site todo, no-cache): rede primeiro; sem rede usa a ultima copia da casca
+  (pagina, css, js, icones). API, jogos e capas so pela rede (o passo 3 cuida dos jogos). So registra em contexto seguro (https).
+- Sem conexao: "Sem conexao com o PicoCluster - confira a internet e se o Tailscale esta ligado"; reabre sozinho quando a rede volta.
+- Testes: API 70 (novo: manifesto/icones/sw sem login); e2e 229 OK / 0 FALHA (novos: service worker ativo, offline abre a casca
+  com a explicacao, volta sozinho); instalador 20.
+- PROXIMO: Igor rodar o bloco, abrir o https no Chrome do celular e "Instalar app"/"Adicionar a tela inicial"; contar se vibrou.
+  Depois: passo 3 (jogos marcados como offline + saves e tempo guardados no aparelho e enviados quando a rede voltar).
