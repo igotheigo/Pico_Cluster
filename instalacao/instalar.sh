@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=1774b20a012ac3ace09a75790c2f7899abbae232
+REV=8ce63fc71e7940bbcfb91d8b143812d6d05ecb99
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
@@ -39,32 +39,33 @@ mkdir -p "$TMP/src"
 tar -xzf "$TMP/src.tgz" -C "$TMP/src" --strip-components=2 --wildcards '*/servidor/app.py' '*/servidor/cartinfo.py' '*/servidor/bbs.py' '*/servidor/requirements.txt' \
   '*/servidor/Dockerfile' '*/servidor/pc/*' '*/servidor/static/*' 2>/dev/null
 cat > "$TMP/manifest" <<'MANIFESTO'
-08289aaa7e2fe361fc5c7ec41719a0837354233830d98476b295d7039e2c95be  Dockerfile
-ec4cc07ee541bcfa180fe691a4daa32dd76dce060115eb1aae753374d9041a43  app.py
+22926acfc41ca03e5035537d388080809dd98156bb7d986361db502204a6b884  Dockerfile
+ef7af248c74c3d7ed13a0a79b05af98618fed88160b57572bef29b7a9cc79089  app.py
 cc6a940676088b826663d9d3f49ea69eb7b30b9424f2a5eaf18601b3fc9f64bf  bbs.py
 4720edf617cf57e9f32c338840c93408566e40188e60dd242187067e31c711d2  cartinfo.py
 f0b8db947580d2f57e196f6b7983c567085964aa67f7aeeed0dfa5670e686582  pc/__init__.py
-a7aed197c0f842b9a18ec3fa080f5ec2e929f1180e6217edce31a71e7e6beace  pc/admin.py
+a9a5f2b35eaf099697445e8a62b2ea4877edcca7de333bbdcc4f0e2a337d40b0  pc/admin.py
 9fbebeb77b424dde25b634173f6b4b7d37f324416ef1165ac69b3f2b140b7f69  pc/banco.py
-17d705f800f0e53be125aeb55c05a07ec1199d8438f9473bc9d55719bbf1628a  pc/biblioteca.py
+4e8a255fb51ac7fd99b77f45bc6111c8c934faa5d0a15ca73cdb86cf61313f34  pc/biblioteca.py
 78c84bc3a3f2659e6b099ac142772b605a348acda5869da0bd8be894aaf490a5  pc/comum.py
-f0beaacc452057b55b1318adcaaefdd7a3f7519a14184be4ba4813c657d8050b  pc/contas.py
+f7000d73bbdf80c47247e3b61f30efc9a36e80d0032f1b7294745f31d36b3e5b  pc/contas.py
 86c2cd0aae25fc2373f3b6eaedc935f96d973da44a00bbf2d9dabe21fb379a42  pc/inicio.py
-ca8bc79a24f4615a3b8083bef0cf2399bd2df0227ed0df4e9d310f30078b675d  pc/jogar.py
-271d894fe37de503558a2f32cba67b32fafc9f282d0236bc6e6a4341e0a40394  pc/jogos.py
-69736182765bd80c52611481b207f87fc2200554ebac0617ddabf23ec4da7af8  pc/loja.py
+91ecb6a22dc229528ab140e5e849f24f181f5016351abfe637226a18c0f634bf  pc/jogar.py
+9650f574f111f03301ead47d86be9a6081537ae8b18c650f38fff1cbdde8d124  pc/jogos.py
+5aab0824cc799bb9635d88e6deda11389ee85ab86504a1aeddc69aa8ac7fd297  pc/loja.py
+d6cab580581bcd67cb3c65bc100fb4587b364bcbf879757ba37062aa76a2c43d  pc/pico8.py
 f6ec87afb89a314837493b3079f0b6a12084abdfa477b069d1739f1dbad699a6  pc/saves.py
 c391d5db196a50e81b6ce7a9fdeba333ef3a9f44e61611abe7490c96f17ca591  requirements.txt
-40072c98d8eb491a85a582df409e6c3f510994b859da3565fa4661ddf908b66f  static/app/admin.js
+169107665a248cce0359511d7152357ec665188affb7e743aebcc465bbda5315  static/app/admin.js
 4785fe55ebcbd0241aaa08addcbb70406feb42aab0f7f1e98168c70f96ddec58  static/app/ajustes.js
 e80710573dd527a39edf9b67e41e71baf5991b025f47717624d77bc5a04193f0  static/app/biblioteca.js
-1cfa7f7ed451942f3bb329f11c914522f66e9abad1a41053b76230ef9fbb8a67  static/app/casca.js
+7bc01c964bcf38f865f7c2891afe92779e0eb9d0589d8c9f5a276b6d3745e038  static/app/casca.js
 cc47b52882bfa6e5d8ef2d7506fc4c031079708196dc930d00fedf215c2e3dcf  static/app/cenas.js
-6a6048068854dc18b64b191cd92724ed547ce19f2b052710a367f93176880403  static/app/cliques.js
-db9ab7392e599ee63e925617b8bef9e709f27930219f790760605ca45177397b  static/app/inicio.js
-efe0b8db1291d1ea353f235304d66860464bb547789d1e3f84aa8d34ac8a0dc6  static/app/jogo.js
+ebd700312ba7c747e62caf2b0f48c058e65ec3b0a2dfe9ead173dcd699e09df9  static/app/cliques.js
+3dd50ea8a9afc978c2d0bc17ec8d16b891b5fcff06ab2f5b150e87ce4853721f  static/app/inicio.js
+2382ba7ea817543543c3e645580aa12968ccade9730d3f82f8325481a8ecca1f  static/app/jogo.js
 5fd45316268f0323f2491f3106c7a0827deae5fd845ef9a567ff22da328afadb  static/app/loja.js
-a23c945df17114b5f1c15cf95e9e624facfc55eef85d3df9ec9e04332d8758bd  static/app/menu-home.js
+27d55637a2bca9d16d9eb68fb05e82b89fc8134dc4faee7437ad5192f9306559  static/app/menu-home.js
 11ddbc1fdaa66522d1f49fb7039e4bf272c43cea382d71ecdbdbb1698ff1a25c  static/app/modo-tv.js
 9b817b119497f7b9fae3749187e7169ce68fd1d11635bcc1db5093021d71943a  static/app/nucleo.js
 b3564bc6ba9493d483ac7290c2d0114fb68b7c9c0dc73e8ee100427d64f77b9c  static/awake.mp4
@@ -82,7 +83,7 @@ ff71680c968203f2ab7c2abf3bcb2f951e12019d358a1a4cc281b8001cfc7188  static/cores/B
 ef104c278eb03f51b6afef12df89fd67bc04ca563043caaa93a0f704162f5ce4  static/css/base.css
 ae5dd37370f4b0dca453b1f7b06bb04d4279df92c5ce45a2148dcb559049b60d  static/css/biblioteca.css
 2a6c386cd701f8922916e895f127893e75219b6e1b5f92c86b723b8627a97599  static/css/jogador.css
-a97eb5154b8fbcbce4a8aaf18f609ec0366881b6a561584bf9c82fd7c82ed0cb  static/css/jogo.css
+12182e027f9ff513a566496f26c0d18f604a855d9018a75d5d9513c094577337  static/css/jogo.css
 1475bb8c608d6ec5ef780b5f1999cd5f0d247a0a34a71e3fff791be77c8acd71  static/css/loja.css
 a33709fae190760c99883fdf6d9241f1d8c6133efc9160596207d451f105680c  static/css/menu-home.css
 68d144f388c09b03c4039a9b268a68481ce995009b9c79a0fec64b9c0b452381  static/css/movimento.css
@@ -95,8 +96,8 @@ b6ec416ba169516f793f2a15c46ecc069fb20c1a8ebeb5d142e96cff0d225b15  static/icons/a
 5d08e47e6a46c0b887bfe048aa78875c59a4b8a53cd0ce0f6f157cb1c7b4ed0e  static/index.html
 64679e241b5a6b8a0b38ea3263a2e1e85dd011c400f1f3f70a5ee165bfdc32a5  static/manifest.webmanifest
 2e2329734b51e96d1473d654bc2cb1a475c67f95380f95254fac1cacecedc56e  static/music.js
-f513a3900419f848e39dd0b5581b8f14cd930324b1543167e0fd876b3651b0fb  static/offline.js
-6eee5800d16ff200931228bb4807613111a0184f6b005663f0e12b68f6462055  static/player.js
+f865e969e6c2519f98c7b0655f9ad6faab20a111bb577c828990af9a3ddc7cf0  static/offline.js
+a7644c1b59da76f2439be331d53e11623867a69174778fe354672926234e5225  static/player.js
 462faec8de5de0ce98f9dd6dff297e099e077e69d7f8b212a2af67d55a718d3f  static/sw.js
 MANIFESTO
 if (cd "$TMP/src" && sha256sum --quiet -c "$TMP/manifest" > "$TMP/chk" 2>&1); then :; else
@@ -182,7 +183,8 @@ docker exec picocluster sh -c 'C=$(find /carts -name "*.p8.png" | head -1); [ -z
       Q=$(command -v qemu-arm || command -v qemu-arm-static); if [ -z "$Q" ]; then echo "EXPORT_FALHOU ${V##*/}: sem o tradutor qemu-arm"; continue; fi
       R="$Q -L /usr/arm-linux-gnueabihf"; fi
     D=$(mktemp -d); cp "$C" "$D/c.p8.png"; cd "$D"; SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 90 $R "$V/pico8" -home "$D" -root_path "$D" -x "$D/c.p8.png" -export game.html > "$D/log" 2>&1;
-    if [ -s "$D/game.html" ] && [ -s "$D/game.js" ]; then echo "EXPORT_OK ${V##*/}"; else echo "EXPORT_FALHOU ${V##*/}"; tail -3 "$D/log"; fi; cd /; rm -rf "$D"; done' < /dev/null > "$TMP/exp.log" 2>&1
+    if [ -s "$D/game.html" ] && [ -s "$D/game.js" ]; then echo "EXPORT_OK ${V##*/}"
+    else echo "EXPORT_FALHOU ${V##*/}"; tail -3 "$D/log"; fi; cd /; rm -rf "$D"; done' < /dev/null > "$TMP/exp.log" 2>&1
 if grep -q EXPORT_FALHOU "$TMP/exp.log"; then EXP=0; elif grep -q EXPORT_OK "$TMP/exp.log"; then EXP=1; else EXP=0; fi
 echo
 if [ "$EXP" = 1 ]; then echo "PRONTO: PicoCluster no ar em http://$IP:$PORT"; else
