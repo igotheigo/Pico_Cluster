@@ -151,3 +151,53 @@ def core_test_cart():
             " if btnp(4) then sfx(0) end\nend\n"
             "function _draw()\n cls(1)\n rectfill(x-4,y-4,x+4,y+4,8)\n print(\"t=\"..t,2,2,7)\n print(\"n=\"..n,2,10,7)\nend\n"
             "__sfx__\n00080000" + notes + "\n")
+
+
+def _pxa_literals(code: bytes) -> bytes:
+    """Comprime no formato "pxa" do PICO-8 0.2 usando so literais (valido, sem procurar repeticoes): para testar a leitura."""
+    mtf, bits = list(range(256)), []
+    for c in code:
+        p = mtf.index(c); n = 0
+        while p >= 16 * ((1 << (n + 1)) - 1):
+            n += 1
+        bits += [1] + [1] * n + [0]
+        v = p - 16 * ((1 << n) - 1)
+        bits += [(v >> k) & 1 for k in range(4 + n)]
+        mtf.pop(p); mtf.insert(0, c)
+    body = bytearray((len(bits) + 7) // 8)
+    for i, b in enumerate(bits):
+        if b:
+            body[i // 8] |= 1 << (i % 8)
+    total = 8 + len(body)
+    return b"\0pxa" + bytes([len(code) >> 8, len(code) & 255, total >> 8, total & 255]) + bytes(body)
+
+
+def png_cart(p8_text: str, path: Path, mode: str = "pxa"):
+    """Grava um .p8.png de verdade (1 byte por pixel, 2 bits por canal). mode: pxa (0.2+), c (":c:" antigo) ou raw (texto puro)."""
+    lua = p8_text.split("__lua__\n", 1)[1].split("\n__", 1)[0].encode()
+    data = bytearray(0x8020)
+    if "__sfx__\n" in p8_text:   # sfx 0 (o teste toca com O): 68 bytes por efeito em 0x3200
+        hexs = p8_text.split("__sfx__\n", 1)[1].split("\n", 1)[0]
+        hdr, notes = bytes.fromhex(hexs[:8]), hexs[8:]
+        for i in range(32):
+            nb = notes[i * 5:i * 5 + 5]
+            pitch, wave, vol, eff = int(nb[0:2], 16), int(nb[2], 16), int(nb[3], 16), int(nb[4], 16)
+            w = pitch | (wave & 7) << 6 | vol << 9 | eff << 12 | (wave >> 3) << 15
+            data[0x3200 + i * 2], data[0x3200 + i * 2 + 1] = w & 255, w >> 8
+        data[0x3200 + 64:0x3200 + 68] = hdr
+    if mode == "pxa":
+        blob = _pxa_literals(lua)
+    elif mode == "c":
+        body = b"".join(b"\0" + bytes([c]) for c in lua)
+        blob = b":c:\0" + bytes([len(lua) >> 8, len(lua) & 255, 0, 0]) + body
+    else:
+        blob = lua
+    assert len(blob) <= 0x3d00, "codigo grande demais para o teste"
+    data[0x4300:0x4300 + len(blob)] = blob
+    im = Image.new("RGBA", (160, 205), (30, 30, 60, 255))
+    px = im.load()
+    for i, b in enumerate(data):
+        x, y = i % 160, i // 160
+        r, g, bl, a = px[x, y]
+        px[x, y] = ((r & ~3) | (b >> 4 & 3), (g & ~3) | (b >> 2 & 3), (bl & ~3) | (b & 3), (a & ~3) | (b >> 6 & 3))
+    im.save(path)

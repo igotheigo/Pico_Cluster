@@ -1,0 +1,3 @@
+retro8 ddc06a142398ee9755894b3f0bb17c8dc428151d (+ remendos de nucleos/patch_retro8.py)
+codigo-fonte: https://github.com/libretro/retro8/tree/ddc06a142398ee9755894b3f0bb17c8dc428151d
+emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 4.0.10 (b7dc6e5747465580df5984e723b9d1f10d8e804b)

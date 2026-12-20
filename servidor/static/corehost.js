@@ -1,4 +1,4 @@
-/* PicoCluster - "frontend" libretro proprio para os emuladores alternativos (FAKE-08 hoje).
+/* PicoCluster - "frontend" libretro proprio para os emuladores alternativos (FAKE-08 e Retro8).
    Roda dentro do /frame/core.html?g=ID&core=fake08, no lugar do HTML exportado pelo PICO-8, e imita o que o player.js espera dele:
    - #canvas com a imagem 128x128 (os filtros leem dali);
    - window.pico8_buttons[jogador] e window.pico8_mouse (o player.js escreve, aqui vira entrada do nucleo);
@@ -9,11 +9,11 @@
 (function () {
   'use strict';
   var q = new URLSearchParams(location.search), GAME = q.get('g') || '', CORE = q.get('core') || 'fake08';
-  var FACTORY = { fake08: 'createFake08' };
+  var FACTORY = { fake08: 'createFake08', retro8: 'createRetro8' };
   var B = window.pico8_buttons = window.pico8_buttons || [0, 0, 0, 0, 0, 0, 0, 0];
   window.pico8_mouse = window.pico8_mouse || [0, 0, 0];
   var cv = document.getElementById('canvas'), cx = cv.getContext('2d'), img = cx.createImageData(128, 128);
-  var M = null, A = { ctx: null, node: null, buf: new Float32Array(22050), r: 0, w: 0, n: 0, rate: 22050 };
+  var M = null, A = { ctx: null, node: null, buf: new Float32Array(22050), r: 0, w: 0, n: 0, rate: 22050, src: 22050 };   // src = taxa que o nucleo entrega
   var state = { ready: false, frames: 0, error: '', fps: 60, core: CORE, log: [] };
   window.__pcCore = state;
 
@@ -48,7 +48,7 @@
     }
     cx.putImageData(img, 0, 0);
   }
-  /* ---- som: o nucleo entrega 22050 Hz; fila circular tocada por um ScriptProcessor (funciona em todo navegador) ---- */
+  /* ---- som: o nucleo entrega 22050 Hz (FAKE-08) ou 44100 Hz (Retro8); fila circular tocada por um ScriptProcessor (funciona em todo navegador) ---- */
   function audioBatch(data, frames) {
     var s = M.HEAP16, p = data >> 1, cap = A.buf.length;
     if (A.n + frames > cap * 0.5) { A.r = (A.r + frames) % cap; A.n -= frames; if (A.n < 0) A.n = 0; }   // atrasou demais: descarta o mais velho
@@ -59,12 +59,12 @@
   function startAudio() {
     if (A.ctx) { if (A.ctx.state === 'suspended') A.ctx.resume(); return; }
     var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    try { A.ctx = new AC({ sampleRate: 22050 }); } catch (e) { A.ctx = new AC(); }
+    try { A.ctx = new AC({ sampleRate: A.src }); } catch (e) { A.ctx = new AC(); }
     A.rate = A.ctx.sampleRate;
-    var step = 22050 / A.rate, frac = 0;
+    var frac = 0;
     A.node = A.ctx.createScriptProcessor(1024, 0, 1);
     A.node.onaudioprocess = function (ev) {
-      var out = ev.outputBuffer.getChannelData(0), cap = A.buf.length;
+      var out = ev.outputBuffer.getChannelData(0), cap = A.buf.length, step = A.src / A.rate;
       for (var i = 0; i < out.length; i++) {
         if (state.paused) out[i] = 0;
         else if (A.n > 1) { var a = A.buf[A.r], b = A.buf[(A.r + 1) % cap]; out[i] = A.muted ? 0 : a + (b - a) * frac; frac += step; while (frac >= 1) { frac -= 1; A.r = (A.r + 1) % cap; A.n--; } }
@@ -79,7 +79,8 @@
   window.__pcAudio = A;
 
   /* ---- entrada: pico8_buttons[jogador] (bits do PICO-8) -> botoes libretro ---- */
-  var ID2BIT = { 6: 1, 7: 2, 4: 4, 5: 8, 0: 16, 8: 32, 3: 64 };     // esquerda, direita, cima, baixo, B=O, A=X, Start
+  var ID2BIT = CORE === 'retro8' ? { 6: 1, 7: 2, 4: 4, 5: 8, 8: 16, 0: 32, 3: 64 }    // o Retro8 le A=O e B=X
+    : { 6: 1, 7: 2, 4: 4, 5: 8, 0: 16, 8: 32, 3: 64 };     // esquerda, direita, cima, baixo, B=O, A=X, Start
   function inputState(port, device, index, id) {
     if ((device & 0xff) === 1) { var bit = ID2BIT[id]; return bit && (B[port] & bit) ? 1 : 0; }
     if ((device & 0xff) === 6 && port === 0) {
@@ -150,8 +151,11 @@
       M._retro_set_input_poll(M.addFunction(function () {}, 'v'));
       M._retro_set_input_state(M.addFunction(inputState, 'iiiii'));
       M._retro_init();
-      var info = M._malloc(16), dp = M._malloc(cart.bytes.length);
-      M.HEAPU8.set(cart.bytes, dp);
+      var av = M._malloc(48); M._retro_get_system_av_info(av);   // timing.sample_rate (double) fica no byte 32
+      var sr = Math.round(new DataView(M.HEAPU8.buffer).getFloat64(av + 32, true)); M._free(av);
+      if (sr >= 8000 && sr <= 96000 && sr !== A.src) { A.src = sr; A.buf = new Float32Array(sr); A.r = A.w = A.n = 0; }
+      var info = M._malloc(16), dp = M._malloc(cart.bytes.length + 1);
+      M.HEAPU8.set(cart.bytes, dp); M.HEAPU8[dp + cart.bytes.length] = 0;   // o Retro8 le o .p8 como texto terminado em zero
       M.HEAPU32[info >> 2] = str('/carts/' + cart.name); M.HEAPU32[(info >> 2) + 1] = dp; M.HEAPU32[(info >> 2) + 2] = cart.bytes.length; M.HEAPU32[(info >> 2) + 3] = 0;
       if (!M._retro_load_game(info)) throw new Error('o emulador nao abriu este cartucho');
       state.ready = true; window.__ready = true;

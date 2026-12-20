@@ -30,7 +30,7 @@ import cartinfo
 
 HERE = Path(__file__).resolve().parent
 COMPAT_LEVELS = ("nao_funciona", "falhas", "perfeito")   # "nao testado" = sem registro
-CORES = ("nativo", "fake08")                                # emuladores (avaliacao de compatibilidade e por emulador)
+CORES = ("nativo", "fake08", "retro8")                              # emuladores (avaliacao de compatibilidade e por emulador)
 STATUSES = ("jogando", "concluido", "quero_jogar")
 THEMES = ("branco", "preto", "picocluster", "candy", "sun")
 USER_RE = re.compile(r"^[a-z0-9_.-]{3,32}$")
@@ -1386,7 +1386,7 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
         return Response(html, mimetype="text/html", headers={"Cache-Control": "no-store"})
 
     # ---------------- emuladores alternativos (FAKE-08...): frame proprio com o nucleo em WebAssembly ----------------
-    CORE_JS = {"fake08": "fake08.js"}
+    CORE_JS = {"fake08": "fake08.js", "retro8": "retro8.js"}
 
     @app.get("/frame/core.html")
     def frame_core():

@@ -29,11 +29,11 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 ## Secundarios
 | Item | Status | Observacao |
 |---|---|---|
-| Outros emuladores (Retro8, Fake-08, Open8) e troca facil | FALTA | so o seletor visual |
+| Outros emuladores (Retro8, Fake-08, Open8) e troca facil | FEITO | FAKE-08 e Retro8 na ficha do jogo (por jogo, por conta); Open8 adiado: ainda sem som e sem save do jogo (20/12) |
 | Leitor de musicas dos cartuchos no lobby | FEITO | sintetizador proprio (8 ondas, efeitos, loop); mini-player de vidro; comeca no 1o toque; pausa no jogo |
 | Botoes turbo | FEITO | Aᵗ verde, Bᵗ amarelo; desligado / A, B + turbo / so turbo (com aviso); ~10 Hz |
 | Filtros CRT / suavizacao | FEITO | WebGL: CRT (curvatura, scanlines, mascara RGB, vinheta) e Suave (Scale2x/EPX 2x = 4x) |
-| Save compativel entre nucleos | FALTA | depende dos outros emuladores |
+| Save compativel entre nucleos | FEITO | save do jogo (cartdata) no formato do PICO-8, continua entre FAKE-08 e Retro8 (testado); com o nativo: a confirmar com save real |
 | Integracao com o BBS da Lexaloffle | FEITO | Loja dentro da aba Busca (Melhores/Novos/busca, Adicionar/Atualizar), permissao por usuario (diario 19:25) |
 | Nome real do jogo lido do cartucho | FEITO | titulo e autor das 2 primeiras linhas do codigo (.p8 e .p8.png, 3 formatos); sem titulo -> nome do arquivo; admin pode renomear (titulo e autor). Falta: ler o nome desenhado no rotulo / consultar o BBS |
 | Backup/exportacao de saves | FEITO | ZIP por usuario (sem WebDAV) |
@@ -70,4 +70,4 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Jogos feitos no PICO-8 mais novo | alguns abrem com erro de sintaxe na 0.2.5g; resolve atualizando para 0.2.7 |
 
 | Temas extras Candy e Sun (pedido do Igor 21:05) | FEITO | cenas animadas no #scene; Branco corrigido para o modo escuro forcado do celular |
-| Outros emuladores com save state | PARCIAL | FAKE-08 FEITO (escolha por jogo, 4 espacos + automatico, continuar de onde parou); Open8 e Retro8 a seguir |
+| Outros emuladores com save state | PARCIAL | FAKE-08 FEITO (escolha por jogo, 4 espacos + automatico, continuar de onde parou); Retro8 entrou SEM save state (o nucleo nao tem); Open8 adiado |

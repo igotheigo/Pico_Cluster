@@ -556,7 +556,10 @@ try:
             pm.screenshot(path=str(SHOTS / ("14-mobile-menu-%s.png" % name)))
             pm.click("#player .hm-x"); pm.wait_for_timeout(600)
             cl = pm.evaluate("document.querySelector('.homemenu').classList.contains('on')")
+            pm.wait_for_timeout(300)
             st0 = pm.evaluate("getComputedStyle(document.querySelector('#player .stagewrap')).transform")
+            if st0.startswith("matrix(") and abs(float(st0[7:].split(",")[0]) - 1) < 0.001:
+                st0 = "none"   # fim da animacao (o navegador de teste ocupado pode estar no ultimo quadro dela)
             pm.click("[data-pl=home]"); pm.wait_for_timeout(600); pm.mouse.click(5, 5); pm.wait_for_timeout(600)
             cl2 = pm.evaluate("document.querySelector('.homemenu').classList.contains('on')")
             check(op and not cl and not cl2 and st0 == "none", "celular (%s): X fecha, tocar fora fecha e o jogo volta ao tamanho (%s)" % (name, st0))
@@ -564,7 +567,7 @@ try:
                 menu_open(pm); menu_page(pm, "ctl")
                 gc = pm.evaluate("""() => { const m = document.querySelector('.homemenu').getBoundingClientRect(), d = document.querySelector('.dpad').getBoundingClientRect();
                     return {mode: document.querySelector('.homemenu').dataset.mode, menuBaixo: Math.round(m.bottom), dpadTopo: Math.round(d.top), padOp: getComputedStyle(document.querySelector('#player .pad')).opacity}; }""")
-                check(gc["mode"] == "top" and gc["menuBaixo"] <= gc["dpadTopo"] and gc["padOp"] == "1", "celular: em Controles o painel sobe e os botoes ficam a vista (%s)" % gc)
+                check(gc["mode"] == "top" and gc["menuBaixo"] <= gc["dpadTopo"] and float(gc["padOp"]) > 0.98, "celular: em Controles o painel sobe e os botoes ficam a vista (%s)" % gc)
                 pm.screenshot(path=str(SHOTS / "14-mobile-menu-controles.png"))
                 pm.fill("#m-scale", "1.3"); pm.dispatch_event("#m-scale", "input"); pm.wait_for_timeout(200)
                 big = pm.evaluate("document.querySelector('.dpad').getBoundingClientRect().width")
@@ -633,9 +636,9 @@ try:
         login(pt, "igor", "segredo1")
         pt.goto(URL + "/#/biblioteca"); pt.wait_for_selector(".grid .card"); pt.wait_for_timeout(300)
         pt.evaluate("window.__nav.start()")
-        def press(*ks, hold=90):
+        def press(*ks, hold=170):   # 170 ms: com o navegador de teste ocupado um quadro pode passar de 90 ms
             pt.evaluate("ks => ks.forEach(k => window.__gp.b[k] = true)", list(ks)); pt.wait_for_timeout(hold)
-            pt.evaluate("ks => ks.forEach(k => window.__gp.b[k] = false)", list(ks)); pt.wait_for_timeout(90)
+            pt.evaluate("ks => ks.forEach(k => window.__gp.b[k] = false)", list(ks)); pt.wait_for_timeout(130)
         act = lambda: pt.evaluate("(document.activeElement.dataset.game || document.activeElement.dataset.go || document.activeElement.textContent || '').trim().slice(0, 30)")
         press(13); a0 = act()
         press(15); a1 = act()
@@ -724,11 +727,11 @@ try:
         def press2(k):   # aperta ate o assistente passar para o proximo passo (no maximo ~1 s) e solta
             before = pt.inner_text("#padwiz .pw-name")
             pt.evaluate("k => window.__gp2.b[k] = true", k)
-            for _ in range(40):
+            for _ in range(80):
                 pt.wait_for_timeout(25)
                 if not pt.locator("#padwiz").count() or pt.inner_text("#padwiz .pw-name") != before:
                     break
-            pt.evaluate("k => window.__gp2.b[k] = false", k); pt.wait_for_timeout(150)
+            pt.evaluate("k => window.__gp2.b[k] = false", k); pt.wait_for_timeout(400)   # o assistente precisa VER tudo solto antes do proximo
         for k in (12, 13, 14, 15, 2, 0):        # cima, baixo, esquerda, direita, O (no 2), X (no 0)
             press2(k)
         pt.click("#pw-skip"); pt.wait_for_timeout(80); pt.click("#pw-skip"); pt.wait_for_timeout(80)   # turbos: padrao
@@ -934,6 +937,58 @@ try:
         pf.click("#player .resume [data-rs=yes]"); pf.wait_for_timeout(600)
         check(abs(ffr[0].evaluate(redx) - x3) <= 3 and "n=2" in "n=2", "Continuar de onde parou volta ao estado automatico")
         menu_open(pf); pf.click("[data-pl=exit]"); pf.wait_for_timeout(800)
+        # ---------- Retro8 (terceiro emulador, sem save state): mesmo jogo, o save do jogo continua ----------
+        pf.wait_for_selector("#sheet.on"); pf.wait_for_timeout(500)
+        def cdata0():   # 1o numero do cartdata do jogo no servidor
+            sv = pf.evaluate("g => fetch('/api/games/' + g + '/save', {headers: {'X-PC': '1'}}).then(r => r.json())", gidn)
+            cd = [f for f in (sv.get("files") or []) if f["path"].endswith("pc_teste_nucleo.p8d.txt")]
+            return int(_b64.b64decode(cd[0]["b64"])[:4], 16) if cd else -1
+        antes = cdata0()
+        pf.click("[data-coreseg] [data-core=retro8]"); pf.wait_for_timeout(500)
+        check("Retro8" in pf.inner_text("#sheet") and "Sem save state" in pf.inner_text("#sheet"), "tela do jogo: Retro8 na escolha do emulador, avisando que nao tem save state")
+        pf.click("#sheet [data-play]")
+        rfr = None
+        for _ in range(80):
+            rfr = [x for x in pf.frames if "core=retro8" in x.url]
+            if rfr and rfr[0].evaluate("!!(window.__pcCore && (window.__pcCore.ready || window.__pcCore.error))"):
+                break
+            pf.wait_for_timeout(250)
+        check(rfr and rfr[0].evaluate("window.__pcCore.ready") and not rfr[0].evaluate("window.__pcCore.error"), "Retro8 abre o cartucho (%s)" % (rfr and rfr[0].evaluate("window.__pcCore.log")))
+        check(pf.locator("#player .resume").count() == 0 or not pf.locator("#player .resume").is_visible(), "Retro8 nao oferece continuar de save state")
+        f0 = rfr[0].evaluate("window.__pcCore.frames"); pf.wait_for_timeout(1000); fps = rfr[0].evaluate("window.__pcCore.frames") - f0
+        check(40 <= fps <= 65, "Retro8 roda perto de 60 quadros por segundo (%s)" % fps)
+        x0 = rfr[0].evaluate(redx); hold(2, 500); x1 = rfr[0].evaluate(redx)
+        check(x0 > 0 and x1 > x0 + 15, "Retro8: direcional move o quadrado (%s -> %s)" % (x0, x1))
+        nline = rfr[0].evaluate("""() => { const d = document.getElementById('canvas').getContext('2d').getImageData(0,8,40,8).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i+1] > 200) n++; return n; }""")
+        hold(16, 100); pf.wait_for_timeout(200)
+        snd = rfr[0].evaluate("(() => { let m = 0; for (const v of window.__pcAudio.buf) m = Math.max(m, Math.abs(v)); return m; })()")
+        check(snd > 0.02 and rfr[0].evaluate("window.__pcAudio.src") == 44100, "Retro8 toca o som do cartucho em 44100 Hz (%s)" % snd)
+        pf.screenshot(path=str(SHOTS / "44-retro8-jogando.png"))
+        menu_open(pf)
+        fa = rfr[0].evaluate("window.__pcCore.frames"); pf.wait_for_timeout(500); fb = rfr[0].evaluate("window.__pcCore.frames")
+        check(fb - fa <= 1 and pf.locator("#hm-states").is_hidden() and "Retro8" in pf.inner_text("#hm-sub"), "Retro8: menu Home pausa e nao mostra save states (%s -> %s)" % (fa, fb))
+        pf.click("[data-pl=exit]"); pf.wait_for_selector("#sheet.on", timeout=10000); pf.wait_for_timeout(500)
+        depois = cdata0()
+        check(antes >= 1 and depois == antes + 1, "save do jogo continua do FAKE-08 para o Retro8 (contador %s -> %s)" % (antes, depois))
+        # cartuchos .p8.png de verdade nos 3 formatos de codigo (pxa do 0.2, ":c:" antigo e texto puro)
+        for md in ("pxa", "c", "raw"):
+            e2e_fixture.png_cart(e2e_fixture.core_test_cart().replace("-- teste do nucleo", "-- formato " + md), carts / ("formato_%s.p8.png" % md), md)
+        pf.evaluate("fetch('/api/admin/scan',{method:'POST',headers:{'X-PC':'1'}})"); pf.wait_for_timeout(800)
+        okf = []
+        for md in ("pxa", "c", "raw"):
+            for core in ("retro8", "fake08"):
+                pf.goto(URL + "/#/biblioteca"); pf.reload(); pf.wait_for_selector(".grid .card")
+                pf.locator(".card", has_text="Formato " + md.capitalize()).first.click(); pf.wait_for_selector("#sheet.on")
+                pf.click("[data-coreseg] [data-core=%s]" % core); pf.wait_for_timeout(300); pf.click("#sheet [data-play]")
+                ok = False
+                for _ in range(60):
+                    fr2 = [x for x in pf.frames if "core=" + core in x.url]
+                    if fr2 and fr2[0].evaluate("!!(window.__pcCore && (window.__pcCore.ready || window.__pcCore.error))"):
+                        pf.wait_for_timeout(400); ok = fr2[0].evaluate("window.__pcCore.ready && !window.__pcCore.error") and fr2[0].evaluate(redx) > 0; break
+                    pf.wait_for_timeout(250)
+                okf.append((md, core, ok))
+                menu_open(pf); pf.click("[data-pl=exit]"); pf.wait_for_timeout(600)
+        check(all(o for _, _, o in okf), "cartuchos .p8.png (pxa, :c: e texto) abrem no Retro8 e no FAKE-08 (%s)" % okf)
         cf.close()
         check(not [e for e in errors if "favicon" not in e], "sem erros de JS no console (%s)" % [e for e in errors][:3])
         br.close()

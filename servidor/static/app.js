@@ -68,10 +68,11 @@
       cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, r * 4, 0, 6.3); cx.fill();
       cx.fillStyle = 'rgba(255,255,255,' + (a * .85) + ')'; cx.beginPath(); cx.arc(x, y, r * .45, 0, 6.3); cx.fill();
     }
-    function draw(t, moving) {
+    function draw(t, moving, k) {   // k = quantos quadros de 60/s se passaram: a velocidade nao cai em aparelho lento
+      k = k || 1;
       cx.clearRect(0, 0, w, h);
       pts.forEach(function (s) {
-        if (moving) { s.y += s.v; s.x += s.v * .35; if (s.y > h + 8) { s.y = -8; s.x = Math.random() * w; } if (s.x > w + 8) s.x = -8; }
+        if (moving) { s.y += s.v * k; s.x += s.v * .35 * k; if (s.y > h + 8) { s.y = -8; s.x = Math.random() * w; } if (s.x > w + 8) s.x = -8; }
         var a = moving ? s.a * (.65 + .35 * Math.sin(s.tw + t * s.ts)) : s.a;
         dot(s.x, s.y, s.r, s.c, a);
       });
@@ -82,7 +83,7 @@
         next = t + 2500 + Math.random() * 4000;
       }
       lights = lights.filter(function (L) {
-        L.x += L.vx; L.y += L.vy; L.life -= .007;
+        L.x += L.vx * k; L.y += L.vy * k; L.life -= .007 * k;
         var g = cx.createLinearGradient(L.x, L.y, L.x - L.vx * 22, L.y - L.vy * 22);
         g.addColorStop(0, 'rgba(' + L.c + ',' + (.9 * L.life) + ')'); g.addColorStop(1, 'rgba(' + L.c + ',0)');
         cx.strokeStyle = g; cx.lineWidth = 2; cx.lineCap = 'round';
@@ -91,14 +92,15 @@
         return L.life > 0 && L.x < w + 80 && L.y < h + 80;
       });
     }
-    function loop(t) { draw(t - t0, true); raf = requestAnimationFrame(loop); }
+    var lastT = 0;
+    function loop(t) { var k = lastT ? Math.min(4, (t - lastT) / (1000 / 60)) : 1; lastT = t; draw(t - t0, true, k); raf = requestAnimationFrame(loop); }
     function sync() {
       var el = document.documentElement;
       cancelAnimationFrame(raf); raf = 0;
       if (el.dataset.theme !== 'picocluster' || el.classList.contains('playing') || document.visibilityState !== 'visible') return;
       var still = el.classList.contains('rm');
       size(); if (!pts.length) seed();
-      if (still) { lights = []; draw(0, false); } else { t0 = performance.now(); next = 800; raf = requestAnimationFrame(loop); }
+      if (still) { lights = []; draw(0, false); } else { t0 = performance.now(); lastT = 0; next = 800; raf = requestAnimationFrame(loop); }
     }
     addEventListener('resize', function () { pts = []; sync(); });
     document.addEventListener('visibilitychange', sync);
@@ -294,7 +296,9 @@
   function loadColls() { return api('/api/collections').then(function (r) { S.colls = r.collections; }); }
   var TAGS = { mouse: 'Mouse', '2p': '2 jogadores', save: 'Save' };
   var COMPAT = { perfeito: ['😄', 'Perfeito'], falhas: ['😕', 'Funciona com falhas'], nao_funciona: ['😵', 'Não funciona'], nao_testado: ['🤔', 'Não testado'] };
-  var CORE_LIST = [['nativo', 'PICO-8'], ['fake08', 'FAKE-08']], CORE_NAME = { nativo: 'PICO-8 nativo', fake08: 'FAKE-08' };
+  var CORE_LIST = [['nativo', 'PICO-8'], ['fake08', 'FAKE-08'], ['retro8', 'Retro8']], CORE_NAME = { nativo: 'PICO-8 nativo', fake08: 'FAKE-08', retro8: 'Retro8' };
+  var CORE_NOTE = { nativo: 'PICO-8 oficial. Sem save state.', fake08: 'FAKE-08 (código aberto). Tem save state no menu Home; alguns jogos podem rodar diferente.',
+    retro8: 'Retro8 (código aberto, ainda em teste). Sem save state; som mais simples. Bom para comparar quando os outros não rodam bem.' };
   function compatOf(g, core) { return (g.compat && g.compat[core || g.core || 'nativo']) || { level: 'nao_testado', note: '' }; }   // do emulador escolhido
   function newCollection(thenAdd) {
     return askText('Nome da nova coleção', 'text', 'Criar').then(function (v) {
@@ -559,7 +563,7 @@
       '<div class="stack" style="margin-top:1.2rem"><div><div class="eyebrow" style="margin-bottom:.4rem">Status</div><div class="seg" data-statusseg>' + STATUS.map(function (s) { return '<button data-status="' + s[0] + '" aria-pressed="' + (g.status === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div></div>' +
       '<div><div class="eyebrow" style="margin-bottom:.4rem">Emulador <span class="small">(da sua conta, só este jogo)</span></div><div class="seg" data-coreseg role="group" aria-label="Emulador">' +
         CORE_LIST.map(function (c) { return '<button data-core="' + c[0] + '" aria-pressed="' + ((g.core || 'nativo') === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>' +
-        '<div class="small" style="margin-top:.35rem">' + ((g.core || 'nativo') === 'nativo' ? 'PICO-8 oficial. Sem save state.' : 'FAKE-08 (código aberto). Tem save state no menu Home; alguns jogos podem rodar diferente.') + ' Open8 e Retro8 em breve.</div></div>' +
+        '<div class="small" style="margin-top:.35rem">' + (CORE_NOTE[g.core || 'nativo'] || '') + '</div></div>' +
       '<div class="field"><label for="notes">Anotações pessoais</label><textarea id="notes" placeholder="Senhas, controles, onde parou…" maxlength="2000">' + esc(g.notes) + '</textarea></div>' +
       (g.top ? '<div class="top-line">🏆 <b>' + g.top + 'º</b> entre os Melhores da Lexaloffle</div>' : '') +
       (g.tags.filter(function (t) { return TAGS[t]; }).length ? '<div><div class="eyebrow" style="margin-bottom:.4rem">Tags automáticas</div><div class="chips static">' + g.tags.filter(function (t) { return TAGS[t]; }).map(function (t) { return '<span class="chip on">' + TAGS[t] + '</span>'; }).join('') + '</div></div>' : '') +

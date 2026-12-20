@@ -533,7 +533,7 @@
     if (w && w.__pcCore && w.__pcCore.error) return;
     setTimeout(function () { whenCoreReady(cb, n + 1); }, 100);
   }
-  P.hasStates = function () { return !!P.core; };
+  P.hasStates = function () { return P.core === 'fake08'; };   // o Retro8 nao tem save state
   P.listStates = function () { return P.api('/api/games/' + P.game.id + '/states?core=' + P.core).then(function (r) { return r.slots; }); };
   P.saveState = function (slot) {
     var c = coreApi(); if (!c) return Promise.reject(new Error('o jogo ainda nao comecou'));
