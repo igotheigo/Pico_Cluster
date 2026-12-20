@@ -1,7 +1,7 @@
 # PicoCluster - instala o servico na VM (porta 8097 no Tailscale). Cole tudo e de Enter.
 bash <<'INSTALAR'
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=bf320569de1c0ec53146e8c80d5159429756cb1b
+REV=bddf23e4551d0d0710fa13857f6db107e077bf16
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
@@ -41,7 +41,7 @@ cc6a940676088b826663d9d3f49ea69eb7b30b9424f2a5eaf18601b3fc9f64bf  bbs.py
 4720edf617cf57e9f32c338840c93408566e40188e60dd242187067e31c711d2  cartinfo.py
 b9b4d56308f91387a86f28d4cac4369c1425423aa7383bcc1f6bfa7308dd9871  requirements.txt
 fc6f6d333c81807bdd01e94220480203306115c6b24ecdb9bab74111ad291ef0  static/app.css
-cc6f570a63377cae7146a39ed89dce221a54fac96a4cb95e15526d8eb2002f0d  static/app.js
+68670036cde5f29efda54624f330ddb1e771257f375e47acc697a74d55503c78  static/app.js
 b3564bc6ba9493d483ac7290c2d0114fb68b7c9c0dc73e8ee100427d64f77b9c  static/awake.mp4
 5f02a2686bf765a25a2f1107c9171b288cb92a3d5a11c2b8eadee610f48015e0  static/awake.webm
 fa447b8a718c31b066396c74c3617deb0b08d79af3387ecb5da85089fff8b419  static/corehost.js
@@ -61,7 +61,7 @@ b6ec416ba169516f793f2a15c46ecc069fb20c1a8ebeb5d142e96cff0d225b15  static/icons/a
 48cbaf172db10ded2cf2658eaecf9228e51a832c17caa76a7d48c814d424d7a0  static/index.html
 05ae7f0990dc4ee687beb781e0321286286af8305e8840ef9b30e76856b8010e  static/manifest.webmanifest
 2e2329734b51e96d1473d654bc2cb1a475c67f95380f95254fac1cacecedc56e  static/music.js
-4139e2e71c3f499c21724cbd766ae14e86c8dde9cb1e74fb0e4c532aa93de6b6  static/player.js
+40defbfe0dabc313c8eac455d0f4822a3454b089473016531f2f1a2748c7e545  static/player.js
 2a22db34e7da68d8827ae8d78e22492b796dd7cd6ee302dc5d5633bb8f182cd2  static/sw.js
 MANIFESTO
 if (cd "$TMP/src" && sha256sum --quiet -c "$TMP/manifest" > "$TMP/chk" 2>&1); then :; else

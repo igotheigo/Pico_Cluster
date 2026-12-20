@@ -660,3 +660,14 @@ o que fez, como, problemas, próximo passo) e faça commit.
   com a explicacao, volta sozinho); instalador 20.
 - PROXIMO: Igor rodar o bloco, abrir o https no Chrome do celular e "Instalar app"/"Adicionar a tela inicial"; contar se vibrou.
   Depois: passo 3 (jogos marcados como offline + saves e tempo guardados no aparelho e enviados quando a rede voltar).
+
+### 2026-12-20 10:45 - Vibracao: diagnostico e forca - FEITO (bloco bddf23e)
+- Igor: nem com https, nem instalado, nem no Chrome vibrou (Moto G56).
+- Mudancas: vibracao padrao 30 ms (era 12 ms, curto demais para alguns motores); Ajustes > "Forca da vibracao" Leve 15 /
+  Media 30 / Forte 60 ms (ja vibra ao escolher) e "Testar vibracao" (padrao de 3 toques) que diz o resultado: o navegador
+  aceitou (se nao sentiu, e o celular segurando: silencioso/nao perturbe, economia de bateria, Vibracao e tato do Android),
+  recusou, so funciona em https, iPhone nao deixa, ou o navegador nao tem.
+- Igor perguntou: o app instalado atualiza sozinho? Sim: o service worker busca tudo na rede primeiro; a copia so e usada sem rede.
+- e2e 230 OK / 0 FALHA (novo: forca + Testar; teste antigo de 12 ms passou a 30 ms). Testes de emulador mais tolerantes a
+  maquina de teste lenta (segurar 900 ms, som 250 ms, minimo 15 quadros/s).
+- PROXIMO: Igor rodar o bloco, Ajustes > Testar vibracao (no https) e contar a mensagem que apareceu. Depois: passo 3 do offline.
