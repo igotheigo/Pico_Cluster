@@ -7,7 +7,8 @@ ROOT = Path(__file__).resolve().parent.parent
 FILES = [ROOT / "app.py"] + sorted((ROOT / "pc").glob("*.py"))
 MUTS = [
     ('                if r is not None and r["id"] not in claimed:\n                    e["row"] = r; claimed.add(r["id"])\n            # 3)', '                if False:\n                    e["row"] = r; claimed.add(r["id"])\n            # 3)'),
-    ('                if len(cands) == 1 and len(twins) == 1:', '                if len(cands) >= 1:'),
+    ('                if len(cands) == 1 and rest_n.get(t) == 1:', '                if len(cands) >= 1:'),
+    ('                if len(cands) == 1 and rest_n.get(t) == 1:', '                if len(cands) == 1:'),
     ('                if not t or t == key(pretty_title(e["p"].name)):', '                if not t:'),
     ('                    if changed:   # conteudo novo', '                    if False:   # conteudo novo'),
     ('                    while gid in used_ids:', '                    while False:'),
@@ -57,11 +58,38 @@ MUTS = [
     ('n >= 5 else 0', 'n >= 500 else 0'),
     ('len(pw) < 6', 'len(pw) < 1'),
     ('need_user()\n        gid = request.args.get("g", "")\n        game_row(gid)\n        if not export_ready(gid):\n            abort(404, "Jogo ainda', 'gid = request.args.get("g", "")\n        game_row(gid)\n        if not export_ready(gid):\n            abort(404, "Jogo ainda'),
+    # pequenos demais para ser jogo (16 mil cartuchos), lista comprimida, save reenviado igual
+    ('return t is not None and 0 <= t < mn', 'return t is not None and 0 <= t <= mn'),
+    ('return t is not None and 0 <= t < mn', 'return t is not None and t < mn'),
+    ('                if r["id"] not in keep:\n                    continue', '                if True:\n                    continue'),
+    ('w, a = ("", ()) if uid is None else (" AND user_id=?", (uid,))', 'w, a = ("", ())'),
+    ('alvo = [r for r in rows if pequeno(r, mn) and r["id"] not in prot]', 'alvo = [r for r in rows if pequeno(r, mn)]'),
+    ('        if not p.exists():\n            return p', '        if True:\n            return p'),
+    ('if hashlib.sha1(p.read_bytes()).hexdigest()[:12] in peq_sha:', 'if False:'),
+    ('mover(p, root / p.relative_to(base))', 'mover(p, root / p.name)'),
+    ('shutil.rmtree(descartados_dir(), ignore_errors=True)', 'pass'),
+    ('        need_admin()\n        mn = ler_min(request.args', '        need_user()\n        mn = ler_min(request.args'),
+    ('        need_admin()\n        mn = ler_min(body()', '        need_user()\n        mn = ler_min(body()'),
+    ('        need_admin()\n        root = Path(app.config["CARTS"])\n        if not root.is_dir() or not os.access(root, os.W_OK):\n            abort(409, "A pasta de cartuchos esta somente leitura. Rode o instalador novo para liberar.")\n        mn', '        need_user()\n        root = Path(app.config["CARTS"])\n        if not root.is_dir() or not os.access(root, os.W_OK):\n            abort(409, "A pasta de cartuchos esta somente leitura. Rode o instalador novo para liberar.")\n        mn'),
+    ('        need_admin()\n        n = len(arquivos_descartados())', '        need_user()\n        n = len(arquivos_descartados())'),
+    ('if v < 0 or v > 8192:', 'if False:'),
+    ('set_setting("min_tokens", str(mn))', 'pass'),
+    ('t, a, tags, tokens = "", "", [], 0', 't, a, tags, tokens = "", "", [], -1'),
+    ('rows = ctx.visiveis(db().execute("SELECT * FROM games WHERE present=1 ORDER BY title COLLATE NOCASE").fetchall(), u["id"])', 'rows = db().execute("SELECT * FROM games WHERE present=1 ORDER BY title COLLATE NOCASE").fetchall()'),
+    ('ids = sorted(r["id"] for r in ctx.visiveis(rows.values(), uid))', 'ids = sorted(rows)'),
+    ('if g2 is not None and ctx.pequeno(g2, mn):', 'if False:'),
+    ('if len(raw) >= 16384:', 'if len(raw) >= 0:'),
+    ('and "gzip" in request.headers.get("Accept-Encoding", "")', ''),
+    ('        if cur is not None and cur["data"] == raw:\n            # mesmo', '        if False:\n            # mesmo'),
+    ('"UPDATE games SET title=?, author=?, tags=?, tokens=?, meta_v=? WHERE id=?"', '"UPDATE games SET title=?, author=?, tags=?, meta_v=? WHERE id=? AND ?>-9"'),
 ]
+# python tests/mutar_app.py 50  -> so da 50a em diante;  python tests/mutar_app.py 1:3  -> so a 1a e a 2a
+_ini, _, _fim = (sys.argv[1] if len(sys.argv) > 1 else "0").partition(":")
+FAIXA = slice(int(_ini), int(_fim) if _fim else None)
 orig = {f: f.read_text() for f in FILES}
 survivors = []
 try:
-    for old, new in MUTS:
+    for old, new in MUTS[FAIXA]:
         onde = [f for f in FILES if orig[f].count(old) == 1]
         if len(onde) != 1 or sum(orig[f].count(old) for f in FILES) != 1:
             print("TRECHO NAO ACHADO (ajuste a mutacao):", old[:60].replace("\n", " "))

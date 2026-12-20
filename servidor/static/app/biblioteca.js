@@ -26,6 +26,15 @@
   }
 
   /* ---------- biblioteca / busca / favoritos ---------- */
+  /* Com milhares de cartuchos, desenhar todos de uma vez trava o celular: mostra 100 por vez e, no fim da lista,
+     "Mostrar mais" acrescenta os proximos 100 (pedido do Igor). Filtro, busca e contagens continuam valendo para todos. */
+  var PAGE = 100;
+  function moreHtml(shown, total) {
+    if (total <= shown) return '';
+    var next = Math.min(PAGE, total - shown);
+    return '<div class="more-row"><p class="small muted" aria-live="polite">Mostrando ' + shown.toLocaleString('pt-BR') + ' de ' + total.toLocaleString('pt-BR') + '</p>' +
+      '<button class="btn glass more-btn" data-more="1">Mostrar mais ' + next + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9.5L12 15l5.5-5.5"/></svg></button></div>';
+  }
   function viewLibrary(page, mode) {
     var size = (S.prefs && S.prefs.library_size) || 'M';
     var title = { all: 'Jogos', search: 'Busca', fav: 'Favoritos' }[mode];
@@ -50,9 +59,21 @@
       if (mode === 'search' && !term && !f) { $('#gal').innerHTML = loja ? '' : emptyMsg('Digite o nome de um jogo ou escolha um filtro.'); return; }
       if (loja && term && !f && !list.length) { $('#gal').innerHTML = '<p class="muted small lib-none">Nada com esse nome na sua biblioteca.</p>'; return; }
       var cur = (S.prefs && S.prefs.library_size) || 'M';
-      $('#gal').innerHTML = list.length ? '<div class="grid" data-size="' + cur + '">' + list.map(function (g) { return card(g, f === 'top'); }).join('') + '</div>' : emptyMsg(col && !col.games.length ? 'Esta coleção está vazia. Abra um jogo e marque a coleção.' : mode === 'fav' ? 'Nenhum favorito ainda. Abra um jogo e toque em ★.' : (S.games.length ? 'Nada encontrado.' : 'A biblioteca está vazia. O administrador pode atualizar a biblioteca em Admin.'));
+      var key = f + '|' + term, pg = S.pag[mode];
+      if (!pg || pg.key !== key) pg = S.pag[mode] = { key: key, n: PAGE };   // filtro ou busca novos: volta aos 100 primeiros
+      shownList = list; shownTop = f === 'top';
+      $('#gal').innerHTML = list.length ? '<div class="grid" data-size="' + cur + '">' + list.slice(0, pg.n).map(function (g) { return card(g, shownTop); }).join('') + '</div>' + moreHtml(Math.min(pg.n, list.length), list.length) : emptyMsg(col && !col.games.length ? 'Esta coleção está vazia. Abra um jogo e marque a coleção.' : mode === 'fav' ? 'Nenhum favorito ainda. Abra um jogo e toque em ★.' : (S.games.length ? 'Nada encontrado.' : 'A biblioteca está vazia. O administrador pode atualizar a biblioteca em Admin.'));
       $$('.seg [data-size]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.size === cur); });
     }
+    var shownList = [], shownTop = false;
+    function showMore() {
+      var pg = S.pag[mode], grid = $('#gal .grid'), row = $('#gal .more-row'); if (!pg || !grid) return;
+      var from = Math.min(pg.n, shownList.length); pg.n = from + PAGE;
+      grid.insertAdjacentHTML('beforeend', shownList.slice(from, pg.n).map(function (g) { return card(g, shownTop); }).join(''));
+      if (row) row.outerHTML = moreHtml(Math.min(pg.n, shownList.length), shownList.length);
+      var first = grid.children[from]; if (first) first.focus({ preventScroll: true });   // controle/teclado seguem do 1o jogo novo
+    }
+    page.querySelector('#gal').onclick = function (e) { if (e.target.closest('[data-more]')) showMore(); };
     function drawChips(f) {
       var counts = {}; S.games.forEach(function (g) { g.tags.forEach(function (t) { counts[t] = (counts[t] || 0) + 1; }); });
       var nTop = S.games.filter(function (g) { return g.top; }).length;

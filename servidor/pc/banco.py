@@ -38,6 +38,8 @@ def registrar(ctx):
         if "sha" not in cols:           # conteudo do arquivo; o id do jogo fica estavel mesmo se o arquivo mudar
             c0.execute("ALTER TABLE games ADD COLUMN sha TEXT NOT NULL DEFAULT ''")
             c0.execute("UPDATE games SET sha=id")
+        if "tokens" not in cols:        # tamanho do codigo em tokens (-1 = ainda nao lido); pequeno demais = nao e jogo
+            c0.execute("ALTER TABLE games ADD COLUMN tokens INTEGER NOT NULL DEFAULT -1")
         ucols = {r[1] for r in c0.execute("PRAGMA table_info(users)")}
         if "curator" not in ucols:      # Curador: avalia compatibilidade, sem poderes de admin
             c0.execute("ALTER TABLE users ADD COLUMN curator INTEGER NOT NULL DEFAULT 0")

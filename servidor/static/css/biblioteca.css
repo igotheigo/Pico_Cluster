@@ -81,3 +81,10 @@ html.rt .obadge { backdrop-filter: none; -webkit-backdrop-filter: none; backgrou
 .grid[data-size=P] .card .rank { top: 12px; left: 12px; height: 22px; min-width: 24px; font-size: .7rem; padding: 0 6px; }
 .grid[data-size=P] .card .rank ~ .cbadge { top: 38px; }
 .top-line { font-size: .9rem; color: var(--text2); } .top-line b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* "Mostrar mais": a biblioteca desenha 100 jogos por vez (milhares de cartuchos travavam o celular) */
+.more-row { display: flex; flex-direction: column; align-items: center; gap: .55rem; margin: 1.8rem 0 .6rem; }
+.more-row p { margin: 0; letter-spacing: .01em; }
+.more-btn { min-height: 48px; padding: 0 1.4rem; color: var(--text); }
+.more-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform 300ms var(--spring); }
+.more-btn:hover svg { transform: translateY(2px); }

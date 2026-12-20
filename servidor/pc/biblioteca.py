@@ -19,11 +19,12 @@ def registrar(ctx):
         return t.title() if t == t.lower() else t
 
     def cart_meta(p):
-        """Titulo, autor e tags lidos de dentro do cartucho; sem titulo, vem do nome do arquivo."""
+        """(titulo, autor, tags, tokens) lidos de dentro do cartucho; sem titulo, vem do nome do arquivo.
+        Cartucho que nao da para ler fica com 0 tokens (vai para os pequenos/quebrados)."""
         try:
-            t, a, tags = cartinfo.read_full(p)
+            t, a, tags, tokens = cartinfo.read_meta(p)
         except Exception:  # cartucho estranho/corrompido: nao derruba a varredura
-            t, a, tags = "", "", []
+            t, a, tags, tokens = "", "", [], 0
         try:
             if cartinfo.has_music(cartinfo.read_audio(p)):
                 tags = list(tags) + ["musica"]   # tag interna: o leitor de musicas do lobby sorteia entre estes
@@ -33,7 +34,7 @@ def registrar(ctx):
             n = store_names().get(re.sub(r"\.p8(\.png)?$", "", p.name, flags=re.I).lower())
             if n:
                 t, a = n[0], a or n[1]
-        return (t or pretty_title(p.name)), a, ",".join(tags)
+        return (t or pretty_title(p.name)), a, ",".join(tags), tokens
 
     def store_names():
         try:
@@ -109,13 +110,19 @@ def registrar(ctx):
                 e["meta"] = cart_meta(e["p"])
             def key(t):
                 return re.sub(r"\s+", " ", (t or "").strip().lower())
+            # indices por titulo (com 16 mil cartuchos novos, comparar cada um com todos levava minutos)
+            orf_by_t, rest_n = {}, {}
+            for r in orphans:
+                orf_by_t.setdefault(key(r["title"]), []).append(r)
+            for x in rest:
+                k = key(x["meta"][0])
+                rest_n[k] = rest_n.get(k, 0) + 1
             for e in rest:
                 t = key(e["meta"][0])
                 if not t or t == key(pretty_title(e["p"].name)):   # titulo veio do nome do arquivo: nao serve de pista
                     continue
-                cands = [r for r in orphans if key(r["title"]) == t and r["id"] not in claimed]
-                twins = [x for x in rest if x["meta"] and key(x["meta"][0]) == t]
-                if len(cands) == 1 and len(twins) == 1:
+                cands = [r for r in orf_by_t.get(t, ()) if r["id"] not in claimed]
+                if len(cands) == 1 and rest_n.get(t) == 1:
                     e["row"] = cands[0]; claimed.add(cands[0]["id"])
             # 5) ler nome/autor/tags de quem precisa ANTES de gravar: assim a gravacao e rapida e nao segura o banco por minutos
             #    (com 16 mil cartuchos novos, saves e tempo de jogo de quem esta jogando continuam gravando durante a leitura)
@@ -136,19 +143,21 @@ def registrar(ctx):
                     if changed:   # conteudo novo: o HTML exportado antigo nao serve mais
                         ctx.export_clear(gid)
                     if r["meta_v"] < META_V or changed:
-                        title, author, tags = e["meta"] or cart_meta(p)
+                        title, author, tags, tokens = e["meta"] or cart_meta(p)
                         if r["title_manual"]:   # nome dado pelo admin fica; so as tags atualizam
-                            c.execute("UPDATE games SET tags=?, meta_v=? WHERE id=?", (tags, META_V, gid))
+                            c.execute("UPDATE games SET tags=?, tokens=?, meta_v=? WHERE id=?", (tags, tokens, META_V, gid))
                         else:
-                            c.execute("UPDATE games SET title=?, author=?, tags=?, meta_v=? WHERE id=?", (title, author, tags, META_V, gid))
+                            c.execute("UPDATE games SET title=?, author=?, tags=?, tokens=?, meta_v=? WHERE id=?",
+                                      (title, author, tags, tokens, META_V, gid))
                 else:
                     gid = sha
                     while gid in used_ids:   # o id antigo pode pertencer a um jogo que mudou de conteudo
                         gid = secrets.token_hex(6)
                     used_ids.add(gid)
-                    title, author, tags = e["meta"] or cart_meta(p)
-                    c.execute("INSERT INTO games(id,sha,title,author,tags,meta_v,relpath,kind,size,mtime,added_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                              (gid, sha, title, author, tags, META_V, rel, kind, st.st_size, st.st_mtime, time.time()))
+                    title, author, tags, tokens = e["meta"] or cart_meta(p)
+                    c.execute("INSERT INTO games(id,sha,title,author,tags,tokens,meta_v,relpath,kind,size,mtime,added_at) "
+                              "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                              (gid, sha, title, author, tags, tokens, META_V, rel, kind, st.st_size, st.st_mtime, time.time()))
                     claimed.add(gid)
                     found += 1
             if claimed:
@@ -234,11 +243,15 @@ def registrar(ctx):
                 st, final = store_cart(name, data, known)
                 results.append({"name": name, "status": st, "file": final})
         scan_library()
-        titles = {r["relpath"]: r["title"] for r in db().execute("SELECT relpath, title FROM games WHERE present=1")}
+        titles = {r["relpath"]: r for r in db().execute("SELECT relpath, title, tokens FROM games WHERE present=1")}
+        mn = ctx.min_tokens()
         for r in results:
             if r["status"] == "adicionado":
-                r["title"] = titles.get(r["file"], r["file"])
-        return jsonify({"results": results, "added": sum(1 for r in results if r["status"] == "adicionado")})
+                g2 = titles.get(r["file"])
+                r["title"] = g2["title"] if g2 else r["file"]
+                if g2 is not None and ctx.pequeno(g2, mn):   # entrou, mas fica escondido: pequeno demais para ser jogo
+                    r["status"] = "pequeno"; r["tokens"] = g2["tokens"]
+        return jsonify({"results": results, "added": sum(1 for r in results if r["status"] in ("adicionado", "pequeno"))})
 
     @app.get("/api/admin/can-upload")
     def admin_can_upload():

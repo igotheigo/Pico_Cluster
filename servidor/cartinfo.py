@@ -305,8 +305,46 @@ def _com_rotulo(t, a, rotulo):
     return t, a
 
 
-def read_full(path):
-    """(titulo, autor, tags). Levanta CartError se o arquivo for invalido."""
+# ---------------- tamanho do codigo em tokens (a conta que o editor do PICO-8 mostra embaixo, de 8192) ----------------
+# Regras do PICO-8: comentario nao conta; nome, numero, texto e operador contam 1; nao contam  , . : ; :: ) ] }  "end" e
+# "local"; menos/til colado num numero (-1) e 1 token so. Conta aproximada (pode errar por poucos tokens), serve para separar
+# jogo de rascunho, desenho ou tweetcart.
+_TOKEN_RE = re.compile(
+    r"--\[(=*)\[.*?\]\1\]"                    # comentario longo
+    r"|--[^\n]*"                              # comentario de linha
+    r"|//[^\n]*"                              # comentario estilo C (o PICO-8 aceita)
+    r"|\[(=*)\[.*?\]\2\]"                     # texto longo [[...]]
+    r"|\"(?:\\.|[^\"\\\n])*\"?|'(?:\\.|[^'\\\n])*'?"   # texto
+    r"|0[xX][0-9a-fA-F]*(?:\.[0-9a-fA-F]*)?|0[bB][01]*(?:\.[01]*)?|\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+"   # numero
+    r"|[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*"   # nome
+    r"|\.\.\.|\.\.=|\.\.|>>>=|>>>|<<>=|<<>|>><=|>><|>>=|<<=|\^\^=|\^\^|::|[=~!<>+\-*/\\%^&|]=|>>|<<|\S",
+    re.S)
+_FREE = {",", ".", ":", ";", "::", ")", "]", "}", "end", "local"}
+_KEYWORDS = {"and", "or", "not", "return", "if", "then", "else", "elseif", "while", "do", "repeat", "until", "for", "in",
+             "function", "local", "end"}
+
+
+def count_tokens(code):
+    n, prev, prev2 = 0, "", ""
+    for m in _TOKEN_RE.finditer(code):
+        t = m.group(0)
+        if t.startswith("--") or t.startswith("//"):
+            continue
+        num = t[0].isdigit() or (t[0] == "." and len(t) > 1 and t[1].isdigit())
+        # -1 e ~1 sao um token so, quando o menos e de sinal (depois de operador, "(" "," "=" ou palavra como return)
+        if num and prev in ("-", "~") and prev2 not in ("valor", ")", "]", "}"):
+            prev, prev2 = "valor", prev
+            continue
+        if t not in _FREE:
+            n += 1
+        word = t[0].isalnum() or t[0] == "_" or t[0] in "\"'[" or ord(t[0]) > 127
+        kind = "valor" if (word and t not in _KEYWORDS) or num else t
+        prev, prev2 = kind, prev
+    return n
+
+
+def read_meta(path):
+    """(titulo, autor, tags, tokens). Levanta CartError se o arquivo for invalido."""
     p = Path(path)
     if p.name.lower().endswith(".png"):
         if p.stat().st_size > MAX_FILE:
@@ -316,10 +354,15 @@ def read_full(path):
         t, a = title_author(code)
         if not (t and a):
             t, a = _com_rotulo(t, a, label_text(p, px))
-        return t, a, detect_tags(code)
+        return t, a, detect_tags(code), count_tokens(code)
     code = read_code(path)
     t, a = title_author(code)
-    return t, a, detect_tags(code)
+    return t, a, detect_tags(code), count_tokens(code)
+
+
+def read_full(path):
+    """(titulo, autor, tags). Levanta CartError se o arquivo for invalido."""
+    return read_meta(path)[:3]
 
 
 def read_info(path):

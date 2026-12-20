@@ -24,7 +24,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import e2e_fixture  # noqa: E402
 
-PARTES = ["principal", "controles", "contas_tv", "loja", "nucleos", "offline"]   # ordem e porta de cada parte
+PARTES = ["principal", "controles", "contas_tv", "loja", "nucleos", "offline", "grande"]   # ordem e porta de cada parte
 PARTE = Path(sys.argv[0]).stem.replace("e2e_", "")
 ROOT = Path(__file__).resolve().parent.parent
 SHOTS = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(tempfile.mkdtemp())
@@ -42,7 +42,7 @@ PORT = 8791 + (PARTES.index(PARTE) if PARTE in PARTES else 20)
 BBS_PORT = e2e_fixture.fake_bbs(base / "bbs")      # "Lexaloffle" de mentira para a Loja (listas, miniaturas, cartuchos)
 env = dict(os.environ, PICO_BBS_SITE="http://127.0.0.1:%d" % BBS_PORT, PICO_BBS_CARTS="http://127.0.0.1:%d/carts" % BBS_PORT,
            PICO_DATA=str(base / "data"), PICO_CARTS=str(carts), PICO_BIN=str(pbin), PORT=str(PORT), PYTHONPATH=str(ROOT),
-           PICO_WATCH="1", PICO_WATCH_INTERVAL="0.5")
+           PICO_WATCH="1", PICO_WATCH_INTERVAL="0.5", PICO_MIN_TOKENS="0")   # cartuchos de teste sao minusculos
 srv = subprocess.Popen([sys.executable, str(ROOT / "app.py")], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 atexit.register(srv.terminate)   # parte que quebra no meio nao deixa servidor preso na porta
 URL = "http://127.0.0.1:%d" % PORT

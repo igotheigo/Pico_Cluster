@@ -94,7 +94,7 @@ def registrar(ctx):
     def games_list():
         u = need_user()
         ug = user_games_map(u["id"])
-        rows = db().execute("SELECT * FROM games WHERE present=1 ORDER BY title COLLATE NOCASE").fetchall()
+        rows = ctx.visiveis(db().execute("SELECT * FROM games WHERE present=1 ORDER BY title COLLATE NOCASE").fetchall(), u["id"])
         cm = compat_map()
         ranks = top_ranks(rows)
         games = []
@@ -129,8 +129,9 @@ def registrar(ctx):
         if title:
             db().execute("UPDATE games SET title=?, author=?, title_manual=1 WHERE id=?", (title, author, gid))
         else:
-            t, a, tg = cart_meta(Path(app.config["CARTS"]) / r["relpath"])
-            db().execute("UPDATE games SET title=?, author=?, tags=?, title_manual=0, meta_v=? WHERE id=?", (t, a, tg, META_V, gid))
+            t, a, tg, tk = cart_meta(Path(app.config["CARTS"]) / r["relpath"])
+            db().execute("UPDATE games SET title=?, author=?, tags=?, tokens=?, title_manual=0, meta_v=? WHERE id=?",
+                         (t, a, tg, tk, META_V, gid))
         db().commit()
         g2 = db().execute("SELECT * FROM games WHERE id=?", (gid,)).fetchone()
         return jsonify({"ok": True, "title": g2["title"], "author": g2["author"], "manual": bool(g2["title_manual"])})

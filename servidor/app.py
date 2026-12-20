@@ -9,10 +9,10 @@ As rotas ficam em pc/<parte>.py (ver ESTRUTURA.md); aqui so a configuracao e a o
 from types import SimpleNamespace
 
 from pc.comum import *  # noqa: F401,F403  (testes e o gunicorn importam create_app, local_tz, next_daily daqui)
-from pc import admin, banco, biblioteca, contas, inicio, jogar, jogos, loja, pico8, saves
+from pc import admin, banco, biblioteca, contas, inicio, jogar, jogos, loja, pequenos, pico8, saves
 
 # ordem de registro (cada parte pode usar o que as anteriores ja deixaram em ctx)
-PARTES = (banco, pico8, contas, admin, biblioteca, loja, jogos, jogar, saves, inicio)
+PARTES = (banco, pico8, contas, admin, biblioteca, pequenos, loja, jogos, jogar, saves, inicio)
 
 
 def create_app(config=None):
@@ -33,6 +33,7 @@ def create_app(config=None):
         "TZ": os.environ.get("PICO_TZ", "America/Bahia"),                   # fuso do Igor (UTC-3, sem horario de verao)
         "TOP_SYNC": False,                                       # testes: buscar o ranking "Melhores" sem thread
         "TOP_MAX_AGE": 12 * 3600,                                # ranking "Melhores" da Lexaloffle e buscado de novo depois disso
+        "MIN_TOKENS": int(os.environ.get("PICO_MIN_TOKENS", "500")),   # minimo para ser jogo, ate o admin escolher outro
         "WATCH": os.environ.get("PICO_WATCH", "0") == "1",       # vigia a pasta de cartuchos (ligado na imagem Docker)
         "WATCH_INTERVAL": float(os.environ.get("PICO_WATCH_INTERVAL", "30")),
     }

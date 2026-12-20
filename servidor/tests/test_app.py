@@ -1278,3 +1278,147 @@ def test_save_reenviado_igual_nao_e_conflito(env):
     assert again.status_code == 200 and again.get_json()["updated_at"] == r2["updated_at"]
     other = c.put("/api/games/%s/save" % g, json=dict(save_body("tres"), base_updated_at=r1["updated_at"]), headers=H)
     assert other.status_code == 409                                   # conteudo diferente com base velha continua sendo conflito
+
+
+# ---------------- pequenos demais para ser jogo (pedido do Igor, 16 mil cartuchos) ----------------
+def _p8n(nome, titulo, linhas):
+    """Cartucho .p8 de texto com 'linhas' x 3 tokens de codigo (a=1)."""
+    return "pico-8 cartridge\nversion 42\n__lua__\n-- %s\n-- by ana\n%s" % (titulo, "a=1\n" * linhas)
+
+
+@pytest.fixture()
+def peq(tmp_path):
+    carts = tmp_path / "carts"; (carts / "sub").mkdir(parents=True)
+    (carts / "grande.p8").write_text(_p8n("grande", "Jogo Grande", 300))          # 900 tokens
+    (carts / "sub" / "tweet.p8").write_text(_p8n("tweet", "Tweet", 30))           # 90 tokens
+    (carts / "rascunho.p8").write_text(_p8n("rascunho", "Rascunho", 100))         # 300 tokens
+    (carts / "rascunho-copia.p8").write_text(_p8n("rascunho", "Rascunho", 100))   # copia identica (a biblioteca guarda 1)
+    (carts / "sub" / "quebrado.p8.png").write_bytes(b"\x89PNG-nao-e-cartucho")     # nao le: 0 tokens
+    app = create_app({"DATA": str(tmp_path / "data"), "CARTS": str(carts), "BIN": str(tmp_path), "TESTING": True, "MIN_TOKENS": 500})
+    c = app.test_client(); setup_admin(c)
+    return app, c, tmp_path
+
+
+def _titulos(c):
+    return sorted(g["title"] for g in c.get("/api/games").get_json()["games"])
+
+
+def test_tokens_do_cartucho():
+    import cartinfo
+    assert cartinfo.count_tokens("x=-1 y=a-1\nprint('oi') -- comentario\nfunction f(a,b) local c=a+b return c end") == 23
+    assert cartinfo.count_tokens("--[[ longo\n a=1 ]] t={1,-2} s=[[texto]]") == 8
+    assert cartinfo.count_tokens("") == 0
+
+
+def test_pequenos_somem_da_biblioteca(peq):
+    app, c, _ = peq
+    assert _titulos(c) == ["Jogo Grande"]
+    st = c.get("/api/admin/status").get_json()
+    assert st["games"] == 4 and st["games_small"] == 3
+    r = c.get("/api/admin/pequenos").get_json()
+    assert r["min"] == 500 and r["pequenos"] == 3 and r["protegidos"] == 0 and r["lidos"] == 4 and r["descartados"] == 0
+    assert [e["tokens"] for e in r["exemplos"]] == [0, 90, 300]
+    assert [f["n"] for f in r["faixas"]] == [2, 0, 1, 1, 0, 0]
+    # previa sem gravar; depois grava
+    assert c.get("/api/admin/pequenos?min=100").get_json()["pequenos"] == 2
+    assert c.get("/api/admin/pequenos?min=300").get_json()["pequenos"] == 2          # 300 tokens com minimo 300: e jogo
+    assert c.get("/api/admin/pequenos?min=301").get_json()["pequenos"] == 3
+    assert c.get("/api/admin/pequenos").get_json()["min"] == 500
+    assert c.put("/api/admin/pequenos", json={"min": 100}, headers=H).get_json()["min"] == 100
+    assert _titulos(c) == ["Jogo Grande", "Rascunho"]
+    assert c.put("/api/admin/pequenos", json={"min": 0}, headers=H).status_code == 200
+    assert len(_titulos(c)) == 4
+    assert c.put("/api/admin/pequenos", json={"min": 9000}, headers=H).status_code == 400
+    import sqlite3 as _sq   # cartucho ainda nao lido (-1) nao some
+    with _sq.connect(str(app.config["DATA"]) + "/picocluster.db") as k:
+        k.execute("UPDATE games SET tokens=-1 WHERE title='Tweet'")
+    c.put("/api/admin/pequenos", json={"min": 500}, headers=H)
+    assert _titulos(c) == ["Jogo Grande", "Tweet"]
+    assert c.put("/api/admin/pequenos", json={"min": "x"}, headers=H).status_code == 400
+
+
+def test_pequeno_que_o_usuario_usou_continua(peq):
+    app, c, _ = peq
+    c.put("/api/admin/pequenos", json={"min": 0}, headers=H)
+    ids = {g["title"]: g["id"] for g in c.get("/api/games").get_json()["games"]}
+    c.put("/api/admin/pequenos", json={"min": 500}, headers=H)
+    assert c.put("/api/games/%s/state" % ids["Tweet"], json={"favorite": True}, headers=H).status_code == 200
+    assert _titulos(c) == ["Jogo Grande", "Tweet"]
+    r = c.get("/api/admin/pequenos").get_json()
+    assert r["pequenos"] == 3 and r["protegidos"] == 1 and "Tweet" not in [e["title"] for e in r["exemplos"]]
+    # outro usuario nao ve o pequeno que o admin favoritou
+    c.post("/api/admin/users", json={"username": "bia", "password": "segredo2"}, headers=H)
+    c2, _ = login(app, "bia", "segredo2")
+    assert _titulos(c2) == ["Jogo Grande"]
+
+
+def test_descartar_devolver_e_apagar(peq):
+    app, c, tmp = peq
+    c.put("/api/admin/pequenos", json={"min": 0}, headers=H)
+    ids = {g["title"]: g["id"] for g in c.get("/api/games").get_json()["games"]}
+    c.put("/api/admin/pequenos", json={"min": 500}, headers=H)
+    c.put("/api/games/%s/state" % ids["Tweet"], json={"status": "quero_jogar"}, headers=H)   # usado: nunca descarta
+    r = c.post("/api/admin/pequenos/descartar", headers=H).get_json()
+    assert r["movidos"] == 3 and r["falhas"] == 0 and r["descartados"] == 3          # rascunho + copia + quebrado
+    carts = tmp / "carts"
+    assert sorted(str(p.relative_to(carts)) for p in carts.rglob("*") if p.is_file()) == ["grande.p8", "sub/tweet.p8"]
+    assert (tmp / "data" / "descartados" / "rascunho.p8").is_file() and (tmp / "data" / "descartados" / "sub" / "quebrado.p8.png").is_file()
+    assert c.get("/api/admin/status").get_json()["games"] == 2
+    assert app.check_folder() in (True, False) and c.get("/api/admin/status").get_json()["games"] == 2   # nao volta sozinho
+    # devolver: mesmos ids (saves, favoritos etc. continuam)
+    r = c.post("/api/admin/descartados/devolver", headers=H).get_json()
+    assert r["devolvidos"] == 3 and r["descartados"] == 0 and (carts / "sub" / "quebrado.p8.png").is_file()
+    c.put("/api/admin/pequenos", json={"min": 0}, headers=H)
+    assert {g["title"]: g["id"] for g in c.get("/api/games").get_json()["games"]} == ids
+    assert not any(p.is_file() for p in (tmp / "data" / "descartados").rglob("*"))
+    # apagar de vez
+    c.put("/api/admin/pequenos", json={"min": 500}, headers=H)
+    c.post("/api/admin/pequenos/descartar", headers=H)
+    r = c.post("/api/admin/descartados/apagar", headers=H).get_json()
+    assert r["apagados"] == 3 and r["descartados"] == 0 and not (tmp / "data" / "descartados").exists()
+
+
+def test_descartar_nao_sobrescreve_e_so_admin(peq):
+    app, c, tmp = peq
+    (tmp / "data" / "descartados").mkdir(parents=True)
+    (tmp / "data" / "descartados" / "rascunho.p8").write_text("outro arquivo que ja estava la")
+    c.post("/api/admin/pequenos/descartar", headers=H)
+    d = tmp / "data" / "descartados"
+    assert (d / "rascunho.p8").read_text() == "outro arquivo que ja estava la" and (d / "rascunho-2.p8").is_file()
+    c.post("/api/admin/users", json={"username": "bia", "password": "segredo2"}, headers=H)
+    c2, _ = login(app, "bia", "segredo2")
+    for m, u in (("get", "/api/admin/pequenos"), ("put", "/api/admin/pequenos"), ("post", "/api/admin/pequenos/descartar"),
+                 ("post", "/api/admin/descartados/devolver"), ("post", "/api/admin/descartados/apagar")):
+        assert getattr(c2, m)(u, json={"min": 0}, headers=H).status_code == 403
+
+
+def test_envio_de_cartucho_pequeno_avisa(peq):
+    app, c, _ = peq
+    import io
+    r = c.post("/api/admin/upload", data={"files": [(io.BytesIO(_p8n("mini", "Mini", 5).encode()), "mini.p8")]},
+               headers=H, content_type="multipart/form-data").get_json()
+    assert r["added"] == 1 and r["results"][0]["status"] == "pequeno" and r["results"][0]["tokens"] == 15
+    assert "Mini" not in _titulos(c)
+
+
+def test_escolha_do_dia_e_musica_sem_pequenos(peq):
+    app, c, _ = peq
+    for _ in range(3):
+        assert c.get("/api/lobby").get_json()["daily_pick"]["title"] == "Jogo Grande"
+    c.put("/api/admin/pequenos", json={"min": 8192}, headers=H)
+    assert c.get("/api/lobby").get_json()["daily_pick"] is None
+
+
+def test_lista_grande_vai_comprimida(peq):
+    import gzip as _gz
+    app, c, tmp = peq
+    c.put("/api/admin/pequenos", json={"min": 0}, headers=H)
+    for i in range(150):
+        (tmp / "carts" / ("j%03d.p8" % i)).write_text(_p8n("j", "Jogo %03d com um nome comprido" % i, 1 + i))
+    c.post("/api/admin/scan", headers=H)
+    r = c.get("/api/games", headers={"Accept-Encoding": "gzip, br"})
+    assert r.headers["Content-Encoding"] == "gzip" and "Accept-Encoding" in r.headers["Vary"]
+    assert len(json.loads(_gz.decompress(r.data))["games"]) == 154
+    r2 = c.get("/api/games")
+    assert "Content-Encoding" not in r2.headers and len(r2.get_json()["games"]) == 154
+    assert "Content-Encoding" not in c.get("/api/state", headers={"Accept-Encoding": "gzip"}).headers   # pequeno: nao comprime

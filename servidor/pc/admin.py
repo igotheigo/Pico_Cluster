@@ -84,6 +84,8 @@ def registrar(ctx):
                                             "pronto": ctx.comando_pico8(v) is not None} for v in vs],
                         "carts_dir": str(app.config["CARTS"]), "carts_dir_ok": Path(app.config["CARTS"]).is_dir(),
                         "games": db().execute("SELECT COUNT(*) c FROM games WHERE present=1").fetchone()["c"],
+                        "games_small": db().execute("SELECT COUNT(*) c FROM games WHERE present=1 AND tokens>=0 AND tokens<?",
+                                                    (ctx.min_tokens(),)).fetchone()["c"],
                         "exports": len(list(ex.rglob("game.html"))), "exports_bytes": size})
 
     @app.post("/api/admin/clear-cache")

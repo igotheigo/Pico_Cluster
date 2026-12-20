@@ -36,6 +36,20 @@ def registrar(ctx):
     def healthz():
         return jsonify({"ok": True})
 
+    # lista de jogos com milhares de cartuchos passa de 1 MB: comprimida fica ~10x menor (celular pelo Tailscale)
+    @app.after_request
+    def comprimir(resp):
+        if (resp.status_code == 200 and resp.mimetype == "application/json" and not resp.direct_passthrough
+                and "Content-Encoding" not in resp.headers and "gzip" in request.headers.get("Accept-Encoding", "")):
+            raw = resp.get_data()
+            if len(raw) >= 16384:
+                resp.set_data(gzip.compress(raw, 5))
+                resp.headers["Content-Encoding"] = "gzip"
+                resp.headers["Content-Length"] = str(len(resp.get_data()))
+        if resp.mimetype == "application/json":
+            resp.vary.add("Accept-Encoding")
+        return resp
+
     if app.config["SCAN_ON_START"]:
         def varredura_inicial():
             try:

@@ -6,7 +6,7 @@
   var $ = function (s, e) { return (e || document).querySelector(s); };
   var $$ = function (s, e) { return Array.prototype.slice.call((e || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  var S = { user: null, prefs: {}, games: [], colls: [], filt: {}, qs: {}, setup: false, signup: false, mode: 'login', lobby: null, sheetId: null };
+  var S = { user: null, prefs: {}, games: [], colls: [], filt: {}, qs: {}, pag: {}, setup: false, signup: false, mode: 'login', lobby: null, sheetId: null };
   var THEMES = [['branco', 'Branco'], ['preto', 'Preto'], ['picocluster', 'PicoCluster'], ['candy', 'Candy'], ['sun', 'Sun'], ['aurora', 'Aurora'], ['1996', '1996']];
   var ICONS = {
     lobby: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/>',

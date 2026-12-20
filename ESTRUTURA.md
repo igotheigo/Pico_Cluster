@@ -10,7 +10,8 @@
 | `pc/pico8.py` | versoes do PICO-8 instaladas (pasta por versao), qual e a padrao (a mais nova), e o comando de cada uma (versao de ARM roda pelo tradutor qemu-arm) |
 | `pc/contas.py` | entrar, sair, primeiro acesso, preferencias, usuario atual e permissoes (`need_user`, `need_admin`...) |
 | `pc/admin.py` | Admin: usuarios, cadastro aberto, status do PICO-8 (com a versao), limpar cache |
-| `pc/biblioteca.py` | ler cartuchos (titulo, autor, tags), lista de jogos, enviar cartuchos, vigia da pasta |
+| `pc/biblioteca.py` | ler cartuchos (titulo, autor, tags, tamanho em tokens), lista de jogos, enviar cartuchos, vigia da pasta |
+| `pc/pequenos.py` | cartuchos pequenos demais para ser jogo: minimo em tokens, esconder, descartar/devolver/apagar (Admin) |
 | `pc/loja.py` | Loja da Lexaloffle, cartuchos extras e procura de atualizacoes (todo dia as 3h) |
 | `pc/jogos.py` | da conta: musicas, compatibilidade, colecoes, favoritos/status/notas, tempo de jogo |
 | `pc/jogar.py` | exportar com o PICO-8, paginas do jogo (nativo e emuladores), save states |
@@ -27,7 +28,9 @@ sozinho no Docker (`COPY pc ./pc`) e no instalador (`servidor/pc/*`).
   `python tests/e2e.py [pasta] [--so offline,loja] [-j 2]` (todas: ~4 min; antes ~10) ou `python tests/e2e_<parte>.py` (uma so).
   Partes: `principal` (primeiro acesso, biblioteca, jogo, saves entre aparelhos, usuarios, colecoes, temas), `controles`
   (celular em pe/deitado), `contas_tv` (curador, Modo TV, toque como mouse, iPhone), `loja`, `nucleos` (FAKE-08, Retro8),
-  `offline`. O que todas usam (subir servidor, login, criar admin/usuario pela API) fica em `e2e_base.py`.
+  `offline`, `grande` (biblioteca com centenas de jogos: Mostrar mais; Admin > Cartuchos pequenos). O que todas usam (subir
+  servidor, login, criar admin/usuario pela API) fica em `e2e_base.py`. Os cartuchos de teste sao minusculos: os testes rodam
+  com `PICO_MIN_TOKENS=0` (tests/conftest.py, e2e_base, retrato) e so os testes do minimo ligam o minimo.
 
 ## Tela: JavaScript (`servidor/static/app/`)
 Carregados nesta ordem pelo `index.html` (a ordem importa):
@@ -37,10 +40,10 @@ Carregados nesta ordem pelo `index.html` (a ordem importa):
 | `nucleo.js` | atalhos (`$`, `api`, `toast`, `esc`), estado da conta (`S`), temas e preferencias |
 | `cenas.js` | fundo animado: estrelas (PicoCluster) e cenas Candy, Sun e Aurora |
 | `casca.js` | rotas, entrada/primeiro acesso, barra de navegacao, selo da aba Busca, lista de jogos, dados comuns (emuladores, selos, cartao) |
-| `biblioteca.js` | lobby e biblioteca (Jogos, Busca, Favoritos) |
+| `biblioteca.js` | lobby e biblioteca (Jogos, Busca, Favoritos), 100 jogos por vez com "Mostrar mais" |
 | `loja.js` | Loja da Lexaloffle e atualizacoes |
 | `jogo.js` | pagina do jogo (folha arrastavel), botao Offline, abrir o jogo |
-| `admin.js` | Admin e enviar cartuchos |
+| `admin.js` | Admin, enviar cartuchos e Cartuchos pequenos |
 | `ajustes.js` | Ajustes e controles fisicos (assistente de botoes, jogadores) |
 | `cliques.js` | um so ouvinte de cliques para os botoes de todas as telas |
 | `menu-home.js` | HTML do jogador, botoes na tela (O e X) e o menu Home |

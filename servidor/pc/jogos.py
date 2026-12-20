@@ -40,9 +40,9 @@ def registrar(ctx):
 
     @app.get("/api/music/pick")
     def music_pick():
-        need_user()
+        u = need_user()
         avoid = request.args.get("not", "")
-        rows = [r for r in db().execute("SELECT id, title, author, tags FROM games WHERE present=1")
+        rows = [r for r in ctx.visiveis(db().execute("SELECT id, title, author, tags, tokens FROM games WHERE present=1").fetchall(), u["id"])
                 if "musica" in (r["tags"] or "").split(",") and r["id"] != avoid]
         if not rows:
             return jsonify({"game": None})
@@ -265,8 +265,9 @@ def registrar(ctx):
         recent = sorted([i for i, v in ug.items() if v["last_played"] > 0], key=lambda i: -ug[i]["last_played"])[:10]
         pick = None
         if rows:
-            ids = sorted(rows)
-            pick = random.Random("%s:%s" % (date.today().isoformat(), uid)).choice(ids)
+            ids = sorted(r["id"] for r in ctx.visiveis(rows.values(), uid))
+            if ids:
+                pick = random.Random("%s:%s" % (date.today().isoformat(), uid)).choice(ids)
         today = db().execute("SELECT COALESCE(SUM(seconds),0) s FROM play_days WHERE user_id=? AND day=?",
                              (uid, date.today().isoformat())).fetchone()["s"]
         week = db().execute("SELECT COALESCE(SUM(seconds),0) s FROM play_days WHERE user_id=? AND day>=date('now','-6 days')",

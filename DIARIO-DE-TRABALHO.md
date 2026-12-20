@@ -905,3 +905,29 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - Testes: cartinfo 41 OK (rotulo, maiusculas, linhas em branco, versao), API 73 OK, e2e 280 OK / 0 FALHA.
 - ATENCAO (a conversar com o Igor): a biblioteca desenha todos os cartoes de uma vez; com 16 mil pode ficar pesada no celular.
 - Bloco d6fbe27: instalador 22 OK; tarball conferido (TODOS OK).
+
+### 2026-12-20 20:05 - Igor subiu 16 mil cartuchos: aba Jogos travando e muitos cartuchos que nao sao jogo
+Pedido: tamanho minimo para considerar jogo; aba Jogos carregar 100 por vez com seta para mais 100; o sistema poder
+apagar os cartuchos ruins.
+- **Tamanho = tokens** (a conta do editor do PICO-8, ate 8192): cartinfo.count_tokens (regras do PICO-8: comentario 0;
+  , . : ; ) ] } end local nao contam; -1 e um token). Os 14 cartuchos reais: 2.377 a 8.148. Coluna games.tokens
+  (-1 = ainda nao lido), META_V 6 (reler tudo em segundo plano). Cartucho que nao da para ler = 0 tokens.
+- **Minimo** (pc/pequenos.py, Admin > Cartuchos pequenos): padrao 500, o admin muda vendo na hora quantos ficam abaixo,
+  com faixas de tamanho (0-99, 100-299, 300-499, 500-999, 1000-1999, 2000+) e exemplos. Abaixo do minimo some de Jogos,
+  Busca, Favoritos, escolha do dia e musica do lobby; continua para quem ja jogou/favoritou/marcou/salvou/pos em colecao.
+- **Apagar**: em vez de apagar direto (nao teria volta e o minimo ainda nao foi escolhido), "Descartar" move os arquivos
+  para data/descartados (mesmos caminhos; copias identicas tambem, senao voltariam), "Devolver" traz de volta com os
+  mesmos ids, "Apagar de vez" apaga a pasta. Jogo que alguem usou nunca e descartado. Envio pelo navegador avisa
+  "escondido: pequeno demais para ser jogo".
+- **100 por vez** (biblioteca.js): "Mostrando 100 de N" + botao de vidro "Mostrar mais 100"; acrescenta sem redesenhar,
+  foco no 1o jogo novo (controle/TV); filtro ou busca novos voltam aos 100 primeiros; tamanho P/M/G e abrir/fechar a ficha
+  mantem. Contagens dos filtros continuam sobre todos.
+- **Lista comprimida**: /api/games com 16 mil jogos = 4 MB; com gzip (JSON >= 16 KB) 335 KB. Medido: 16 mil jogos em
+  0,17 s no servidor.
+- **Varredura de muitos cartuchos novos**: o passo 4 (versao nova com outro nome) comparava cada cartucho novo com todos:
+  16 mil .p8 novos levavam 320 s; com indice por titulo, 8,6 s (sem mudanca: 0,6 s). Os .p8.png reais ainda gastam a
+  leitura da imagem (~25 ms cada: 16 mil ~7 min, em segundo plano).
+- Testes: os cartuchos de teste sao minusculos, entao pytest/e2e/retrato rodam com PICO_MIN_TOKENS=0 (conftest.py) e os
+  testes do minimo ligam o minimo. API 130 OK; mutacao das 25 novas todas pegas; e2e 313 OK / 0 FALHA (parte nova
+  "grande": 271 jogos, Mostrar mais, Admin pequenos em 5 temas, celular e PC); retrato: 115 telas sem Admin identicas,
+  Admin so ganhou a secao nova (conferida em preto/branco/1996, 1280 e 390 px).

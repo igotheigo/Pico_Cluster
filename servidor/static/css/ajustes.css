@@ -12,3 +12,21 @@
   background: var(--fill); border: 2px solid var(--accent); animation: pwpulse 1.4s var(--spring) infinite; }
 .pw-name { font-size: 1.1rem; font-weight: 650; line-height: 1.3; }
 @keyframes pwpulse { 50% { transform: scale(1.07); box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 18%, transparent); } }
+
+/* Admin > Cartuchos pequenos: minimo em tokens com previa e faixas de tamanho */
+.peq-intro { margin: 0 0 .8rem; max-width: 62ch; }
+.peq-min { flex-wrap: nowrap; }
+.peq-min input { width: 7.5rem; min-height: 40px; padding: .4rem .8rem; border-radius: var(--r-sm); border: 1px solid var(--edge); background: var(--fill);
+  font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; color: var(--text); }
+.peq-min input:focus { border-color: var(--accent); outline: none; }
+.list .li.peq-faixas { flex-direction: column; align-items: stretch; gap: .35rem; }
+.pf { display: grid; grid-template-columns: 6.5rem 1fr 4.5rem; align-items: center; gap: .7rem; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.pf-l { color: var(--text2); }
+.pf-n { text-align: right; font-weight: 600; }
+.pf-b { height: 10px; border-radius: 999px; background: var(--fill); overflow: hidden; }
+.pf-b i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 320ms var(--spring); }
+.pf.abaixo .pf-b i { background: var(--accent-red); }
+.pf.abaixo .pf-l { color: var(--accent-red); }
+.list .li.peq-ex { justify-content: flex-start; gap: .4rem; }
+.peq-ex .pill { max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.peq-spin.spin { display: inline-block; vertical-align: -3px; width: 14px; height: 14px; margin: 0 .5rem 0 0; border-width: 2px; }

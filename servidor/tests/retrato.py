@@ -60,7 +60,7 @@ def main():
     carts, pbin = e2e_fixture.build(base)
     (pbin / "VERSAO.txt").write_text("0.2.5g\n")
     port, bbs = 8799, e2e_fixture.fake_bbs(base / "bbs")
-    env = dict(os.environ, PICO_BBS_SITE="http://127.0.0.1:%d" % bbs, PICO_BBS_CARTS="http://127.0.0.1:%d/carts" % bbs, PICO_DATA=str(base / "data"),
+    env = dict(os.environ, PICO_MIN_TOKENS="0", PICO_BBS_SITE="http://127.0.0.1:%d" % bbs, PICO_BBS_CARTS="http://127.0.0.1:%d/carts" % bbs, PICO_DATA=str(base / "data"),
                PICO_CARTS=str(carts), PICO_BIN=str(pbin), PORT=str(port), PYTHONPATH=str(ROOT))
     srv = subprocess.Popen([sys.executable, str(ROOT / "app.py")], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     url = "http://127.0.0.1:%d" % port
