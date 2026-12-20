@@ -819,11 +819,11 @@
     return '<div class="stage"><div class="mouse-layer" aria-label="Toque como mouse"></div><input class="kb-input" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Teclado do jogo">' +
       '<button class="kb-close" data-pl="kbclose">Fechar teclado</button><canvas class="fx" aria-hidden="true"></canvas><iframe title="Jogo" allow="autoplay; gamepad; fullscreen"></iframe><div class="loading"></div></div>' +
       '<div class="hud l"><button class="hbtn" data-pl="home" aria-label="Menu Home">⌂</button></div>' +
-      '<div class="hud r"><button class="hbtn" data-pl="pause" aria-label="Pausar (menu do PICO-8)">❚❚</button></div>' +
       '<div class="pad"><div class="ctl dpad" aria-label="Direcional"><div class="dp-core"><svg viewBox="0 0 100 100"><path class="dp-shape" stroke-linejoin="round" d="M35 4h30a3 3 0 0 1 3 3v28h28a3 3 0 0 1 3 3v24a3 3 0 0 1-3 3H68v28a3 3 0 0 1-3 3H35a3 3 0 0 1-3-3V65H4a3 3 0 0 1-3-3V38a3 3 0 0 1 3-3h28V7a3 3 0 0 1 3-3z"/></svg>' +
       '<span class="dp-arrow u">▲</span><span class="dp-arrow d">▼</span><span class="dp-arrow l">◀</span><span class="dp-arrow r">▶</span></div></div>' +
       '<div class="ctl stick" aria-label="Analógico"><div class="st-base"><i class="tk u"></i><i class="tk d"></i><i class="tk l"></i><i class="tk r"></i></div><div class="st-knob"></div></div>' +
       '<div class="ctl abs"><div class="btnab B" role="button" aria-label="Botão B">B</div><div class="btnab A" role="button" aria-label="Botão A">A</div>' +
+      '<div class="btnst" role="button" aria-label="Start (menu do PICO-8; alguns jogos usam para começar)"><span class="st-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="st-cap">START</span></div>' +
       '<div class="btnab Bt" role="button" aria-label="Botão B turbo">Bᵗ</div><div class="btnab At" role="button" aria-label="Botão A turbo">Aᵗ</div></div></div>' +
       '<div class="homemenu glass glass-thick" role="dialog" aria-label="Menu Home"><h2 style="margin-bottom:.4rem">Menu</h2>' +
       '<div class="actions"><button class="btn primary" data-pl="resume">Continuar</button><button class="btn" data-pl="restart">Reiniciar</button><button class="btn" data-pl="sound">Volume / mudo</button><button class="btn" data-pl="full">Tela cheia</button></div>' +
@@ -853,7 +853,6 @@
     var P = window.PicoPlayer, m = $('#player .homemenu');
     if (a === 'home') { if (m.classList.contains('on')) return closeMenu(); fillMenu(); m.classList.add('on'); P.blockPads(true); return; }  // Home abre e fecha
     if (a === 'resume') return closeMenu();
-    if (a === 'pause') return P.pause();
     if (a === 'restart') { closeMenu(); return P.restart(); }
     if (a === 'sound') return P.toggleSound();
     if (a === 'full') return P.fullscreen();

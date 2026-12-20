@@ -390,6 +390,19 @@ try:
             b2 = f[0].evaluate("window.pico8_buttons[0]"); pm.mouse.up(); pm.wait_for_timeout(100)
             check(b2 & 16, "celular (%s): botao A liga o bit O (valor %s)" % (name, b2))
             check(f[0].evaluate("window.pico8_buttons[0]") == 0, "celular (%s): soltar zera os botoes" % name)
+            # Start (antes era o "pausar" do canto): botao de verdade perto de A/B, segura o bit 64 enquanto o dedo esta nele
+            check(pm.locator("[data-pl=pause]").count() == 0, "celular (%s): nao existe mais o botao de pausa no canto" % name)
+            sb = pm.locator(".btnst .st-pill").bounding_box(); bb = pm.locator(".btnab.B").bounding_box()
+            def inter(a, b): return not (a["x"] + a["width"] <= b["x"] or b["x"] + b["width"] <= a["x"] or a["y"] + a["height"] <= b["y"] or b["y"] + b["height"] <= a["y"])
+            vw = pm.viewport_size
+            check(not inter(sb, ab) and not inter(sb, bb) and sb["x"] > vw["width"] / 2 and sb["y"] + sb["height"] <= vw["height"],
+                  "celular (%s): Start perto de A e B, do lado direito, sem encostar neles (%s)" % (name, sb))
+            pm.mouse.move(sb["x"] + sb["width"] / 2, sb["y"] + sb["height"] / 2); pm.mouse.down(); pm.wait_for_timeout(250)
+            b3 = f[0].evaluate("window.pico8_buttons[0]"); pressed = pm.evaluate("document.querySelector('.btnst').classList.contains('on')")
+            pm.screenshot(path=str(SHOTS / ("18-start-%s.png" % name)))
+            pm.mouse.up(); pm.wait_for_timeout(100)
+            check(b3 & 64 and pressed, "celular (%s): Start segura o bit 64 (menu do PICO-8) enquanto aperta (valor %s)" % (name, b3))
+            check(f[0].evaluate("window.pico8_buttons[0]") == 0, "celular (%s): soltar o Start zera" % name)
             toast = pm.evaluate("document.getElementById('toast').textContent")
             if name == "paisagem":
                 check("bloqueada" in toast, "vibracao bloqueada pelo aparelho mostra aviso (%s)" % toast)
@@ -399,10 +412,11 @@ try:
             pm.click("[data-pl=home]"); pm.wait_for_timeout(400); pm.click("#m-turbo [data-v=add]"); pm.click("[data-pl=resume]"); pm.wait_for_timeout(400)
             vis = [pm.locator(".btnab." + k).is_visible() for k in ("A", "B", "At", "Bt")]
             check(vis == [True, True, True, True], "celular (%s): A, B + turbo mostra 4 botoes (%s)" % (name, vis))
-            boxes = [pm.locator(".btnab." + k).bounding_box() for k in ("A", "B", "At", "Bt")]
-            def inter(a, b): return not (a["x"] + a["width"] <= b["x"] or b["x"] + b["width"] <= a["x"] or a["y"] + a["height"] <= b["y"] or b["y"] + b["height"] <= a["y"])
-            check(not any(inter(boxes[i], boxes[j]) for i in range(4) for j in range(i + 1, 4)) and all(bx["y"] >= 0 for bx in boxes),
-                  "celular (%s): os 4 botoes nao se sobrepoem e cabem na tela" % name)
+            boxes = [pm.locator(".btnab." + k).bounding_box() for k in ("A", "B", "At", "Bt")] + [pm.locator(".btnst .st-pill").bounding_box()]
+            check(not any(inter(boxes[i], boxes[j]) for i in range(5) for j in range(i + 1, 5)) and all(bx["y"] >= 0 for bx in boxes),
+                  "celular (%s): os 4 botoes e o Start nao se sobrepoem e cabem na tela" % name)
+            stage = pm.locator(".stage").bounding_box()
+            check(name == "retrato" or not inter(boxes[4], stage), "celular (%s): Start nao fica em cima do jogo" % name)
             pm.screenshot(path=str(SHOTS / ("17-turbo-%s.png" % name)))
             tb = boxes[2]; pm.mouse.move(tb["x"] + tb["width"] / 2, tb["y"] + tb["height"] / 2); pm.mouse.down()
             seen = set()

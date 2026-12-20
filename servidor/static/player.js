@@ -191,6 +191,7 @@
     // turbo: enquanto segura, liga e desliga sozinho (~10 vezes por segundo)
     if (P.pad.at && P.turboPhase) bits |= d.swap ? BTN.X : BTN.O;
     if (P.pad.bt && P.turboPhase) bits |= d.swap ? BTN.O : BTN.X;
+    if (P.pad.st) bits |= BTN.MENU;   // Start: segura enquanto o dedo esta no botao (jogos que leem btn(6) e o menu de pausa)
     var cur = w.pico8_buttons[0] | 0;
     w.pico8_buttons[0] = (cur & ~P.mask) | bits;
     P.mask = bits;
@@ -312,6 +313,12 @@
       function up() { b.classList.remove('on'); P.pad[key] = false; if (key.length === 2) turboStop(); writeButtons(); }
       b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
     });
+    // Start (como o da PlayStation): botao de verdade perto de A e B, para a mao direita. Antes era o "pausar" do canto da tela,
+    // mas alguns jogos precisam dele para passar do menu (pedido do Igor).
+    var sb = root.querySelector('.btnst');
+    sb.addEventListener('pointerdown', function (e) { e.preventDefault(); sb.setPointerCapture(e.pointerId); sb.classList.add('on'); buzz(); P.pad.st = true; writeButtons(); });
+    function stUp2() { sb.classList.remove('on'); P.pad.st = false; writeButtons(); }
+    sb.addEventListener('pointerup', stUp2); sb.addEventListener('pointercancel', stUp2);
     // tocar na tela volta a mostrar os botoes (modo Automatico) mesmo depois de usar um controle fisico
     root.addEventListener('touchstart', function () { if (P.padActive) { P.padActive = false; P.applyDev(); } }, { passive: true });
   }
@@ -368,7 +375,7 @@
 
   P.start = function (game, onExit) {
     var el = stage();
-    P.game = game; P.onExit = onExit; P.on = true; P.padActive = false; P.menuOpen = false; P.mask = 0; P.pad = { dir: 0, a: false, b: false, at: false, bt: false }; turboStop();
+    P.game = game; P.onExit = onExit; P.on = true; P.padActive = false; P.menuOpen = false; P.mask = 0; P.pad = { dir: 0, a: false, b: false, at: false, bt: false, st: false }; turboStop();
     document.documentElement.classList.add('playing');
     el.classList.add('on');
     el.querySelector('.homemenu').classList.remove('on');
