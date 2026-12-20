@@ -1136,3 +1136,10 @@ def test_pwa_manifest_and_sw(env):
     sw = anon.get("/sw.js")
     assert sw.status_code == 200 and "javascript" in sw.mimetype and sw.headers["Cache-Control"] == "no-cache" and "pc-casca-" in sw.get_data(as_text=True)
     assert 'rel="manifest"' in anon.get("/").get_data(as_text=True)
+    # passo 3: tudo que a casca guarda existe, e o offline.js vem antes do player.js
+    import re as _re
+    casca = _re.search(r"var CASCA = \[(.*?)\];", sw.get_data(as_text=True), _re.S).group(1)
+    for u in _re.findall(r"'([^']+)'", casca):
+        assert anon.get(u).status_code == 200, u
+    idx = anon.get("/").get_data(as_text=True)
+    assert "/static/offline.js" in casca and idx.index("/static/offline.js") < idx.index("/static/player.js")

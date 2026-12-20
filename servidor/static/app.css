@@ -518,6 +518,11 @@ html.padnav .switch input:focus { outline-offset: 4px; }
 .chips.static .chip.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
 
 /* ---------- compatibilidade ---------- */
+.obadge { position: absolute; top: 14px; right: 14px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #34c759; }
+.obadge svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.badge ~ .obadge { top: 46px; }
+.grid[data-size=P] .obadge { width: 22px; height: 22px; top: 12px; right: 12px; } .grid[data-size=P] .badge ~ .obadge { top: 38px; }
+html.rt .obadge { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(0,0,0,.8); }
 .cbadge { position: absolute; top: 14px; left: 14px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: .95rem; background: rgba(0,0,0,.55); backdrop-filter: blur(8px); }
 .grid[data-size=P] .cbadge { width: 22px; height: 22px; font-size: .75rem; top: 12px; left: 12px; }
 .compat-now { display: flex; align-items: center; gap: .75rem; }

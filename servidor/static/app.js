@@ -313,6 +313,7 @@
     return '<button class="card glass" data-game="' + g.id + '" aria-label="' + esc(g.title) + (rank && g.top ? ', número ' + g.top + ' nos Melhores da Lexaloffle' : '') + '"><img class="cover" loading="lazy" decoding="async" alt="" src="/api/games/' + g.id + '/cover?v=' + (g.v || '') + '">' +
       (rank && g.top ? '<span class="rank" aria-hidden="true">' + g.top + 'º</span>' : '') +
       (g.favorite ? '<span class="badge" aria-hidden="true">★</span>' : '') +
+      (window.PicoOffline.isOn(g.id) ? '<span class="obadge" title="Disponível offline" aria-label="Disponível offline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14"/></svg></span>' : '') +
       (compatOf(g).level !== 'nao_testado' ? '<span class="cbadge" title="' + COMPAT[compatOf(g).level][1] + '" aria-label="' + COMPAT[compatOf(g).level][1] + '">' + COMPAT[compatOf(g).level][0] + '</span>' : '') + '<span class="t">' + esc(g.title) + '</span>' + (g.author ? '<span class="a">' + esc(g.author) + '</span>' : '') + '</button>';
   }
   function emptyMsg(t) { return '<div class="empty glass">' + t + '</div>'; }
@@ -346,13 +347,14 @@
     var loja = mode === 'search' && S.user.can_store ? lojaBox(page.querySelector('#loja')) : null;
     var q = $('#q'); if (mode === 'search') q.focus({ preventScroll: true });
     function draw() {
+      if (S.filt[mode] === undefined && !window.PicoOffline.online() && Object.keys(window.PicoOffline.list()).length) S.filt[mode] = 'off';   // sem internet: comeca nos jogos guardados
       var f = S.filt[mode] || '', col = null;
       if (f.indexOf('col:') === 0) { col = S.colls.filter(function (c) { return 'col:' + c.id === f; })[0]; if (!col) { f = S.filt[mode] = ''; } }
       var inCol = col ? col.games.reduce(function (m, id) { m[id] = 1; return m; }, {}) : null;
       drawChips(f);
       var term = (S.qs[mode] || '').trim().toLowerCase(), list = S.games.filter(function (g) {
         return (mode !== 'fav' || g.favorite) && (!term || (g.title + ' ' + (g.author || '')).toLowerCase().indexOf(term) >= 0) &&
-          (!f || (inCol ? inCol[g.id] : f === 'top' ? !!g.top : f.indexOf('cmp:') === 0 ? compatOf(g).level === f.slice(4) : g.tags.indexOf(f.slice(4)) >= 0));
+          (!f || (inCol ? inCol[g.id] : f === 'off' ? window.PicoOffline.isOn(g.id) : f === 'top' ? !!g.top : f.indexOf('cmp:') === 0 ? compatOf(g).level === f.slice(4) : g.tags.indexOf(f.slice(4)) >= 0));
       });
       if (f === 'top') list.sort(function (a, b) { return a.top - b.top; });   // na ordem do ranking da Lexaloffle
       if (loja) loja.show(f ? null : term);
@@ -376,6 +378,8 @@
       if (S.colls.length) h += '<span class="chip-sep" aria-hidden="true"></span>' + S.colls.map(function (c) {
         return '<button class="chip col" data-filt="col:' + c.id + '" aria-pressed="' + (f === 'col:' + c.id) + '">' + esc(c.name) + ' <span>' + c.games.length + '</span></button>';
       }).join('');
+      var nOff = S.games.filter(function (g) { return window.PicoOffline.isOn(g.id); }).length;
+      if (nOff) h = '<button class="chip" data-filt="off" aria-pressed="' + (f === 'off') + '" title="Jogos que abrem sem internet neste aparelho">Neste aparelho <span>' + nOff + '</span></button><span class="chip-sep" aria-hidden="true"></span>' + h;
       h += '<button class="chip add" data-newcoll="1">+ Nova coleção</button>';
       $('#chips').innerHTML = h;
     }
@@ -564,6 +568,7 @@
       '<div><div class="eyebrow" style="margin-bottom:.4rem">Emulador <span class="small">(da sua conta, só este jogo)</span></div><div class="seg" data-coreseg role="group" aria-label="Emulador">' +
         CORE_LIST.map(function (c) { return '<button data-core="' + c[0] + '" aria-pressed="' + ((g.core || 'nativo') === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>' +
         '<div class="small" style="margin-top:.35rem">' + (CORE_NOTE[g.core || 'nativo'] || '') + '</div></div>' +
+      '<div id="sh-off">' + offHtml(g) + '</div>' +
       '<div class="field"><label for="notes">Anotações pessoais</label><textarea id="notes" placeholder="Senhas, controles, onde parou…" maxlength="2000">' + esc(g.notes) + '</textarea></div>' +
       (g.top ? '<div class="top-line">🏆 <b>' + g.top + 'º</b> entre os Melhores da Lexaloffle</div>' : '') +
       (g.tags.filter(function (t) { return TAGS[t]; }).length ? '<div><div class="eyebrow" style="margin-bottom:.4rem">Tags automáticas</div><div class="chips static">' + g.tags.filter(function (t) { return TAGS[t]; }).map(function (t) { return '<span class="chip on">' + TAGS[t] + '</span>'; }).join('') + '</div></div>' : '') +
@@ -571,6 +576,37 @@
       '<div><div class="eyebrow" style="margin-bottom:.4rem">Coleções</div><div class="chips" id="sh-cols">' + sheetColls(g) + '</div></div>' +
       '<div class="actions"><button class="btn sm" data-backups="' + g.id + '">Backups do save</button></div><div id="bk"></div></div>';
   }
+  /* modo offline (passo 3): guardar o jogo neste aparelho */
+  var OFF_BUSY = {};
+  function fmtSize(b) { return b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+  function offHtml(g) {
+    var O = window.PicoOffline, it = O.list()[g.id], ok = O.supported(), busy = OFF_BUSY[g.id];
+    var note = !ok ? 'Só funciona no endereço https do PicoCluster (o navegador exige).'
+      : busy ? (busy === 'baixando' ? 'Guardando neste aparelho…' : 'Apagando a cópia…')
+      : it ? 'Guardado em ' + fmtDate(Math.round(it.at / 1000)) + ' · ' + fmtSize(it.size) + '. Abre sem internet; o save e o tempo de jogo sobem quando a conexão voltar.'
+      : 'Guarda este jogo neste aparelho para jogar sem internet.';
+    return '<div class="eyebrow" style="margin-bottom:.4rem">Neste aparelho</div><label class="switch"><input type="checkbox" role="switch" data-offline="' + g.id + '"' +
+      (it || busy === 'baixando' ? ' checked' : '') + (!ok || busy ? ' disabled' : '') + '><span>Disponível offline</span></label>' +
+      '<div class="small" style="margin-top:.35rem" aria-live="polite">' + note + '</div>';
+  }
+  function offRefresh(gid) {
+    var box = $('#sh-off'), g = gameById(gid); if (box && S.sheetId === gid && g) box.innerHTML = offHtml(g);
+    var cd = document.querySelector('.card[data-game="' + gid + '"]'); if (cd && g) cd.outerHTML = card(g);
+  }
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (!t.matches || !t.matches('[data-offline]')) return;
+    var g = gameById(t.dataset.offline), O = window.PicoOffline; if (!g) return;
+    if (t.checked) {
+      if (!O.online()) { t.checked = false; toast('Sem internet agora. Ligue quando a conexão voltar.'); return; }
+      OFF_BUSY[g.id] = 'baixando'; offRefresh(g.id);
+      O.download(g).then(function () { delete OFF_BUSY[g.id]; offRefresh(g.id); toast('“' + g.title + '” guardado neste aparelho.'); })
+        .catch(function (x) { delete OFF_BUSY[g.id]; offRefresh(g.id); toast('Não consegui guardar: ' + x.message); });
+    } else {
+      OFF_BUSY[g.id] = 'apagando'; offRefresh(g.id);
+      O.remove(g.id).then(function () { delete OFF_BUSY[g.id]; offRefresh(g.id); });
+    }
+  });
+  addEventListener('offline', function () { toast('Sem internet. Os jogos guardados neste aparelho continuam abrindo.'); });
   function compatHtml(g) {
     var c = compatOf(g), L = COMPAT[c.level];
     var h = '<div class="eyebrow" style="margin-bottom:.4rem">Compatibilidade · ' + CORE_NAME[g.core || 'nativo'] + '</div><div class="compat-now"><span class="face" aria-hidden="true">' + L[0] + '</span><div><b>' + L[1] + '</b>' +
@@ -848,6 +884,7 @@
       return api('/api/games/' + gk.id + '/state', { method: 'PUT', body: { core: D.core } }).then(function () {
         toast(D.core === 'nativo' ? 'Este jogo volta para o PICO-8 oficial.' : 'Este jogo vai abrir no ' + CORE_NAME[D.core] + '.');
         var cd = document.querySelector('.card[data-game="' + gk.id + '"]'); if (cd) cd.outerHTML = card(gk);
+        if (window.PicoOffline.isOn(gk.id)) { OFF_BUSY[gk.id] = 'baixando'; offRefresh(gk.id); window.PicoOffline.sync(gk).then(function () { delete OFF_BUSY[gk.id]; offRefresh(gk.id); }); }
       }).catch(function (x) { gk.core = prevCore; $('#sheet').innerHTML = sheetHtml(gk); attachDrag($('#sheet')); toast(x.message); });
     }
     if (D.status !== undefined && t.closest('[data-statusseg]')) { var g2 = gameById(S.sheetId), nv = g2.status === D.status ? '' : D.status; api('/api/games/' + g2.id + '/state', { method: 'PUT', body: { status: nv } }).then(function () { g2.status = nv; $$('[data-statusseg] button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.status === nv); }); }).catch(function (x) { toast(x.message); }); return; }
@@ -891,7 +928,7 @@
     if (D.upass) return askText('Nova senha para ' + D.n, 'password', 'Salvar').then(function (v) { if (v) api('/api/admin/users/' + D.upass, { method: 'PATCH', body: { password: v } }).then(function () { toast('Senha alterada.'); }).catch(function (x) { toast(x.message); }); });
     if (t.id === 'scan') return api('/api/admin/scan', { method: 'POST' }).then(function (r) { toast(r.novos + ' jogo(s) novo(s).'); return loadGames(); }).then(onRoute).catch(function (x) { toast(x.message); });
     if (t.id === 'clear') return api('/api/admin/clear-cache', { method: 'POST' }).then(function () { toast('Cache limpo.'); onRoute(); });
-    if (t.id === 'out') return api('/api/logout', { method: 'POST' }).then(function () { S.user = null; S.games = []; boot(); });
+    if (t.id === 'out') return api('/api/logout', { method: 'POST' }).then(function () { if (window.caches) caches.delete('pc-api-v1').catch(function () {}); S.user = null; S.games = []; boot(); });
     if (D.pl) return playerAct(D.pl, t);
   });
   document.addEventListener('submit', function (e) {
@@ -1360,7 +1397,7 @@
   function boot() {
     return api('/api/state').then(function (st) {
       S.setup = st.setup_needed; S.signup = st.signup_open; S.user = st.user;
-      if (S.user) { S.prefs = S.user.prefs || {}; }
+      if (S.user) { S.prefs = S.user.prefs || {}; window.PicoOffline.init(api, toast, function () {}, S.user.username); }
       applyPrefs();
       window.PicoMusic.setEnabled(!!S.user && S.prefs.music !== false);
       if (!S.user) return renderAuth();

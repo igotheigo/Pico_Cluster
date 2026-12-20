@@ -672,3 +672,26 @@ o que fez, como, problemas, próximo passo) e faça commit.
   maquina de teste lenta (segurar 900 ms, som 250 ms, minimo 15 quadros/s).
 - PROXIMO: Igor rodar o bloco, Ajustes > Testar vibracao (no https) e contar a mensagem que apareceu. Depois: passo 3 do offline.
 - 11:14 Igor: "Agora sim esta vibrando" (https + bloco bddf23e). Checklist da vibracao marcado como FEITO.
+
+## 2026-12-20 - Modo offline, passo 3: jogos "Disponivel offline"
+- FAZENDO: chave "Disponivel offline" na pagina do jogo (secao "Neste aparelho"), por aparelho e por usuario.
+- COMO:
+  - static/offline.js (novo): baixa para o Cache Storage "pc-jogo-<id>" a pagina do jogo (nativo: /frame/game.html e
+    game.js; nucleo: /frame/core.html, cores/<core>.js/.wasm, corehost.js, /api/games/<id>/cart), capa, /api/games/<id> e
+    o save. Lista em localStorage pc.offline.<usuario>. Trocar o emulador de um jogo guardado baixa de novo.
+  - Fila (localStorage pc.pendentes.<usuario>): save (com base_updated_at) e tempo de jogo que falharam por falta de rede.
+    Sobe no evento 'online', ao abrir o app e a cada 60 s. 409 (outro aparelho salvou depois) -> janela "Save em conflito"
+    (Manter o deste aparelho = PUT force / Usar o do servidor). Nada e apagado sem perguntar.
+  - sw.js (pc-casca-v2): casca + offline.js; /api/state, /api/games, /api/collections, /api/lobby guardados (pc-api-v1)
+    para o app abrir sem internet; resto: rede primeiro, copia de jogo guardado se a rede falhar (ignoreVary).
+  - player.js: flushSave/tempo de jogo vao para a fila sem rede; ao abrir um jogo com save na fila, usa o do aparelho
+    (e tenta subir antes, se houver rede). Mensagem clara para jogo nao guardado sem internet.
+  - app.js: chave + texto (data, tamanho), marca verde nos cartoes, filtro "Neste aparelho"; sem internet a biblioteca ja
+    abre nesse filtro. Sair da conta apaga as listas guardadas (pc-api-v1).
+- LIMITE conhecido: dois usuarios no mesmo aparelho guardando o MESMO jogo dividem a copia da pagina/save no cache.
+- sw.js so intercepta o que pode estar num jogo guardado (/api/games/, /frame/, /static/cores/, corehost.js); o resto
+  vai direto para a rede (menos peso no celular).
+- Testes: API 69 OK; e2e 241 OK / 0 FALHA. Novos no e2e (contexto de celular, rede cortada pelo Playwright): guardar 2 jogos
+  (FAKE-08 e nativo), app abre sem internet direto nos guardados com a marca verde, os dois jogos abrem sem internet,
+  save e tempo vao para a fila, jogo nao guardado explica o que fazer, conexao volta -> sobe sozinho (n 2->3, +6 s),
+  conflito com outro aparelho -> janela -> "Manter o deste aparelho" envia o save do aparelho.

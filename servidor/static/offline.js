@@ -1,0 +1,122 @@
+/* PicoCluster - modo offline, passo 3: jogos "Disponivel offline" neste aparelho.
+   - Baixar um jogo guarda no navegador (Cache Storage "pc-jogo-<id>") tudo o que ele precisa para abrir sem internet:
+     a pagina do jogo (PICO-8 exportado ou o emulador escolhido), o cartucho, a capa, os dados do jogo e o save do servidor.
+     O service worker (sw.js) usa essas copias so quando a rede falha.
+   - Sem conexao, o save e o tempo de jogo ficam numa fila neste aparelho (localStorage) e sobem sozinhos quando a conexao volta.
+     Se outro aparelho salvou depois, o PicoCluster pergunta qual save manter (nada e apagado sem perguntar).
+   So funciona no endereco https (o navegador exige para guardar). */
+(function () {
+  'use strict';
+  var KEY = 'pc.offline', QKEY = 'pc.pendentes';   // trocados por pc.offline.<usuario> no init
+  function load(k) { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (e) { return {}; } }
+  function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* cheio: segue sem fila */ } }
+  var O = { api: null, toast: function () {}, onChange: function () {} };
+  O.supported = function () { return !!(window.caches && 'serviceWorker' in navigator && window.isSecureContext); };
+  O.list = function () { return load(KEY); };
+  O.isOn = function (gid) { return !!load(KEY)[gid]; };
+  O.online = function () { return navigator.onLine !== false; };
+  function cacheName(gid) { return 'pc-jogo-' + gid; }
+  function coreOf(g) { return g.core && g.core !== 'nativo' ? g.core : ''; }
+  function urls(g) {
+    var id = encodeURIComponent(g.id), c = coreOf(g);
+    var u = ['/api/games/' + id, '/api/games/' + id + '/save', '/api/games/' + id + '/cover?v=' + (g.v || '')];
+    if (c) u.push('/frame/core.html?core=' + encodeURIComponent(c) + '&g=' + id, '/static/cores/' + c + '.js', '/static/cores/' + c + '.wasm', '/static/corehost.js', '/api/games/' + id + '/cart');
+    else u.push('/frame/game.html?g=' + id, '/frame/game.js?g=' + id);
+    return u;
+  }
+  /* baixa (ou baixa de novo, se o emulador mudou) */
+  O.download = function (g) {
+    if (!O.supported()) return Promise.reject(new Error('O modo offline so funciona no endereco https do PicoCluster.'));
+    var c = coreOf(g);
+    var prep = c ? Promise.resolve() : O.api('/api/games/' + encodeURIComponent(g.id)).then(function (j) {
+      return j.exported ? null : O.api('/api/games/' + encodeURIComponent(g.id) + '/export', { method: 'POST' });
+    });
+    return prep.then(function () { return caches.delete(cacheName(g.id)); }).then(function () { return caches.open(cacheName(g.id)); }).then(function (cache) {
+      var size = 0;
+      return Promise.all(urls(g).map(function (u) {
+        return fetch(u, { credentials: 'same-origin', headers: { 'X-PC': '1' } }).then(function (r) {
+          if (!r.ok) throw new Error('nao consegui baixar ' + u.split('?')[0] + ' (' + r.status + ')');
+          return r.clone().blob().then(function (b) { size += b.size; return cache.put(u, r); });
+        });
+      })).then(function () {
+        var l = load(KEY); l[g.id] = { core: c, at: Date.now(), size: size, title: g.title }; store(KEY, l); O.onChange();
+        return size;
+      });
+    }).catch(function (e) { return caches.delete(cacheName(g.id)).then(function () { throw e; }); });
+  };
+  O.remove = function (gid) {
+    var l = load(KEY); delete l[gid]; store(KEY, l); O.onChange();
+    return window.caches ? caches.delete(cacheName(gid)) : Promise.resolve();
+  };
+  /* o jogo marcado trocou de emulador: baixa de novo para o emulador novo */
+  O.sync = function (g) { var it = load(KEY)[g.id]; if (it && it.core !== coreOf(g) && O.online()) return O.download(g).catch(function () {}); return Promise.resolve(); };
+
+  /* ---------- fila do que nao subiu (save e tempo de jogo) ---------- */
+  O.isNetErr = function (e) { return !O.online() || (e && !e.status && (e instanceof TypeError || /fetch|network|rede/i.test(String(e.message)))); };
+  O.queueSave = function (gid, snap, base) {
+    var q = load(QKEY); q.saves = q.saves || {}; q.saves[gid] = { db: snap.db, files: snap.files, base: base || 0, at: Date.now() }; store(QKEY, q);
+    // o save do jogo guardado no aparelho tambem vale para abrir de novo sem internet
+    if (window.caches && O.isOn(gid)) caches.open(cacheName(gid)).then(function (c) {
+      return c.put('/api/games/' + encodeURIComponent(gid) + '/save', new Response(JSON.stringify({ exists: true, updated_at: base || 0, db: snap.db, files: snap.files, local: true }), { headers: { 'Content-Type': 'application/json' } }));
+    }).catch(function () {});
+  };
+  O.pendingSave = function (gid) { var q = load(QKEY); return q.saves && q.saves[gid] || null; };
+  O.queuePlay = function (gid, secs) { var q = load(QKEY); q.play = q.play || {}; q.play[gid] = Math.min(36000, (q.play[gid] || 0) + secs); store(QKEY, q); };
+  O.pendingCount = function () { var q = load(QKEY); return Object.keys(q.saves || {}).length + Object.keys(q.play || {}).length; };
+  var flushing = null;
+  O.flush = function () {
+    if (flushing || !O.online() || !O.api) return flushing || Promise.resolve();
+    var q = load(QKEY), saves = q.saves || {}, play = q.play || {};
+    var jobs = Object.keys(play).map(function (gid) {
+      var s = play[gid];
+      return O.api('/api/games/' + encodeURIComponent(gid) + '/playtime', { method: 'POST', body: { seconds: Math.min(600, s) } }).then(function () {
+        var q2 = load(QKEY); if (q2.play) { q2.play[gid] = (q2.play[gid] || 0) - Math.min(600, s); if (q2.play[gid] <= 0) delete q2.play[gid]; } store(QKEY, q2);
+      }).catch(function () {});
+    });
+    var conflicts = [];
+    jobs = jobs.concat(Object.keys(saves).map(function (gid) {
+      var sv = saves[gid];
+      return O.api('/api/games/' + encodeURIComponent(gid) + '/save', { method: 'PUT', body: { db: sv.db, files: sv.files, base_updated_at: sv.base } }).then(function (r) {
+        dropSave(gid, sv.at); refreshCachedSave(gid);
+      }).catch(function (e) { if (e.status === 409) conflicts.push(gid); else if (e.status === 404 || e.status === 400) dropSave(gid, sv.at); });
+    }));
+    flushing = Promise.all(jobs).then(function () {
+      flushing = null;
+      var n = jobs.length - conflicts.length;
+      if (n > 0 && !conflicts.length) O.toast('Conexão de volta: o que você jogou sem internet foi enviado.');
+      return conflicts.reduce(function (p, gid) { return p.then(function () { return askConflict(gid); }); }, Promise.resolve());
+    });
+    return flushing;
+  };
+  function dropSave(gid, at) { var q = load(QKEY); if (q.saves && q.saves[gid] && q.saves[gid].at === at) { delete q.saves[gid]; store(QKEY, q); } }
+  function refreshCachedSave(gid) {   // jogo baixado: a copia do save no aparelho passa a ser a do servidor
+    if (!window.caches || !O.isOn(gid)) return;
+    var u = '/api/games/' + encodeURIComponent(gid) + '/save';
+    fetch(u, { credentials: 'same-origin', headers: { 'X-PC': '1' } }).then(function (r) { if (r.ok) return caches.open(cacheName(gid)).then(function (c) { return c.put(u, r); }); }).catch(function () {});
+  }
+  function askConflict(gid) {
+    return new Promise(function (done) {
+      var title = (load(KEY)[gid] || {}).title || 'um jogo';
+      var m = document.createElement('div'); m.className = 'modal';
+      m.innerHTML = '<div class="box glass glass-thick" role="alertdialog" aria-modal="true" aria-label="Save em conflito"><h2>Save em conflito</h2><p class="muted">Você jogou <b></b> sem internet neste aparelho, mas outro aparelho salvou esse jogo depois. Qual save manter?</p>' +
+        '<div class="actions"><button class="btn primary" data-k="local">Manter o deste aparelho</button><button class="btn" data-k="server">Usar o do servidor</button></div>' +
+        '<p class="small" style="margin-top:.8rem">Se manter o deste aparelho, o do servidor fica guardado em Backups do save, na página do jogo.</p></div>';
+      m.querySelector('b').textContent = title;
+      document.body.appendChild(m);
+      m.addEventListener('click', function (e) {
+        var k = e.target.getAttribute && e.target.getAttribute('data-k'); if (!k) return;
+        m.remove();
+        var sv = O.pendingSave(gid);
+        if (k === 'server' || !sv) { if (sv) dropSave(gid, sv.at); refreshCachedSave(gid); return done(); }
+        O.api('/api/games/' + encodeURIComponent(gid) + '/save', { method: 'PUT', body: { db: sv.db, files: sv.files, force: true } })
+          .then(function () { dropSave(gid, sv.at); refreshCachedSave(gid); O.toast('Save deste aparelho enviado.'); })
+          .catch(function (x) { O.toast(x.message); }).then(done);
+      });
+    });
+  }
+  addEventListener('online', function () { O.flush(); O.onChange(); });
+  addEventListener('offline', function () { O.onChange(); });
+  setInterval(function () { if (O.pendingCount()) O.flush(); }, 60000);
+  O.init = function (api, toast, onChange, user) { if (user) { KEY = 'pc.offline.' + user; QKEY = 'pc.pendentes.' + user; } O.api = api; O.toast = toast; O.onChange = onChange || function () {}; setTimeout(O.flush, 1500); };
+  window.PicoOffline = O;
+})();

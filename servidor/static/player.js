@@ -386,6 +386,11 @@
   }
 
   /* ---------- saves ---------- */
+  function sendPlay(gid, secs) {   // tempo de jogo; sem internet fica na fila do aparelho
+    return P.api('/api/games/' + gid + '/playtime', { method: 'POST', body: { seconds: secs } }).catch(function (e) {
+      var O = window.PicoOffline; if (O && O.isNetErr(e)) O.queuePlay(gid, secs);
+    });
+  }
   function coreApi() { var w = win(); return w && w.__pcCore && w.__pcCore.ready ? w.__pcCore : null; }
   function flushSave(force) {
     if (!P.game) return Promise.resolve();
@@ -398,6 +403,12 @@
         .then(function (r) { P.lastHash = raw; P.serverStamp = r.updated_at; })
         .catch(function (e) {
           if (e.status === 409) return P.conflict(snap, raw);
+          var O = window.PicoOffline;
+          if (O && O.isNetErr(e)) {   // sem internet: guarda neste aparelho e sobe quando a conexao voltar
+            O.queueSave(P.game.id, snap, P.serverStamp); P.lastHash = raw;
+            if (!P.offWarned) { P.offWarned = true; P.toast('Sem internet: o save ficou guardado neste aparelho e sobe quando a conexão voltar.'); }
+            return;
+          }
           P.toast('Nao consegui salvar no servidor (' + e.message + ')');
         });
     }).catch(function () {});
@@ -440,9 +451,13 @@
     var base = '/api/games/' + game.id;
     // emulador escolhido para este jogo: '' = PICO-8 nativo (exportado); 'fake08' = nucleo aberto em WebAssembly (sem exportar)
     P.core = game.core && game.core !== 'nativo' ? game.core : '';
-    P.api(base).then(function (g) { return P.core || g.exported ? null : (status('Exportando pela primeira vez. Isso pode levar alguns segundos…', true), P.api(base + '/export', { method: 'POST' })); })
+    var O = window.PicoOffline, pend0 = O && O.pendingSave(game.id);
+    P.offWarned = false;
+    (pend0 && O.online() ? O.flush() : Promise.resolve()).then(function () { return P.api(base); }).then(function (g) { return P.core || g.exported ? null : (status('Exportando pela primeira vez. Isso pode levar alguns segundos…', true), P.api(base + '/export', { method: 'POST' })); })
       .then(function () { status('Carregando seu save…', true); return P.api(base + '/save'); })
       .then(function (save) {
+        var pend = O && O.pendingSave(game.id);   // jogou sem internet e ainda nao subiu: o deste aparelho e o mais novo
+        if (pend) save = { exists: true, updated_at: pend.base, db: pend.db, files: pend.files };
         P.serverStamp = save.exists ? save.updated_at : 0;
         return wipeAndRestore(save.exists ? save : null).then(function () { P.lastHash = save.exists ? JSON.stringify(save.files) : ''; });
       })
@@ -452,11 +467,14 @@
         f.onload = function () { if (!P.on) return; status(''); setTimeout(kick, 400); P.applyFilter(); if (P.core) whenCoreReady(offerResume); };
         f.src = P.core ? '/frame/core.html?core=' + encodeURIComponent(P.core) + '&g=' + encodeURIComponent(game.id) : '/frame/game.html?g=' + encodeURIComponent(game.id);
         P.timers.push(setInterval(function () { if (document.visibilityState === 'visible') flushSave(false); }, 15000));
-        P.timers.push(setInterval(function () { if (document.visibilityState === 'visible') P.api(base + '/playtime', { method: 'POST', body: { seconds: 30 } }).catch(function () {}); P.lastSeen = Date.now(); }, 30000));
+        P.timers.push(setInterval(function () { if (document.visibilityState === 'visible') sendPlay(game.id, 30); P.lastSeen = Date.now(); }, 30000));
         P.lastSeen = Date.now();
         requestAnimationFrame(pollPads);
       })
-      .catch(function (e) { status('Nao foi possivel abrir o jogo: ' + (e.message || e) + '<br><br><button class="btn" id="pl-back">Voltar</button>'); var b = document.getElementById('pl-back'); if (b) b.onclick = function () { P.stop(false); }; });
+      .catch(function (e) {
+        var off = O && O.isNetErr(e);
+        status((off ? (O.isOn(game.id) ? 'Sem internet e a cópia deste jogo no aparelho está incompleta. Quando a conexão voltar, desligue e ligue "Disponível offline" de novo.'
+          : 'Sem internet. Este jogo não está guardado neste aparelho: quando a conexão voltar, ligue "Disponível offline" na página dele.') : 'Nao foi possivel abrir o jogo: ' + (e.message || e)) + '<br><br><button class="btn" id="pl-back">Voltar</button>'); var b = document.getElementById('pl-back'); if (b) b.onclick = function () { P.stop(false); }; });
   };
   function kick() { // tenta liberar o audio e iniciar (o toque em "Jogar" vale como gesto do usuario)
     var w = win(); if (!w) return;
@@ -471,7 +489,7 @@
     hideResume();
     P.timers.forEach(clearInterval); P.timers = [];
     return done.then(function () {
-      if (g && secs > 3 && secs <= 600 && !skipSave) P.api('/api/games/' + g.id + '/playtime', { method: 'POST', body: { seconds: secs } }).catch(function () {});
+      if (g && secs > 3 && secs <= 600 && !skipSave) sendPlay(g.id, secs);
       P.on = false; P.game = null; Awake.stop(); P.applyFilter();
       var el = stage(); el.classList.remove('on');
       var f = el.querySelector('iframe'); f.onload = null; f.src = 'about:blank';
