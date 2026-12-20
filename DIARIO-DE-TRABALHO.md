@@ -472,3 +472,15 @@ o que fez, como, problemas, próximo passo) e faça commit.
 ### 2026-12-19 22:12 - LCD: preto mais claro (Igor nao gostou) - CORRIGIDO
 - Causa: FS_LCD fazia c*0.9 + (0.05, 0.045, 0.035), clareando o preto. Agora so multiplica por (1.0, 0.98, 0.94) (tom quente leve);
   preto = 0. e2e confere preto = 0 e o rastro some ate 0. Instalador fixado no commit novo.
+
+### 2026-12-19 22:21 - Filtros Suave HD (xBR) e TV antiga (NTSC) - FEITO (bloco 48ae593)
+- Suave HD (FS_XBR): xBR nivel 2 (Hyllian) reescrito para WebGL 1, direto na resolucao da tela: vizinhanca 5x5, 4 cantos de uma vez
+  (vec4), bordas de 45/30/60 graus, transicao de ~1 px da tela (delta = 64/largura). "Booleanos" como vec4 0/1 (WebGL 1 nao faz
+  && em bvec4). Precisao highp quando o aparelho tem. Linhas de 30/60 graus viram retas lisas e circulos ficam redondos; areas
+  lisas e bordas retas continuam exatas (e2e confere cores exatas).
+- TV antiga (FS_NTSC): converte para YIQ e borra a COR (I/Q, +-2 pixels) bem mais que o BRILHO (Y), como video composto; linhas,
+  curvatura leve, cantos escuros, chuvisco que muda a cada quadro (24 por segundo) e faixa clara rolando devagar. Com Reduzir
+  movimento do PicoCluster o chuvisco e a faixa param.
+- Filtro agora tem 9 opcoes (grade de botoes): Nenhum, CRT, So linhas, TV antiga, Suave, Suave HD, LCD, Game Boy, Brilho.
+- e2e: Suave HD arredonda (308 pixels de transicao) sem borrar o resto; TV antiga = vermelho escorre para fora, cantos pretos, chuvisco
+  muda. Todas as ideias de filtro da lista foram feitas.
