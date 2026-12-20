@@ -904,3 +904,4 @@ o que fez, como, problemas, próximo passo) e faça commit.
   (sem conflito). Teste de reconexao espera a fila subir (ate 15 s) em vez de 4 s fixos.
 - Testes: cartinfo 41 OK (rotulo, maiusculas, linhas em branco, versao), API 73 OK, e2e 280 OK / 0 FALHA.
 - ATENCAO (a conversar com o Igor): a biblioteca desenha todos os cartoes de uma vez; com 16 mil pode ficar pesada no celular.
+- Bloco d6fbe27: instalador 22 OK; tarball conferido (TODOS OK).

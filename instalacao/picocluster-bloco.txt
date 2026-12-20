@@ -1,7 +1,7 @@
 # PicoCluster - instala o servico na VM (porta 8097 no Tailscale). Cole tudo e de Enter.
 bash <<'INSTALAR'
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=9d80f5fd7b5fd9cd6692f0da45a8fbe93b6d836e
+REV=d6fbe27638ef364179d12cecaeb0e80a728e70d4
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
@@ -40,22 +40,22 @@ mkdir -p "$TMP/src"
 tar -xzf "$TMP/src.tgz" -C "$TMP/src" --strip-components=2 --wildcards '*/servidor/app.py' '*/servidor/cartinfo.py' '*/servidor/bbs.py' '*/servidor/requirements.txt' \
   '*/servidor/Dockerfile' '*/servidor/pc/*' '*/servidor/static/*' 2>/dev/null
 cat > "$TMP/manifest" <<'MANIFESTO'
-22926acfc41ca03e5035537d388080809dd98156bb7d986361db502204a6b884  Dockerfile
-ef7af248c74c3d7ed13a0a79b05af98618fed88160b57572bef29b7a9cc79089  app.py
+4f1999d10c82393ca51c3be447864f77faa17fe06b56ffc898aa0869a338ba14  Dockerfile
+2caff8196583c3ce6b3c1230d7db56ab7e2e462c1cb3e150bec432492b7fdea0  app.py
 cc6a940676088b826663d9d3f49ea69eb7b30b9424f2a5eaf18601b3fc9f64bf  bbs.py
-4720edf617cf57e9f32c338840c93408566e40188e60dd242187067e31c711d2  cartinfo.py
+09272d6c372e306ba40feb097b3f90ba1667d928003a943783a0d0af304dcaef  cartinfo.py
 f0b8db947580d2f57e196f6b7983c567085964aa67f7aeeed0dfa5670e686582  pc/__init__.py
 a9a5f2b35eaf099697445e8a62b2ea4877edcca7de333bbdcc4f0e2a337d40b0  pc/admin.py
 9fbebeb77b424dde25b634173f6b4b7d37f324416ef1165ac69b3f2b140b7f69  pc/banco.py
-00df58ff7ce211172c89ad8bead202bea496eadc139eb2dfeebacaa87729b4d4  pc/biblioteca.py
-78c84bc3a3f2659e6b099ac142772b605a348acda5869da0bd8be894aaf490a5  pc/comum.py
+3b85fa53503c1a5ef2c868e9b50caf21ac0f035b2fca2d128ad15b1ce927afdc  pc/biblioteca.py
+d35bbe81ee59da44b03c9b20484e286de23d1e45112a7a517138ed1aef09b371  pc/comum.py
 f7000d73bbdf80c47247e3b61f30efc9a36e80d0032f1b7294745f31d36b3e5b  pc/contas.py
-86c2cd0aae25fc2373f3b6eaedc935f96d973da44a00bbf2d9dabe21fb379a42  pc/inicio.py
+d34bbc6d0841a3a52370760cc9fe4199f059b009823b3ac330ee78280b27c94e  pc/inicio.py
 91ecb6a22dc229528ab140e5e849f24f181f5016351abfe637226a18c0f634bf  pc/jogar.py
 a5a182b06132f9cb66c597b136b9463f08981a418b9f6a4458a0bae76ca9f1f8  pc/jogos.py
 1846d6092b898e1f8b1f93bfe4508175645d331dc59a944e498ca1670193e112  pc/loja.py
 d6cab580581bcd67cb3c65bc100fb4587b364bcbf879757ba37062aa76a2c43d  pc/pico8.py
-f6ec87afb89a314837493b3079f0b6a12084abdfa477b069d1739f1dbad699a6  pc/saves.py
+c9fc74c45430c014aca5f510be89501c3d125a6542b53ecd02b287bbd6576cb1  pc/saves.py
 c391d5db196a50e81b6ce7a9fdeba333ef3a9f44e61611abe7490c96f17ca591  requirements.txt
 169107665a248cce0359511d7152357ec665188affb7e743aebcc465bbda5315  static/app/admin.js
 4785fe55ebcbd0241aaa08addcbb70406feb42aab0f7f1e98168c70f96ddec58  static/app/ajustes.js
