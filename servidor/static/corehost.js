@@ -66,7 +66,8 @@
     A.node.onaudioprocess = function (ev) {
       var out = ev.outputBuffer.getChannelData(0), cap = A.buf.length;
       for (var i = 0; i < out.length; i++) {
-        if (A.n > 1) { var a = A.buf[A.r], b = A.buf[(A.r + 1) % cap]; out[i] = A.muted ? 0 : a + (b - a) * frac; frac += step; while (frac >= 1) { frac -= 1; A.r = (A.r + 1) % cap; A.n--; } }
+        if (state.paused) out[i] = 0;
+        else if (A.n > 1) { var a = A.buf[A.r], b = A.buf[(A.r + 1) % cap]; out[i] = A.muted ? 0 : a + (b - a) * frac; frac += step; while (frac >= 1) { frac -= 1; A.r = (A.r + 1) % cap; A.n--; } }
         else out[i] = 0;
       }
     };
@@ -105,6 +106,7 @@
     if (!last) last = t;
     acc += Math.min(250, t - last); last = t;
     var n = 0;
+    if (state.paused) acc = 0;   // menu Home aberto: o jogo fica parado (sem quadros e sem som)
     while (acc >= STEP && n < 4) { M._retro_run(); acc -= STEP; n++; state.frames++; }
     if (n === 4) acc = 0;
     requestAnimationFrame(loop);
@@ -120,6 +122,7 @@
     try { M.HEAPU8.set(u8, p); if (!M._retro_unserialize(p, u8.length)) throw new Error('estado salvo incompativel'); return true; }
     finally { M._free(p); }
   };
+  state.pause = function (on) { state.paused = !!on; if (on) A.n = 0; return state.paused; };
   state.toggleSound = function () { A.muted = !A.muted; return A.muted; };
   state.flushSaves = function () { try { if (M._pc_flush_cartdata) M._pc_flush_cartdata(); } catch (e) { /* ok */ } return sync(false); };
 

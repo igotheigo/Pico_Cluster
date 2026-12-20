@@ -783,14 +783,8 @@
         '<div class="actions"><button class="btn sm primary" data-padcfg="' + gp.index + '">Configurar botões</button>' + (cus ? '<button class="btn sm" data-padreset="' + gp.index + '">Voltar ao padrão</button>' : '') + '</div></div>';
     }).join('') + (pads.length >= 2 ? '<div class="li"><span>Trocar jogador 1 e jogador 2</span><label class="switch"><input type="checkbox" id="padswap"' + (P.dev.swapPlayers ? ' checked' : '') + ' aria-label="Trocar jogador 1 e jogador 2"></label></div>' : '') + '</div>';
   }
-  function refreshPads() { var el = $('#padlist'); if (el) el.innerHTML = padListHtml(); var m = $('#m-players'); if (m) m.innerHTML = playersMenuHtml(); }
+  function refreshPads() { var el = $('#padlist'); if (el) el.innerHTML = padListHtml(); if (hmOpen()) { if (HM.page === 'main') tilesMenu(); else if (HM.page === 'players') $('#hm-body').innerHTML = pageHtml('players'); } }
   ['gamepadconnected', 'gamepaddisconnected'].forEach(function (ev) { window.addEventListener(ev, function () { setTimeout(refreshPads, 50); }); });
-  function playersMenuHtml() {
-    var pads = window.PicoPads.list();
-    if (!pads.length) return '<span class="small">Nenhum controle. O toque é o jogador 1.</span>';
-    return pads.slice(0, 2).map(function (gp, i) { return '<span class="small"><span class="pl-tag">J' + (i + 1) + '</span> ' + esc(window.PicoPads.name(gp)) + '</span>'; }).join('') +
-      (pads.length >= 2 ? '<button class="btn sm" data-pl="swapplayers">Trocar</button>' : '');
-  }
   function gpByIndex(ix) { var gps = navigator.getGamepads ? navigator.getGamepads() : []; for (var i = 0; i < gps.length; i++) if (gps[i] && gps[i].index === ix) return gps[i]; return null; }
   /* Assistente: pede um botao por vez. Le o controle escolhido; vale o que MUDOU em relacao a como ele estava parado (alguns
      gatilhos ficam em -1 parados). Espera soltar antes do proximo. Os opcionais tem "Pular" (fica o padrao). */
@@ -906,12 +900,12 @@
   document.addEventListener('change', function (e) {
     if (e.target.id === 'compat-note') { var g = gameById(S.sheetId), c = compatOf(g); if (c.level !== 'nao_testado' && e.target.value.trim() !== (c.note || '')) saveCompat(g, c.level, e.target.value).then(function () { toast('Observação salva.'); }); }
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if ($('#upm')) return closeUpload(); if (S.sheetId) dismissSheet(); } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (hmOpen()) return HM.page !== 'main' ? openPage('main') : closeMenu(); if ($('#upm')) return closeUpload(); if (S.sheetId) dismissSheet(); } });
 
   /* ---------- player: HTML e menus ---------- */
   function playerHtml() {
-    return '<div class="stage"><div class="mouse-layer" aria-label="Toque como mouse"></div><input class="kb-input" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Teclado do jogo">' +
-      '<button class="kb-close" data-pl="kbclose">Fechar teclado</button><canvas class="fx" aria-hidden="true"></canvas><iframe title="Jogo" allow="autoplay; gamepad; fullscreen"></iframe><div class="loading"></div></div>' +
+    return '<div class="stagewrap"><div class="stage"><div class="mouse-layer" aria-label="Toque como mouse"></div><input class="kb-input" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Teclado do jogo">' +
+      '<button class="kb-close" data-pl="kbclose">Fechar teclado</button><canvas class="fx" aria-hidden="true"></canvas><iframe title="Jogo" allow="autoplay; gamepad; fullscreen"></iframe><div class="loading"></div></div></div>' +
       '<div class="hud l"><button class="hbtn" data-pl="home" aria-label="Menu Home">⌂</button></div>' +
       '<div class="pad"><div class="ctl dpad" aria-label="Direcional"><div class="dp-core"><svg viewBox="0 0 100 100"><path class="dp-shape" stroke-linejoin="round" d="M35 4h30a3 3 0 0 1 3 3v28h28a3 3 0 0 1 3 3v24a3 3 0 0 1-3 3H68v28a3 3 0 0 1-3 3H35a3 3 0 0 1-3-3V65H4a3 3 0 0 1-3-3V38a3 3 0 0 1 3-3h28V7a3 3 0 0 1 3-3z"/></svg>' +
       '<span class="dp-arrow u">▲</span><span class="dp-arrow d">▼</span><span class="dp-arrow l">◀</span><span class="dp-arrow r">▶</span></div></div>' +
@@ -919,67 +913,266 @@
       '<div class="ctl abs"><div class="btnab B" role="button" aria-label="Botão B">B</div><div class="btnab A" role="button" aria-label="Botão A">A</div>' +
       '<div class="btnst" role="button" aria-label="Start (menu do PICO-8; alguns jogos usam para começar)"><span class="st-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="st-cap">START</span></div>' +
       '<div class="btnab Bt" role="button" aria-label="Botão B turbo">Bᵗ</div><div class="btnab At" role="button" aria-label="Botão A turbo">Aᵗ</div></div></div>' +
-      '<div class="homemenu glass glass-thick" role="dialog" aria-label="Menu Home"><h2 style="margin-bottom:.4rem">Menu</h2>' +
-      '<div class="actions"><button class="btn primary" data-pl="resume">Continuar</button><button class="btn" data-pl="restart">Reiniciar</button><button class="btn" data-pl="sound">Volume / mudo</button><button class="btn" data-pl="full">Tela cheia</button></div>' +
-      '<div class="row"><span>Controles</span><div class="seg" data-dev="ctl" id="m-ctl"></div></div><div class="row"><span>Estilo</span><div class="seg" data-dev="style" id="m-style"></div></div>' +
-      '<div class="row"><span>Direcional</span><div class="seg" data-dev="stick" id="m-stick"></div></div>' +
-      '<div class="row"><span>Turbo</span><div class="seg" data-dev="turbo" id="m-turbo"></div></div>' +
-      '<div class="row"><span>Filtro</span><div class="seg" data-dev="filter" id="m-filter"></div></div>' +
-      '<div class="row"><span>Tamanho</span><input type="range" min="0.7" max="1.5" step="0.05" data-range="scale" id="m-scale" aria-label="Tamanho"></div><div class="row"><span>Opacidade</span><input type="range" min="0.3" max="1" step="0.05" data-range="opacity" id="m-op" aria-label="Opacidade"></div>' +
-      '<div class="row"><span>Inverter A e B</span><label class="switch"><input type="checkbox" data-chk="swap" id="m-swap" aria-label="Inverter A e B"></label></div><div class="row"><span>Vibração</span><label class="switch"><input type="checkbox" data-chk="haptic" id="m-hap" aria-label="Vibração"></label></div>' +
-      '<div class="row"><div><span>Toque como mouse</span><div class="small">Tocar clica; arrastar segura; segurar o dedo = clique direito.</div></div><label class="switch"><input type="checkbox" id="m-mouse" aria-label="Toque como mouse"></label></div>' +
-      '<div class="row"><span>Jogadores</span><div class="m-players" id="m-players"></div></div>' +
-      '<div class="row"><span>Teclado</span><button class="btn sm" data-pl="kb">Abrir teclado</button></div>' +
-      '<div class="row"><span>Tela sempre acesa</span><label class="switch"><input type="checkbox" data-chk="awake" id="m-awake" aria-label="Tela sempre acesa"></label></div>' +
-      '<div class="m-states" id="m-states"></div>' +
-      '<div class="actions"><button class="btn danger" data-pl="exit">Sair para o PicoCluster</button></div></div>';
+      '<div class="hm-scrim" data-pl="resume" aria-hidden="true"></div>' +
+      '<div class="homemenu glass glass-thick" role="dialog" aria-modal="true" aria-label="Menu Home" data-mode="bottom"><div class="hm-grab" aria-hidden="true"></div>' +
+      '<section class="hm-main"><div class="hm-a"><div class="hm-head"><div class="hm-cover" aria-hidden="true"></div><div class="hm-ti"><b id="hm-title"></b><span id="hm-sub"></span></div>' +
+      '<button class="hm-x" data-pl="resume" aria-label="Fechar menu">' + ic('x') + '</button></div>' +
+      '<button class="hm-go" data-pl="resume">' + ic('play') + 'Continuar</button>' +
+      '<div class="hm-acts"><button data-pl="restart"><span class="hm-ic">' + ic('restart') + '</span>Reiniciar</button><button data-pl="sound" id="hm-sound"></button>' +
+      '<button data-pl="full"><span class="hm-ic">' + ic('full') + '</span>Tela cheia</button><button data-pl="exit" class="hm-exit"><span class="hm-ic">' + ic('exit') + '</span>Sair</button></div></div>' +
+      '<div class="hm-b"><div id="hm-states" hidden></div><div class="hm-tiles" id="hm-tiles"></div></div></section>' +
+      '<section class="hm-subp" hidden><div class="hm-subh"><button class="hm-back" data-pl="back">' + ic('back') + 'Voltar</button><b id="hm-subt"></b><span></span></div><div class="hm-body" id="hm-body"></div></section></div>';
   }
+  /* ---------- menu Home (prototipo aprovado em 20/12/2026) ----------
+     Tela principal sem rolar: Continuar, 4 acoes, save states (so emulador que tem) e atalhos. O resto fica um nivel abaixo, com Voltar.
+     Com o menu aberto o jogo PAUSA e fica inteiro a vista: em pe ele encolhe para cima e o menu sobe por baixo, sobre os controles;
+     deitado ele vai para a esquerda e o menu fica em 2 colunas a direita. Em "Controles na tela" o painel sai de cima dos botoes. */
+  var IC = {
+    x: '<path d="M6 6l12 12M18 6L6 18"/>', play: '<path class="fill" d="M7 5v14l12-7z"/>', back: '<path d="M15 5l-7 7 7 7"/>', chev: '<path d="M9 6l6 6-6 6"/>',
+    restart: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>', sound: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a8 8 0 0 1 0 11"/>',
+    mute: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/>', full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+    exit: '<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>', filter: '<circle cx="9" cy="10" r="5"/><circle cx="15" cy="10" r="5"/><circle cx="12" cy="15" r="5"/>',
+    pad: '<path d="M6 8h12a4 4 0 0 1 4 4v1a4 4 0 0 1-7 2.6L14 15h-4l-1 .6A4 4 0 0 1 2 13v-1a4 4 0 0 1 4-4z"/><path d="M7 11v3M5.5 12.5h3"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14a6 6 0 0 1 3.5 6"/>',
+    mouse: '<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/>', kb: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
+    save: '<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/>', load: '<path d="M12 15V4"/><path d="M7 9l5-5 5 5"/><path d="M5 20h14"/>', plus: '<path d="M12 6v12M6 12h12"/>'
+  };
+  function ic(n) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + IC[n] + '</svg>'; }
+  var HM = { page: 'main', sel: '', slots: {}, base: null, baseKey: '', from: '' };
+  var FILTERS = [['none', 'Nenhum'], ['crt', 'CRT'], ['lines', 'Só linhas'], ['ntsc', 'TV antiga'], ['smooth', 'Suave'], ['xbr', 'Suave HD'], ['lcd', 'LCD'], ['gb', 'Game Boy'], ['bloom', 'Brilho']];
+  var SLOT_NAMES = { 1: 'Espaço 1', 2: 'Espaço 2', 3: 'Espaço 3', 4: 'Espaço 4', auto: 'Automático (ao sair)' }, SLOT_SHORT = { 1: '1', 2: '2', 3: '3', 4: '4', auto: 'Auto' };
+  function hmEl() { return $('#player .homemenu'); }
+  function hmOpen() { var m = hmEl(); return !!(m && m.classList.contains('on')); }
   function fillMenu() {
-    var d = window.PicoPlayer.dev, mk = function (opts, cur) { return opts.map(function (o) { return '<button data-v="' + o[0] + '" aria-pressed="' + (String(cur) === String(o[0])) + '">' + o[1] + '</button>'; }).join(''); };
-    $('#m-ctl').innerHTML = mk([['auto', 'Auto'], ['on', 'Ligado'], ['off', 'Desligado']], d.ctl);
-    $('#m-style').innerHTML = mk([['transparente', 'Transparente'], ['translucido', 'Translúcido']], d.style);
-    $('#m-stick').innerHTML = mk([['dpad', 'D-pad'], ['analog', 'Analógico']], d.stick);
-    $('#m-filter').innerHTML = mk([['none', 'Nenhum'], ['crt', 'CRT'], ['lines', 'Só linhas'], ['ntsc', 'TV antiga'], ['smooth', 'Suave'], ['xbr', 'Suave HD'], ['lcd', 'LCD'], ['gb', 'Game Boy'], ['bloom', 'Brilho']], d.filter);
-    $('#m-turbo').innerHTML = mk([['off', 'Desligado'], ['add', 'A, B + turbo'], ['only', 'Só turbo']], d.turbo);
-    $('#m-scale').value = d.scale; $('#m-op').value = d.opacity; rangeFill($('#m-scale')); rangeFill($('#m-op')); $('#m-swap').checked = d.swap; $('#m-hap').checked = d.haptic; $('#m-awake').checked = d.awake; $('#m-mouse').checked = window.PicoPlayer.mouseOn();
-    $('#m-players').innerHTML = playersMenuHtml();
-    statesMenu();
+    var P = window.PicoPlayer, g = P.game || {};
+    $('#hm-title').textContent = g.title || '';
+    $('#hm-sub').textContent = (P.core ? CORE_NAME[P.core] : 'PICO-8') + (P.pausedOk ? ' · pausado' : '');
+    $('#player .hm-cover').style.backgroundImage = g.id ? 'url("/api/games/' + g.id + '/cover?v=' + (g.v || '') + '")' : '';
+    soundBtn(); tilesMenu(); statesStrip();
   }
-  /* save state no menu Home: 4 espacos + automatico (so com emulador que tem, FAKE-08) */
-  var SLOT_NAMES = { 1: 'Espaço 1', 2: 'Espaço 2', 3: 'Espaço 3', 4: 'Espaço 4', auto: 'Automático' };
-  function statesMenu() {
-    var P = window.PicoPlayer, box = $('#m-states'); if (!box) return;
-    if (!P.hasStates()) { box.innerHTML = '<div class="small">Emulador: PICO-8 nativo, sem save state. Para salvar estado, escolha o FAKE-08 na tela do jogo.</div>'; return; }
-    box.innerHTML = '<h3 style="margin:.2rem 0 .5rem">Save state <span class="small">(' + CORE_NAME[P.core] + ')</span></h3><div class="slots"><div class="muted small">Carregando…</div></div>';
-    P.listStates().then(function (sl) {
-      $('.slots', box).innerHTML = ['1', '2', '3', '4', 'auto'].map(function (k) {
-        var it = sl[k];
-        return '<div class="slot glass">' + (it && it.thumb ? '<img alt="" src="' + it.thumb + '">' : '<div class="slot-empty" aria-hidden="true">' + (k === 'auto' ? '⟲' : k) + '</div>') +
-          '<div class="slot-t"><b>' + SLOT_NAMES[k] + '</b><span class="small">' + (it ? new Date(it.at * 1000).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'vazio') + '</span></div>' +
-          '<div class="slot-b">' + (k !== 'auto' ? '<button class="btn sm" data-pl="ssave" data-slot="' + k + '">Salvar</button>' : '') +
-          '<button class="btn sm' + (it ? ' primary' : '') + '" data-pl="sload" data-slot="' + k + '"' + (it ? '' : ' disabled') + '>Carregar</button></div></div>';
-      }).join('');
-    }).catch(function (e) { $('.slots', box).innerHTML = '<div class="small">' + esc(e.message) + '</div>'; });
+  function soundBtn() { var m = !!window.PicoPlayer.muted, b = $('#hm-sound'); b.setAttribute('aria-pressed', String(m)); b.innerHTML = '<span class="hm-ic">' + ic(m ? 'mute' : 'sound') + '</span>' + (m ? 'Mudo' : 'Som'); }
+  function tile(act, icon, name, sub, pressed) {
+    return '<button class="hm-tile" data-pl="' + act + '"' + (pressed === undefined ? '' : ' aria-pressed="' + pressed + '"') + '>' + ic(icon) + '<b>' + name + '</b><span>' + sub + '</span></button>';
   }
-  function closeMenu() { var m = $('#player .homemenu'); m.classList.remove('on'); window.PicoPlayer.blockPads(false); if (document.activeElement && m.contains(document.activeElement)) document.activeElement.blur(); }
-  function playerAct(a) {
-    var P = window.PicoPlayer, m = $('#player .homemenu');
-    if (a === 'home') { if (m.classList.contains('on')) return closeMenu(); fillMenu(); m.classList.add('on'); P.blockPads(true); return; }  // Home abre e fecha
+  function filterName(k) { var f = FILTERS.filter(function (x) { return x[0] === k; })[0]; return f ? f[1] : 'Nenhum'; }
+  function tilesMenu() {
+    var P = window.PicoPlayer, d = P.dev, g = P.game || {}, pads = window.PicoPads.list().length, mo = P.mouseOn(), mouse = (g.tags || []).indexOf('mouse') >= 0 || mo;
+    var h = tile('pg-filter', 'filter', 'Filtro', filterName(d.filter)) + tile('pg-ctl', 'pad', 'Controles', 'na tela') + tile('awake', 'sun', 'Tela acesa', d.awake ? 'Ligada' : 'Desligada', !!d.awake);
+    if (pads >= 2) h += tile('pg-players', 'users', 'Jogadores', pads + ' controles');
+    if (mouse) h += tile('mouse', 'mouse', 'Mouse', mo ? 'Ligado' : 'Desligado', mo) + tile('kb', 'kb', 'Teclado', 'abrir');   // so em jogo que usa mouse/teclado
+    keepFocus(function () { var el = $('#hm-tiles'); el.innerHTML = h; el.dataset.n = el.children.length; });
+  }
+  /* redesenhar sem perder o foco do controle (Modo TV) */
+  function keepFocus(fn) {
+    var a = document.activeElement, m = hmEl(), key = a && m && m.contains(a) ? (a.dataset.pl || '') + '|' + (a.dataset.slot || '') + '|' + (a.dataset.v || '') : '';
+    fn();
+    if (!key) return;
+    var p = key.split('|'), sel = (p[0] ? '[data-pl="' + p[0] + '"]' : '') + (p[1] ? '[data-slot="' + p[1] + '"]' : '') + (p[2] ? '[data-v="' + p[2] + '"]' : '');
+    var el = sel && m.querySelector(sel); if (el) el.focus({ preventScroll: true });
+  }
+  function slotDate(it) { return it ? new Date(it.at * 1000).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'vazio'; }
+  function slotThumb(k, it) { return '<span class="hm-th">' + (it && it.thumb ? '<img alt="" src="' + it.thumb + '">' : ic(k === 'auto' ? 'restart' : 'plus')) + '</span>'; }
+  function quickSlot() {   // Salvar rapido: o primeiro espaco vazio; se todos tem, o mais antigo
+    var sl = HM.slots, best = '1';
+    for (var i = 1; i <= 4; i++) { if (!sl[i]) return String(i); if (sl[i].at < sl[best].at) best = String(i); }
+    return best;
+  }
+  function lastSlot() { var sl = HM.slots, best = ''; Object.keys(sl).forEach(function (k) { if (sl[k] && (!best || sl[k].at > sl[best].at)) best = k; }); return best; }
+  function drawStrip() {
+    var box = $('#hm-states'); if (!box || box.hidden) return;
+    var sl = HM.slots, k = HM.sel, it = k && sl[k], last = lastSlot();
+    var act = k ? (k !== 'auto' ? '<button class="hm-pill acc" data-pl="ssave" data-slot="' + k + '">Salvar no ' + SLOT_SHORT[k] + '</button>' : '') +
+        '<button class="hm-pill" data-pl="sload" data-slot="' + k + '"' + (it ? '' : ' disabled') + '>Carregar o ' + SLOT_SHORT[k] + '</button><button class="hm-pill sq" data-pl="sclear" aria-label="Cancelar">' + ic('x') + '</button>'
+      : '<button class="hm-pill" data-pl="squick">' + ic('save') + 'Salvar rápido</button><button class="hm-pill" data-pl="slast"' + (last ? '' : ' disabled') + '>' + ic('load') + 'Carregar último</button>';
+    keepFocus(function () {
+      box.innerHTML = '<div class="hm-sh"><span>Save states</span><button class="hm-link" data-pl="pg-states">Todos' + ic('chev') + '</button></div><div class="hm-sact">' + act + '</div>' +
+        '<div class="hm-slots">' + ['1', '2', '3', '4', 'auto'].map(function (s) {
+          return '<button class="hm-slot" data-pl="ssel" data-slot="' + s + '" aria-pressed="' + (k === s) + '" aria-label="' + SLOT_NAMES[s] + ', ' + slotDate(sl[s]) + '">' + slotThumb(s, sl[s]) + SLOT_SHORT[s] + '</button>';
+        }).join('') + '</div>';
+    });
+  }
+  function statesStrip() {
+    var P = window.PicoPlayer, box = $('#hm-states');
+    box.hidden = !P.hasStates();
+    if (box.hidden) { box.innerHTML = ''; return; }
+    drawStrip();
+    P.listStates().then(function (sl) { HM.slots = sl || {}; drawStrip(); if (HM.page === 'states') $('#hm-body').innerHTML = pageHtml('states'); layoutMenu(); })
+      .catch(function (e) { toast(e.message); });
+  }
+  function stateDo(a, slot) {
+    var P = window.PicoPlayer; if (!slot) return;
+    var act = a === 'ssave' ? P.saveState(slot) : P.loadState(slot);
+    return act.then(function () {
+      HM.sel = '';
+      if (a === 'sload') { closeMenu(); return toast('Carregado: ' + SLOT_NAMES[slot].toLowerCase() + '.'); }
+      toast('Estado salvo no ' + SLOT_NAMES[slot].toLowerCase() + '.'); statesStrip();
+    }).catch(function (x) { toast(x.message); });
+  }
+  function hmRow(label, ctl, forId) { return '<div class="hm-row">' + (forId ? '<label for="' + forId + '">' + label + '</label>' : '<span>' + label + '</span>') + ctl + '</div>'; }
+  function hmSeg(key, id, opts, cur) { return '<div class="seg" data-dev="' + key + '" id="' + id + '">' + opts.map(function (o) { return '<button data-v="' + o[0] + '" aria-pressed="' + (String(cur) === String(o[0])) + '">' + o[1] + '</button>'; }).join('') + '</div>'; }
+  function hmSwitch(label, chk, id, on) { return '<div class="hm-row"><label for="' + id + '">' + label + '</label><label class="switch"><input type="checkbox" data-chk="' + chk + '" id="' + id + '"' + (on ? ' checked' : '') + '></label></div>'; }
+  function pageHtml(pg) {
+    var P = window.PicoPlayer, d = P.dev;
+    if (pg === 'filter') return '<p class="hm-note">O jogo já mostra o filtro escolhido.</p><div class="hm-fgrid" data-dev="filter" id="m-filter">' + FILTERS.map(function (f) {
+      return '<button data-v="' + f[0] + '" aria-pressed="' + (d.filter === f[0]) + '"><span class="hm-fimg f-' + f[0] + '" aria-hidden="true"></span>' + f[1] + '</button>'; }).join('') + '</div>';
+    if (pg === 'ctl') return '<div class="hm-rows">' +
+      hmRow('Mostrar', hmSeg('ctl', 'm-ctl', [['auto', 'Auto'], ['on', 'Ligado'], ['off', 'Desligado']], d.ctl)) +
+      hmRow('Estilo', hmSeg('style', 'm-style', [['transparente', 'Transparente'], ['translucido', 'Translúcido']], d.style)) +
+      hmRow('Direcional', hmSeg('stick', 'm-stick', [['dpad', 'Cruz'], ['analog', 'Analógico']], d.stick)) +
+      hmRow('Turbo', hmSeg('turbo', 'm-turbo', [['off', 'Desligado'], ['add', 'A, B + turbo'], ['only', 'Só turbo']], d.turbo)) +
+      hmRow('Tamanho', '<input type="range" min="0.7" max="1.5" step="0.05" data-range="scale" id="m-scale" value="' + d.scale + '">', 'm-scale') +
+      hmRow('Opacidade', '<input type="range" min="0.3" max="1" step="0.05" data-range="opacity" id="m-op" value="' + d.opacity + '">', 'm-op') +
+      '<div class="hm-sw2">' + hmSwitch('Inverter A e B', 'swap', 'm-swap', d.swap) + hmSwitch('Vibração', 'haptic', 'm-hap', d.haptic) + '</div></div>';
+    if (pg === 'states') return '<div class="hm-slist">' + ['1', '2', '3', '4', 'auto'].map(function (k) {
+      var it = HM.slots[k];
+      return '<div class="hm-srow">' + slotThumb(k, it) + '<div class="t"><b>' + SLOT_NAMES[k] + '</b><span>' + slotDate(it) + '</span></div>' +
+        (k !== 'auto' ? '<button class="hm-sq" data-pl="ssave" data-slot="' + k + '" aria-label="Salvar no ' + SLOT_NAMES[k].toLowerCase() + '">' + ic('save') + '</button>' : '') +
+        '<button class="hm-sq" data-pl="sload" data-slot="' + k + '" aria-label="Carregar ' + SLOT_NAMES[k].toLowerCase() + '"' + (it ? '' : ' disabled') + '>' + ic('load') + '</button></div>';
+    }).join('') + '</div>';
+    if (pg === 'players') { var pads = window.PicoPads.list(); return '<div class="hm-slist">' + pads.slice(0, 2).map(function (gp, i) {
+      return '<div class="hm-srow"><span class="pl-tag">J' + (i + 1) + '</span><div class="t"><b>Jogador ' + (i + 1) + '</b><span>' + (i === 0 ? 'Toque na tela + ' : '') + esc(window.PicoPads.name(gp)) + '</span></div></div>'; }).join('') +
+      (pads.length >= 2 ? '<button class="hm-pill" data-pl="swapplayers">Trocar jogadores</button>' : '') + '<p class="hm-note">O toque na tela é sempre do jogador 1.</p></div>'; }
+    return '';
+  }
+  /* miniaturas dos filtros: uma foto da tela do jogo (parado) com o jeito de cada filtro; Game Boy com os 8 tons de verde de verdade */
+  function filterThumbs() {
+    var P = window.PicoPlayer, snap = P.snapshot(), g = P.game || {}, url, gb;
+    if (snap) {
+      url = snap.toDataURL();
+      try {
+        var t = window.PicoFilters.gbPalette(), c = document.createElement('canvas'); c.width = c.height = 128;
+        var cx = c.getContext('2d'); cx.drawImage(snap, 0, 0); var im = cx.getImageData(0, 0, 128, 128), px = im.data;
+        for (var i = 0; i < px.length; i += 4) {
+          var r = px[i] / 255, gg = px[i + 1] / 255, b = px[i + 2] / 255, best = 0, be = 9;
+          for (var j = 0; j < 32; j++) { var dr = r - t.pal[j * 3], dg = gg - t.pal[j * 3 + 1], db = b - t.pal[j * 3 + 2], e = dr * dr + dg * dg + db * db; if (e < be) { be = e; best = j; } }
+          px[i] = t.out[best * 3] * 255; px[i + 1] = t.out[best * 3 + 1] * 255; px[i + 2] = t.out[best * 3 + 2] * 255; px[i + 3] = 255;
+        }
+        cx.putImageData(im, 0, 0); gb = c.toDataURL();
+      } catch (e) { gb = url; }
+    }
+    $$('#m-filter .hm-fimg').forEach(function (el) {
+      if (!snap) { el.classList.add('lab'); el.style.backgroundImage = g.id ? 'url("/api/games/' + g.id + '/cover?v=' + (g.v || '') + '")' : ''; return; }
+      el.style.backgroundImage = 'url("' + (el.classList.contains('f-gb') ? gb : url) + '")';
+    });
+  }
+  var PAGE_TITLES = { filter: 'Filtro', ctl: 'Controles na tela', states: 'Save states', players: 'Jogadores' };
+  function openPage(pg) {
+    var m = hmEl(), main = $('.hm-main', m), sub = $('.hm-subp', m), back = pg === 'main', from = HM.page;
+    HM.page = pg; HM.sel = '';
+    main.hidden = !back; sub.hidden = back;
+    $('#player').classList.toggle('menu-ctl', pg === 'ctl');
+    var shown = back ? main : sub;
+    shown.classList.remove('hm-in-r', 'hm-in-l'); void shown.offsetWidth; shown.classList.add(back ? 'hm-in-l' : 'hm-in-r');   // empurra como no iOS
+    if (back) { tilesMenu(); statesStrip(); }
+    else { $('#hm-subt').textContent = PAGE_TITLES[pg]; $('#hm-body').innerHTML = pageHtml(pg); $$('#hm-body input[type=range]').forEach(rangeFill); if (pg === 'filter') filterThumbs(); }
+    m.scrollTop = 0;
+    setMode(); layoutMenu();
+    if (document.documentElement.classList.contains('padnav')) {   // Modo TV: o foco vai para o lugar certo
+      var f = back ? m.querySelector('[data-pl="pg-' + from + '"]') || m.querySelector('.hm-go') : m.querySelector('#hm-body [aria-pressed=true], #hm-body button:not([disabled]), #hm-body input') || m.querySelector('.hm-back');
+      if (f) focusEl(f);
+    }
+  }
+  /* onde o menu fica: em pe = folha de baixo (ou em cima, nos Controles); deitado = lado direito (ou no meio, nos Controles) */
+  function setMode() {
+    var m = hmEl(), land = innerWidth > innerHeight, ctl = HM.page === 'ctl';
+    var mode = ctl ? (land ? 'mid' : 'top') : (land ? 'side' : 'bottom');
+    if (m.dataset.mode !== mode) m.dataset.mode = mode;
+  }
+  function safeTop() { var p = $('#hm-probe'); if (!p) { p = document.createElement('div'); p.id = 'hm-probe'; p.setAttribute('aria-hidden', 'true'); document.body.appendChild(p); } return p.offsetHeight; }
+  function stageBase() {   // onde o jogo fica sem o menu (medido sem o efeito do menu; guardado ate mudar o tamanho da tela)
+    var w = $('#player .stagewrap'), key = innerWidth + 'x' + innerHeight + (document.documentElement.classList.contains('nopad') ? 'n' : '');
+    if (HM.base && HM.baseKey === key) return HM.base;
+    var t = w.style.transform, tr = w.style.transition;
+    w.style.transition = 'none'; w.style.transform = 'none';
+    var r = $('#player .stage').getBoundingClientRect();
+    w.style.transform = t; void w.offsetWidth; w.style.transition = tr;
+    HM.base = { left: r.left, top: r.top, size: r.width }; HM.baseKey = key;
+    return HM.base;
+  }
+  function stageTo(T) {
+    var w = $('#player .stagewrap'); if (!w) return;
+    if (!T) { w.style.transform = ''; return; }
+    var B = stageBase(), k = Math.min(1, T.size / B.size);
+    w.style.transform = 'translate(' + (T.left - k * B.left).toFixed(1) + 'px,' + (T.top - k * B.top).toFixed(1) + 'px) scale(' + k.toFixed(4) + ')';
+  }
+  function layoutMenu() {
+    var m = hmEl(); if (!m || !m.classList.contains('on')) return;
+    var W = innerWidth, H = innerHeight, mode = m.dataset.mode, B = stageBase();
+    if (mode === 'top' || mode === 'mid') return stageTo(null);
+    if (mode === 'side') {
+      var free = W - m.offsetWidth - 24, s = Math.min(B.size, H - 24, free - 24);
+      return stageTo({ size: s, left: 12 + (free - s) / 2, top: (H - s) / 2 });
+    }
+    var st = safeTop(), top = Math.min(B.top, st + 8), room = H - m.offsetHeight - 10 - top, s2 = Math.max(96, Math.min(B.size, room));
+    stageTo({ size: s2, left: (W - s2) / 2, top: Math.max(st, Math.min(B.top, top + (room - s2) / 2)) });
+  }
+  function openMenu() {
+    var P = window.PicoPlayer, m = hmEl(), pl = $('#player');
+    HM.page = 'main'; HM.sel = '';
+    $('.hm-main', m).hidden = false; $('.hm-subp', m).hidden = true; $('.hm-main', m).classList.remove('hm-in-r', 'hm-in-l');
+    pl.classList.remove('menu-ctl');
+    P.blockPads(true); pl.classList.toggle('paused', !!P.setPaused(true));
+    fillMenu();
+    m.style.transition = 'none'; setMode(); void m.offsetWidth; m.style.transition = '';   // comeca do lado certo
+    pl.classList.add('menu-on'); m.classList.add('on'); m.scrollTop = 0;
+    layoutMenu();
+  }
+  function closeMenu() {
+    var m = hmEl(), pl = $('#player'), P = window.PicoPlayer; if (!m) return;
+    m.classList.remove('on'); m.style.transform = ''; pl.classList.remove('menu-on', 'menu-ctl', 'paused'); HM.page = 'main';
+    stageTo(null);
+    P.blockPads(false); P.setPaused(false);
+    if (document.activeElement && m.contains(document.activeElement)) document.activeElement.blur();
+  }
+  addEventListener('resize', function () { if (!hmOpen()) return; var m = hmEl(); m.style.transition = 'none'; setMode(); void m.offsetWidth; m.style.transition = ''; layoutMenu(); });
+  /* arrastar a folha para baixo fecha (acompanha o dedo; a velocidade conta, como no iOS) */
+  (function () {
+    var D = null;
+    document.addEventListener('pointerdown', function (e) {
+      var m = hmEl(); if (!m || !m.classList.contains('on') || m.dataset.mode !== 'bottom') return;
+      var h = e.target.closest('.hm-grab, .hm-head, .hm-subh'); if (!h || e.target.closest('button') || !m.contains(h)) return;
+      D = { y0: e.clientY, h: m.offsetHeight, pts: [[e.timeStamp, e.clientY]], id: e.pointerId, moved: false };
+      try { h.setPointerCapture(e.pointerId); } catch (x) { /* ok */ }
+    });
+    document.addEventListener('pointermove', function (e) {
+      if (!D || e.pointerId !== D.id) return;
+      var m = hmEl(), dy = e.clientY - D.y0;
+      if (!D.moved && Math.abs(dy) < 8) return;
+      D.moved = true; D.pts.push([e.timeStamp, e.clientY]); if (D.pts.length > 6) D.pts.shift();
+      var y = dy > 0 ? dy : -(-dy * 40) / (40 - dy * 0.55);   // passou do topo: resiste (elastico)
+      m.style.transition = 'none'; m.style.transform = 'translate(-50%,' + y.toFixed(1) + 'px)';
+    });
+    function end(e) {
+      if (!D || e.pointerId !== D.id) return;
+      var m = hmEl(), d = D; D = null;
+      if (!d.moved) return;
+      var a = d.pts[0], b = d.pts[d.pts.length - 1], v = b[0] > a[0] ? (b[1] - a[1]) / (b[0] - a[0]) * 1000 : 0;
+      var dy = e.clientY - d.y0, proj = dy + (v / 1000) * 0.998 / (1 - 0.998);   // para onde o gesto ia (APPLE.md)
+      m.style.transition = '';
+      if (proj > d.h * 0.4) closeMenu(); else m.style.transform = '';
+    }
+    document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+  })();
+  function playerAct(a, t) {
+    var P = window.PicoPlayer;
+    if (a === 'home') return hmOpen() ? closeMenu() : openMenu();   // Home abre e fecha
     if (a === 'resume') return closeMenu();
     if (a === 'restart') { closeMenu(); return P.restart(); }
-    if (a === 'sound') return P.toggleSound();
+    if (a === 'sound') { P.toggleSound(); return keepFocus(soundBtn); }
     if (a === 'full') return P.fullscreen();
+    if (a === 'awake') { P.dev.awake = !P.dev.awake; P.applyDev(); tilesMenu(); return toast(P.dev.awake ? 'A tela fica sempre acesa no jogo.' : 'A tela pode apagar sozinha.'); }
+    if (a === 'mouse') { P.setMouse(!P.mouseOn()); return tilesMenu(); }
     if (a === 'kb') { closeMenu(); return P.openKeyboard(); }
     if (a === 'kbclose') return P.closeKeyboard();
-    if (a === 'ssave' || a === 'sload') {
-      var slot = (arguments[1] && arguments[1].dataset.slot) || '';
-      var act = a === 'ssave' ? P.saveState(slot) : P.loadState(slot);
-      return act.then(function () {
-        toast(a === 'ssave' ? 'Estado salvo no ' + SLOT_NAMES[slot].toLowerCase() + '.' : 'Estado carregado.');
-        if (a === 'sload') closeMenu(); else statesMenu();
-      }).catch(function (x) { toast(x.message); });
-    }
-    if (a === 'swapplayers') { P.swapPlayers(); $('#m-players').innerHTML = playersMenuHtml(); return toast('Jogadores trocados.'); }
+    if (a.indexOf('pg-') === 0) return openPage(a.slice(3));
+    if (a === 'back') return openPage('main');
+    if (a === 'ssel') { var k = t.dataset.slot; HM.sel = HM.sel === k ? '' : k; return drawStrip(); }
+    if (a === 'sclear') { HM.sel = ''; return drawStrip(); }
+    if (a === 'squick') return stateDo('ssave', quickSlot());
+    if (a === 'slast') return stateDo('sload', lastSlot());
+    if (a === 'ssave' || a === 'sload') return stateDo(a, t.dataset.slot);
+    if (a === 'swapplayers') { P.swapPlayers(); if (HM.page === 'players') $('#hm-body').innerHTML = pageHtml('players'); return toast('Jogadores trocados.'); }
     if (a === 'exit') { closeMenu(); var id = P.game && P.game.id; return P.stop(false).then(function () { if (id) { history.replaceState(null, '', '#/jogo/' + id); } }); }
   }
 
@@ -1036,7 +1229,7 @@
     var md = document.querySelector('.modal');
     if (md) { var c = md.querySelector('[data-upclose], #ask-c'); if (c) c.click(); else md.remove(); return; }
     var P = window.PicoPlayer;
-    if (P.on) { if ($('#player .homemenu.on')) closeMenu(); return; }
+    if (P.on) { if (hmOpen()) { if (HM.page !== 'main') openPage('main'); else closeMenu(); } return; }   // B: volta um nivel; no principal fecha
     if (S.sheetId) { dismissSheet(); var c2 = document.querySelector('.card[data-game]'); if (c2) setTimeout(function () { focusEl(document.querySelector('#page .card') || c2); }, 60); }
   }
   function navTab(step) {
@@ -1060,7 +1253,7 @@
         if (b.select) { if (!Nav.selT) Nav.selT = now; if (!Nav.selFired && now - Nav.selT > 800) { fire = true; Nav.selFired = true; } }
         else { Nav.selT = 0; Nav.selFired = false; }
       }
-      if (fire) { playerAct('home'); if ($('#player .homemenu.on')) { document.documentElement.classList.add('padnav'); setTimeout(function () { navMove('down'); }, 50); } }
+      if (fire) { playerAct('home'); if ($('#player .homemenu.on')) { document.documentElement.classList.add('padnav'); setTimeout(function () { focusEl($('#player .hm-go')); }, 50); } }   // o foco comeca em Continuar
     }
     if (!inGame) {
       var acted = false;

@@ -427,10 +427,11 @@
 
   P.start = function (game, onExit) {
     var el = stage();
-    P.game = game; P.onExit = onExit; P.on = true; P.padActive = false; P.menuOpen = false; P.touchBits = 0; P.padBits = []; P.written = []; P.padsBlocked = false; P.pad = { dir: 0, a: false, b: false, at: false, bt: false, st: false }; turboStop();
+    P.game = game; P.onExit = onExit; P.on = true; P.muted = false; P.paused = false; P.suspended = []; P.padActive = false; P.menuOpen = false; P.touchBits = 0; P.padBits = []; P.written = []; P.padsBlocked = false; P.pad = { dir: 0, a: false, b: false, at: false, bt: false, st: false }; turboStop();
     document.documentElement.classList.add('playing');
     el.classList.add('on');
-    el.querySelector('.homemenu').classList.remove('on');
+    el.querySelector('.homemenu').classList.remove('on'); el.classList.remove('menu-on', 'menu-ctl');
+    var sw = el.querySelector('.stagewrap'); if (sw) sw.style.transform = '';
     var touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
     P.setMouse(touch && (game.tags || []).indexOf('mouse') >= 0);   // liga sozinho em jogo de mouse no celular
     P.applyDev();
@@ -479,13 +480,44 @@
       if (P.onExit) P.onExit();
     });
   };
-  P.restart = function () { flushSave(false).then(function () { var f = P.frame; if (f) { f.onload = function () { status(''); setTimeout(kick, 400); }; f.src = f.src; } }); };
+  P.restart = function () { P.muted = false; P.paused = false; flushSave(false).then(function () { var f = P.frame; if (f) { f.onload = function () { status(''); setTimeout(kick, 400); }; f.src = f.src; } }); };
   P.pause = function () { buzz(); tap(BTN.MENU); };
-  P.toggleSound = function () {
-    var w = win(); if (!w) return;
-    if (w.__pcCore && w.__pcCore.toggleSound) { var m = w.__pcCore.toggleSound(); if (P.toast) P.toast(m ? 'Som desligado.' : 'Som ligado.'); return; }
-    try { var b = w.document.getElementById('p8b_sound'); if (b) { b.click(); return; } } catch (e) { /* ok */ }
-    try { if (w.Module && w.Module.pico8ToggleSound) w.Module.pico8ToggleSound(); } catch (e) { /* ok */ }
+  P.toggleSound = function () {   // devolve true se ficou mudo (o menu Home mostra o estado)
+    var w = win(); if (!w) return P.muted;
+    if (w.__pcCore && w.__pcCore.toggleSound) { P.muted = w.__pcCore.toggleSound(); return P.muted; }
+    var done = false;
+    try { var b = w.document.getElementById('p8b_sound'); if (b) { b.click(); done = true; } } catch (e) { /* ok */ }
+    try { if (!done && w.Module && w.Module.pico8ToggleSound) { w.Module.pico8ToggleSound(); done = true; } } catch (e) { /* ok */ }
+    if (done) P.muted = !P.muted;
+    return P.muted;
+  };
+  /* menu Home aberto = jogo parado. FAKE-08: o nosso laco para. Nativo: pausa o laco do Emscripten (se o export tiver)
+     e suspende o som; ao fechar, so volta o que NOS paramos. */
+  P.setPaused = function (on) {
+    var w = win(); on = !!on;
+    if (!w || P.paused === on) { P.paused = on; return P.pausedOk; }
+    P.paused = on; P.pausedOk = false;
+    try {
+      if (w.__pcCore && w.__pcCore.pause) { w.__pcCore.pause(on); P.pausedOk = on; return P.pausedOk; }
+      var M = w.Module;
+      if (M) { if (on && M.pauseMainLoop) { M.pauseMainLoop(); P.pausedOk = true; } else if (!on && M.resumeMainLoop) M.resumeMainLoop(); }
+    } catch (e) { /* ok */ }
+    try {
+      var ctxs = [w.pico8_audio_context, w.Module && w.Module.SDL2 && w.Module.SDL2.audioContext].filter(function (c) { return c && c.suspend; });
+      if (on) { P.suspended = ctxs.filter(function (c) { return c.state === 'running'; }); P.suspended.forEach(function (c) { c.suspend(); }); }
+      else { (P.suspended || []).forEach(function (c) { c.resume(); }); P.suspended = []; }
+    } catch (e) { /* ok */ }
+    return P.pausedOk;   // true = o jogo parou de verdade (o menu so diz "pausado" quando e verdade)
+  };
+  /* foto 128x128 da tela do jogo agora (para as miniaturas dos filtros); null se o jogo nao deixa ler a imagem */
+  P.snapshot = function () {
+    var src = null;
+    try { src = P.frame && P.frame.contentDocument && P.frame.contentDocument.getElementById('canvas'); } catch (e) { return null; }
+    if (!src || !src.width) return null;
+    var c = document.createElement('canvas'); c.width = c.height = 128;
+    var cx = c.getContext('2d', { willReadFrequently: true }); cx.imageSmoothingEnabled = false;
+    try { cx.drawImage(src, 0, 0, 128, 128); var d = cx.getImageData(0, 0, 128, 128).data; for (var i = 3; i < d.length; i += 64) if (d[i] > 0) return c; } catch (e) { /* ok */ }
+    return null;
   };
   /* ---------- save state (emuladores que tem: FAKE-08) ----------
      4 espacos + "auto" (ao sair), na conta do usuario. O estado vai comprimido (gzip, CompressionStream) com uma miniatura. */

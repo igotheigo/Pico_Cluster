@@ -39,6 +39,34 @@ def check(cond, msg):
         fails.append(msg)
 
 
+def menu_open(p):
+    p.click("#player .hbtn[data-pl=home]"); p.wait_for_selector("#player .homemenu.on"); p.wait_for_timeout(450)
+
+
+def menu_back(p):
+    if p.locator("#player .hm-back").is_visible():
+        p.click("#player .hm-back"); p.wait_for_timeout(300)
+
+
+def menu_close(p):
+    menu_back(p); p.click("#player .hm-go"); p.wait_for_timeout(150)
+
+
+def menu_page(p, pg):
+    menu_back(p); p.click("#player [data-pl=pg-%s]" % pg); p.wait_for_timeout(350)
+
+
+def set_filter(p, v):
+    menu_open(p); menu_page(p, "filter"); p.click("#m-filter [data-v=%s]" % v); menu_close(p)
+
+
+def set_dev(p, pairs):
+    menu_open(p); menu_page(p, "ctl")
+    for i, v in pairs:
+        p.click("#%s [data-v=%s]" % (i, v))
+    menu_close(p)
+
+
 def login(page, u, p):
     page.goto(URL)
     page.fill("#u", u)
@@ -215,13 +243,13 @@ try:
             const x = t.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(c, 0, 0, 128, 128); const d = x.getImageData(0, 0, 128, 128).data;
             let lit = 0, white = 0; for (let i = 0; i < d.length; i += 4) { const s = d[i] + d[i+1] + d[i+2]; if (s > 30) lit++; if (s > 600) white++; }
             const corner = d[0] + d[1] + d[2]; return {lit, white, corner, w: c.width, vis: getComputedStyle(c).display}; }"""
-        page.click("[data-pl=home]"); page.wait_for_timeout(300); page.click("#m-filter [data-v=crt]"); page.click("[data-pl=resume]"); page.wait_for_timeout(700)
+        set_filter(page, "crt"); page.wait_for_timeout(700)
         crt = page.evaluate(read_fx)
         check(crt["vis"] == "block" and crt["lit"] > 4000 and crt["corner"] < 20, "filtro CRT desenha por cima do jogo, com cantos curvos escuros (%s)" % crt)
         page.screenshot(path=str(SHOTS / "23-filtro-crt.png"))
         fr[0].evaluate("""() => { window.__freeze = true; const c = document.getElementById('canvas').getContext('2d');
             c.fillStyle = '#000'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#fff'; for (let i = 20; i < 100; i++) c.fillRect(i, i, 1, 1); }""")
-        page.click("[data-pl=home]"); page.wait_for_timeout(300); page.click("#m-filter [data-v=smooth]"); page.click("[data-pl=resume]"); page.wait_for_timeout(700)
+        set_filter(page, "smooth"); page.wait_for_timeout(700)
         sm = page.evaluate("""() => { const c = document.querySelector('canvas.fx'); const t = document.createElement('canvas'); t.width = 512; t.height = 512;
             const x = t.getContext('2d'); x.drawImage(c, 0, 0); const d = x.getImageData(0, 0, 512, 512).data; let white = 0;
             for (let i = 0; i < d.length; i += 4) if (d[i] > 200) white++; return {white, w: c.width}; }""")
@@ -231,7 +259,7 @@ try:
         fr[0].evaluate("""() => { const c = document.getElementById('canvas').getContext('2d');
             ['#000000','#1d2b53','#7e2553','#008751','#ab5236','#5f574f','#c2c3c7','#fff1e8','#ff004d','#ffa300','#ffec27','#00e436','#29adff','#83769c','#ff77a8','#ffccaa']
               .forEach((h, i) => { c.fillStyle = h; c.fillRect(i * 8, 0, 8, 128); }); }""")
-        page.click("[data-pl=home]"); page.wait_for_timeout(300); page.click("#m-filter [data-v=gb]"); page.click("[data-pl=resume]"); page.wait_for_timeout(700)
+        set_filter(page, "gb"); page.wait_for_timeout(700)
         gb = page.evaluate("""() => { const c = document.querySelector('canvas.fx'), W = c.width, t = document.createElement('canvas'); t.width = W; t.height = W;
             const x = t.getContext('2d'); x.drawImage(c, 0, 0); const cell = W / 128, out = [];
             for (let i = 0; i < 16; i++) { const d = x.getImageData(Math.floor((i * 8 + 4.5) * cell), Math.floor(64.5 * cell), 1, 1).data; out.push([d[0], d[1], d[2]]); }
@@ -243,7 +271,7 @@ try:
         # LCD: grade fina entre os pixels e rastro quando algo se mexe
         fr[0].evaluate("""() => { const c = document.getElementById('canvas').getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, 128, 128);
             c.fillStyle = '#fff'; c.fillRect(8, 40, 40, 40); }""")
-        page.click("[data-pl=home]"); page.wait_for_timeout(300); page.click("#m-filter [data-v=lcd]"); page.click("[data-pl=resume]"); page.wait_for_timeout(700)
+        set_filter(page, "lcd"); page.wait_for_timeout(700)
         lcd = page.evaluate("""() => { const c = document.querySelector('canvas.fx'), W = c.width, t = document.createElement('canvas'); t.width = W; t.height = W;
             const x = t.getContext('2d'); x.drawImage(c, 0, 0); const cell = W / 128;
             const mid = x.getImageData(Math.floor(20.5 * cell), Math.floor(60.5 * cell), 1, 1).data[0], edge = x.getImageData(Math.floor(20 * cell), Math.floor(60.5 * cell), 1, 1).data[0];
@@ -262,7 +290,7 @@ try:
         check(any(25 < v < 200 for v in ghost) and ghost[-1] < 8, "filtro LCD: rastro que some sozinho (%s)" % ghost)
         page.screenshot(path=str(SHOTS / "23-filtro-lcd-rastro.png"))
         # Brilho: quadrado branco no preto -> em volta dele fica um halo; longe continua preto; o quadrado continua nitido
-        page.click("[data-pl=home]"); page.wait_for_timeout(300); page.click("#m-filter [data-v=bloom]"); page.click("[data-pl=resume]"); page.wait_for_timeout(700)
+        set_filter(page, "bloom"); page.wait_for_timeout(700)
         px_at = """(pts) => { const c = document.querySelector('canvas.fx'), W = c.width, t = document.createElement('canvas'); t.width = W; t.height = W;
             const x = t.getContext('2d'); x.drawImage(c, 0, 0); const cell = W / 128;
             return pts.map(p => { const d = x.getImageData(Math.floor(p[0] * cell), Math.floor(p[1] * cell), 1, 1).data; return d[0] + d[1] + d[2]; }); }"""
@@ -271,7 +299,7 @@ try:
         page.screenshot(path=str(SHOTS / "23-filtro-brilho.png"))
         # So linhas: tela branca -> linhas escuras entre as linhas do PICO-8, mas SEM cantos escuros nem curvatura (diferente do CRT)
         fr[0].evaluate("() => { const c = document.getElementById('canvas').getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, 128, 128); }")
-        page.click("[data-pl=home]"); page.wait_for_timeout(300); page.click("#m-filter [data-v=lines]"); page.click("[data-pl=resume]"); page.wait_for_timeout(700)
+        set_filter(page, "lines"); page.wait_for_timeout(700)
         ln = page.evaluate(px_at, [[64.5, 64.5], [64.5, 64.02], [0.5, 0.5], [127.5, 127.5]])
         check(ln[0] > 700 and ln[1] < ln[0] * 0.75 and ln[2] > 700 and ln[3] > 700, "filtro So linhas: linhas escuras, cantos claros sem curvatura (%s)" % ln)
         page.screenshot(path=str(SHOTS / "23-filtro-linhas.png"))
@@ -281,7 +309,7 @@ try:
             for (let y = -20; y <= 20; y++) for (let x = -20; x <= 20; x++) if (x * x + y * y <= 400) px(40 + x, 40 + y, '#ff004d');
             for (let i = 0; i < 40; i++) { px(70 + i, 100 - i, '#ffec27'); px(70 + i, 120 - Math.floor(i / 2), '#00e436'); px(10 + Math.floor(i / 2), 80 + i, '#29adff'); }
             c.fillStyle = '#fff1e8'; c.fillRect(80, 10, 30, 20); }""")
-        page.click("[data-pl=home]"); page.wait_for_timeout(300); page.click("#m-filter [data-v=xbr]"); page.click("[data-pl=resume]"); page.wait_for_timeout(800)
+        set_filter(page, "xbr"); page.wait_for_timeout(800)
         xb = page.evaluate("""() => { const c = document.querySelector('canvas.fx'), W = c.width, t = document.createElement('canvas'); t.width = W; t.height = W;
             const x = t.getContext('2d'); x.drawImage(c, 0, 0); const d = x.getImageData(0, 0, W, W).data, cell = W / 128;
             const at = (px, py) => { const i = (Math.floor(py * cell) * W + Math.floor(px * cell)) * 4; return [d[i], d[i + 1], d[i + 2]]; };
@@ -291,10 +319,10 @@ try:
         check(xb["blend"] > 200 and xb["centro"] == [255, 0, 77] and xb["fundo"] == [29, 43, 83] and xb["branco"] == [255, 241, 232] and xb["bordaReta"] == [255, 241, 232],
               "filtro Suave HD (xBR): arredonda o circulo com transicao macia e nao borra areas lisas nem bordas retas (%s)" % xb)
         page.screenshot(path=str(SHOTS / "23-filtro-suave-hd.png"))
-        page.click("[data-pl=home]"); page.wait_for_timeout(300); page.click("#m-filter [data-v=smooth]"); page.click("[data-pl=resume]"); page.wait_for_timeout(800)
+        set_filter(page, "smooth"); page.wait_for_timeout(800)
         page.screenshot(path=str(SHOTS / "23-filtro-suave-comparar.png"))
         # TV antiga (NTSC): a cor escorre para os lados, chuvisco que muda a cada quadro, cantos escuros
-        page.click("[data-pl=home]"); page.wait_for_timeout(300); page.click("#m-filter [data-v=ntsc]"); page.click("[data-pl=resume]"); page.wait_for_timeout(800)
+        set_filter(page, "ntsc"); page.wait_for_timeout(800)
         grab = """() => { const c = document.querySelector('canvas.fx'), W = c.width, t = document.createElement('canvas'); t.width = W; t.height = W;
             const x = t.getContext('2d'); x.drawImage(c, 0, 0); const d = x.getImageData(0, 0, W, W).data, cell = W / 128;
             const at = (px, py) => { const i = (Math.floor(py * cell) * W + Math.floor(px * cell)) * 4; return [d[i], d[i + 1], d[i + 2]]; };
@@ -304,11 +332,16 @@ try:
               "filtro TV antiga: vermelho escorre para fora do circulo, cantos escuros e chuvisco mexendo (%s / %s)" % (n1, n2["sum"]))
         page.screenshot(path=str(SHOTS / "23-filtro-tv-antiga.png"))
         fr[0].evaluate("window.__freeze = false")
-        page.click("[data-pl=home]"); page.wait_for_timeout(300); page.click("#m-filter [data-v=none]"); page.click("[data-pl=resume]"); page.wait_for_timeout(300)
+        set_filter(page, "none"); page.wait_for_timeout(300)
         check(page.evaluate("getComputedStyle(document.querySelector('canvas.fx')).display") == "none", "filtro Nenhum tira a camada")
         # sair -> salva no servidor
-        page.click("[data-pl=home]"); page.wait_for_timeout(600)
+        menu_open(page)
         page.screenshot(path=str(SHOTS / "06-menu-home.png"))
+        geo = page.evaluate("""() => { const m = document.querySelector('.homemenu'), s = document.querySelector('#player .stage').getBoundingClientRect(), r = m.getBoundingClientRect();
+            return {mode: m.dataset.mode, rola: m.scrollHeight > m.clientHeight + 1, jogoDir: Math.round(s.right), menuEsq: Math.round(r.left), tiles: document.querySelectorAll('#hm-tiles .hm-tile').length,
+                    states: !document.getElementById('hm-states').hidden}; }""")
+        check(geo["mode"] == "side" and not geo["rola"] and geo["jogoDir"] <= geo["menuEsq"] and geo["tiles"] == 3 and not geo["states"],
+              "menu Home deitado: 2 colunas a direita, sem rolar, jogo inteiro a esquerda; nativo sem save state (%s)" % geo)
         page.click("[data-pl=exit]"); page.wait_for_selector("#sheet.on", timeout=8000)
         check(page.evaluate("PicoPlayer.awakeMode() === '' && document.querySelector('video.awake') === null"), "ao sair do jogo a tela volta a poder apagar")
         page.wait_for_timeout(600)
@@ -331,11 +364,12 @@ try:
         p2.wait_for_timeout(600)
         vinfo = p2.evaluate("(() => { const v = document.querySelector('video.awake'); return {mode: PicoPlayer.awakeMode(), tocando: !!v && !v.paused, mudo: !!v && v.muted}; })()")
         check(vinfo == {"mode": "video", "tocando": True, "mudo": True}, "sem Wake Lock (http): video mudo mantem a tela acesa (%s)" % vinfo)
-        p2.click("[data-pl=home]"); p2.wait_for_timeout(400); p2.click("#m-awake"); p2.wait_for_timeout(300)
+        menu_open(p2); p2.click("[data-pl=awake]"); p2.wait_for_timeout(300)
         check(p2.evaluate("PicoPlayer.awakeMode() === '' && document.querySelector('video.awake') === null"), "desligar 'Tela sempre acesa' no menu solta a tela na hora")
-        p2.click("#m-awake"); p2.wait_for_timeout(500)
+        p2.click("[data-pl=awake]"); p2.wait_for_timeout(500)
         check(p2.evaluate("PicoPlayer.awakeMode()") == "video", "religar no menu volta a segurar a tela")
-        p2.click("[data-pl=resume]")
+        check(p2.locator("[data-pl=awake][aria-pressed=true]").count() == 1 and "Ligada" in p2.inner_text("[data-pl=awake]"), "atalho Tela acesa mostra Ligada")
+        menu_close(p2)
         check(c2 == 2, "save sincronizado entre aparelhos: contador continuou em 2 (veio %s)" % c2)
         p2.close(); ctx2.close()
         # admin cria usuario; saves separados
@@ -485,7 +519,7 @@ try:
             else:
                 check("bloqueada" not in toast, "vibracao funcionando nao mostra aviso")
             # turbo: A, B + turbo (4 botoes) e so turbo
-            pm.click("[data-pl=home]"); pm.wait_for_timeout(400); pm.click("#m-turbo [data-v=add]"); pm.click("[data-pl=resume]"); pm.wait_for_timeout(400)
+            set_dev(pm, [('m-turbo', 'add')]); pm.wait_for_timeout(400)
             vis = [pm.locator(".btnab." + k).is_visible() for k in ("A", "B", "At", "Bt")]
             check(vis == [True, True, True, True], "celular (%s): A, B + turbo mostra 4 botoes (%s)" % (name, vis))
             boxes = [pm.locator(".btnab." + k).bounding_box() for k in ("A", "B", "At", "Bt")] + [pm.locator(".btnst .st-pill").bounding_box()]
@@ -500,25 +534,52 @@ try:
                 seen.add(f[0].evaluate("window.pico8_buttons[0]")); pm.wait_for_timeout(23)
             pm.mouse.up(); pm.wait_for_timeout(120)
             check(seen == {0, 16} and f[0].evaluate("window.pico8_buttons[0]") == 0, "celular (%s): Aturbo liga e desliga o O sozinho e solta limpo (%s)" % (name, seen))
-            pm.click("[data-pl=home]"); pm.wait_for_timeout(400); pm.click("#m-turbo [data-v=only]"); pm.wait_for_timeout(200)
+            menu_open(pm); menu_page(pm, "ctl"); pm.click("#m-turbo [data-v=only]"); pm.wait_for_timeout(200)
             warn = pm.evaluate("document.getElementById('toast').textContent")
-            pm.click("[data-pl=resume]"); pm.wait_for_timeout(400)
+            menu_close(pm); pm.wait_for_timeout(400)
             vis = [pm.locator(".btnab." + k).is_visible() for k in ("A", "B", "At", "Bt")]
             check(vis == [False, False, True, True] and "precis" in warn, "celular (%s): so turbo esconde A/B e avisa sobre precisao (%s, %s)" % (name, vis, warn))
-            pm.click("[data-pl=home]"); pm.wait_for_timeout(400); pm.click("#m-style [data-v=translucido]"); pm.click("#m-turbo [data-v=add]"); pm.click("[data-pl=resume]"); pm.wait_for_timeout(400)
+            set_dev(pm, [('m-style', 'translucido'), ('m-turbo', 'add')]); pm.wait_for_timeout(400)
             pm.screenshot(path=str(SHOTS / ("17-turbo-translucido-%s.png" % name)))
-            pm.click("[data-pl=home]"); pm.wait_for_timeout(400); pm.click("#m-style [data-v=transparente]"); pm.click("#m-turbo [data-v=off]"); pm.click("[data-pl=resume]"); pm.wait_for_timeout(300)
-            # botao Home abre E fecha o menu
-            pm.click("[data-pl=home]"); pm.wait_for_timeout(450)
+            set_dev(pm, [('m-style', 'transparente'), ('m-turbo', 'off')]); pm.wait_for_timeout(300)
+            # botao Home abre; X fecha; tocar fora (no escuro) tambem fecha
+            pm.click("[data-pl=home]"); pm.wait_for_timeout(600)
             op = pm.evaluate("document.querySelector('.homemenu').classList.contains('on')")
-            pm.click("[data-pl=home]"); pm.wait_for_timeout(450)
+            gm = pm.evaluate("""() => { const m = document.querySelector('.homemenu'), s = document.querySelector('#player .stage').getBoundingClientRect(), r = m.getBoundingClientRect();
+                return {mode: m.dataset.mode, rola: m.scrollHeight > m.clientHeight + 1, jogo: [Math.round(s.left), Math.round(s.top), Math.round(s.right), Math.round(s.bottom)],
+                        menu: [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)], W: innerWidth, H: innerHeight}; }""")
+            if name == "retrato":
+                ok = gm["mode"] == "bottom" and gm["jogo"][3] <= gm["menu"][1] and gm["jogo"][1] >= 0 and gm["jogo"][2] - gm["jogo"][0] >= 200
+            else:
+                ok = gm["mode"] == "side" and gm["jogo"][2] <= gm["menu"][0] and gm["jogo"][0] >= 0
+            check(op and ok and not gm["rola"], "celular (%s): menu Home sem rolar e o jogo inteiro a vista (%s)" % (name, gm))
+            pm.screenshot(path=str(SHOTS / ("14-mobile-menu-%s.png" % name)))
+            pm.click("#player .hm-x"); pm.wait_for_timeout(600)
             cl = pm.evaluate("document.querySelector('.homemenu').classList.contains('on')")
-            check(op and not cl, "celular (%s): Home abre e Home de novo fecha o menu" % name)
+            st0 = pm.evaluate("getComputedStyle(document.querySelector('#player .stagewrap')).transform")
+            pm.click("[data-pl=home]"); pm.wait_for_timeout(600); pm.mouse.click(5, 5); pm.wait_for_timeout(600)
+            cl2 = pm.evaluate("document.querySelector('.homemenu').classList.contains('on')")
+            check(op and not cl and not cl2 and st0 == "none", "celular (%s): X fecha, tocar fora fecha e o jogo volta ao tamanho (%s)" % (name, st0))
+            if name == "retrato":   # Controles na tela: o painel vai para cima e os botoes de verdade ficam a vista
+                menu_open(pm); menu_page(pm, "ctl")
+                gc = pm.evaluate("""() => { const m = document.querySelector('.homemenu').getBoundingClientRect(), d = document.querySelector('.dpad').getBoundingClientRect();
+                    return {mode: document.querySelector('.homemenu').dataset.mode, menuBaixo: Math.round(m.bottom), dpadTopo: Math.round(d.top), padOp: getComputedStyle(document.querySelector('#player .pad')).opacity}; }""")
+                check(gc["mode"] == "top" and gc["menuBaixo"] <= gc["dpadTopo"] and gc["padOp"] == "1", "celular: em Controles o painel sobe e os botoes ficam a vista (%s)" % gc)
+                pm.screenshot(path=str(SHOTS / "14-mobile-menu-controles.png"))
+                pm.fill("#m-scale", "1.3"); pm.dispatch_event("#m-scale", "input"); pm.wait_for_timeout(200)
+                big = pm.evaluate("document.querySelector('.dpad').getBoundingClientRect().width")
+                pm.fill("#m-scale", "1"); pm.dispatch_event("#m-scale", "input")
+                check(big > 180, "celular: Tamanho muda os botoes ao vivo com o menu aberto (%s)" % big)
+                menu_page(pm, "filter"); pm.wait_for_timeout(300)
+                th = pm.evaluate("[...document.querySelectorAll('#m-filter .hm-fimg')].filter(e => e.style.backgroundImage.includes('url')).length")
+                check(th == 9, "celular: Filtro mostra a grade 3x3 com a tela do jogo (%s)" % th)
+                pm.screenshot(path=str(SHOTS / "14-mobile-menu-filtro.png"))
+                menu_close(pm)
             # vibracao: chamada com 12 ms; se o aparelho bloquear, avisa uma vez
             calls = pm.evaluate("window.__vib")
             check(calls and all(c == 12 for c in calls), "celular (%s): vibracao de 12 ms ao tocar (%s)" % (name, calls))
             # analogico: troca no menu Home, arrasta o botao
-            pm.click("[data-pl=home]"); pm.wait_for_timeout(500); pm.click("#m-stick [data-v=analog]"); pm.click("[data-pl=resume]"); pm.wait_for_timeout(400)
+            set_dev(pm, [('m-stick', 'analog')]); pm.wait_for_timeout(400)
             check(pm.locator(".stick").is_visible() and not pm.locator(".dpad").is_visible(), "celular (%s): analogico aparece no lugar do D-pad" % name)
             sb = pm.locator(".stick").bounding_box(); cxs, cys = sb["x"] + sb["width"] / 2, sb["y"] + sb["height"] / 2
             pm.mouse.move(cxs, cys); pm.mouse.down(); pm.mouse.move(cxs + 200, cys, steps=6); pm.wait_for_timeout(150)
@@ -536,16 +597,14 @@ try:
             centered = abs(kb2["x"] + kb2["width"] / 2 - cxs) < 2 and abs(kb2["y"] + kb2["height"] / 2 - cys) < 2
             check(r1 == 2 and r2 == 5 and r3 == 0 and r4 == 0, "celular (%s): analogico direita=R, diagonal=L+U, centro e soltar=nada (%s %s %s %s)" % (name, r1, r2, r3, r4))
             check(limited and centered, "celular (%s): botao do analogico fica dentro da base e volta ao centro" % name)
-            pm.click("[data-pl=home]"); pm.wait_for_timeout(400); pm.click("#m-style [data-v=translucido]"); pm.click("[data-pl=resume]"); pm.wait_for_timeout(400)
+            set_dev(pm, [('m-style', 'translucido')]); pm.wait_for_timeout(400)
             pm.screenshot(path=str(SHOTS / ("16-analogico-translucido-%s.png" % name)))
-            pm.click("[data-pl=home]"); pm.wait_for_timeout(400); pm.click("#m-stick [data-v=dpad]"); pm.click("#m-style [data-v=transparente]"); pm.click("[data-pl=resume]"); pm.wait_for_timeout(300)
+            set_dev(pm, [('m-stick', 'dpad'), ('m-style', 'transparente')]); pm.wait_for_timeout(300)
             # estilo 2
-            pm.click("[data-pl=home]"); pm.wait_for_timeout(500)
-            pm.click("#m-style [data-v=translucido]"); pm.click("[data-pl=resume]"); pm.wait_for_timeout(500)
+            set_dev(pm, [("m-style", "translucido")]); pm.wait_for_timeout(500)
             pm.screenshot(path=str(SHOTS / ("13-mobile-translucido-%s.png" % name)))
-            pm.click("[data-pl=home]"); pm.wait_for_timeout(500)
-            pm.screenshot(path=str(SHOTS / ("14-mobile-menu-%s.png" % name)))
-            pm.click("#m-style [data-v=transparente]")
+            set_dev(pm, [("m-style", "transparente")])
+            menu_open(pm)
             pm.click("[data-pl=exit]"); pm.wait_for_timeout(600)
             cm.close()
         # ---- Curador: admin cria, curador avalia, nao ve Admin ----
@@ -621,6 +680,7 @@ try:
         combo = frt[0].evaluate("window.pico8_buttons[0]"); pt.wait_for_timeout(110)
         pt.evaluate("ks => ks.forEach(k => window.__gp.b[k] = false)", [8, 9]); pt.wait_for_timeout(400)
         opened = pt.locator("#player .homemenu.on").count() == 1
+        check(pt.evaluate("document.activeElement && document.activeElement.classList.contains('hm-go')"), "Modo TV: ao abrir o menu o foco comeca em Continuar")
         check(combo & 64 == 0, "Select+Start (atalho do menu) nao pausa o jogo junto (%s)" % combo)
         pt.evaluate("window.__gp.ax[1] = 1"); pt.wait_for_timeout(160)        # analogico para baixo: no menu so move o foco
         blocked = frt[0].evaluate("window.pico8_buttons[0]") == 0 and pt.locator("#player .homemenu.on").count() == 1
@@ -637,11 +697,13 @@ try:
         pt.evaluate("window.__gp2.ax[0] = 0"); pt.wait_for_timeout(150)
         check(two == [0, 2], "2 jogadores: analogico do 2o controle para a direita = jogador 2 (%s)" % two)
         pt.evaluate("PicoPlayer.dev.menuKey = 'select_start'"); press(8, 9, hold=150); pt.wait_for_timeout(400)
-        pl_txt = pt.inner_text("#m-players")
+        pt.click("[data-pl=pg-players]"); pt.wait_for_timeout(400)
+        pl_txt = pt.inner_text("#hm-body")
         check("J1" in pl_txt and "J2" in pl_txt and "Controle Torto" in pl_txt, "menu Home mostra os jogadores (%s)" % pl_txt.replace("\n", " "))
-        pt.locator("#m-players").scroll_into_view_if_needed(); pt.wait_for_timeout(300)
         pt.screenshot(path=str(SHOTS / "37-menu-jogadores.png"))
-        pt.click("[data-pl=swapplayers]"); pt.wait_for_timeout(200); press(1); pt.wait_for_timeout(400)
+        pt.click("[data-pl=swapplayers]"); pt.wait_for_timeout(200); press(1); pt.wait_for_timeout(300)
+        check(pt.locator("#player .homemenu.on").count() == 1 and pt.locator("#player .hm-main").is_visible(), "Modo TV: B numa tela de dentro volta para o menu principal")
+        press(1); pt.wait_for_timeout(400)
         pt.evaluate("window.__gp2.ax[0] = 1"); pt.wait_for_timeout(160)
         two = frt[0].evaluate("[window.pico8_buttons[0], window.pico8_buttons[1]]")
         pt.evaluate("window.__gp2.ax[0] = 0"); pt.wait_for_timeout(150)
@@ -653,7 +715,7 @@ try:
         pt.evaluate("PicoPlayer.dev.menuKey = 'hold_select'"); pt.evaluate("window.__gp.b[8] = true"); pt.wait_for_timeout(1100); pt.evaluate("window.__gp.b[8] = false"); pt.wait_for_timeout(300)
         check(pt.locator("#player .homemenu.on").count() == 1, "Modo TV: atalho configuravel (segurar Select)")
         # remapear: o "Controle Torto" tem O e X trocados (O no botao 2, X no botao 0). Configura em Ajustes com o assistente.
-        pt.click("[data-pl=exit]"); pt.wait_for_timeout(800)
+        menu_back(pt); pt.click("[data-pl=exit]"); pt.wait_for_timeout(800)
         pt.goto(URL + "/#/ajustes"); pt.wait_for_selector("#padlist [data-padcfg]")
         check(pt.locator("#padlist [data-padcfg]").count() == 2, "Ajustes lista os 2 controles")
         pt.click("[data-padcfg='1']"); pt.wait_for_selector("#padwiz"); pt.wait_for_timeout(700)
@@ -710,9 +772,9 @@ try:
         m4 = fz[0].evaluate("pico8_mouse.slice()")
         cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); pz.wait_for_timeout(60)
         check(m4[2] == 2, "segurar o dedo parado vira clique direito (%s)" % m4)
-        pz.click("[data-pl=home]"); pz.wait_for_timeout(400)
-        check(pz.evaluate("document.getElementById('m-mouse').checked"), "menu Home mostra o interruptor ligado")
-        pz.click("label:has(#m-mouse)"); pz.wait_for_timeout(200)
+        menu_open(pz)
+        check(pz.locator("[data-pl=mouse][aria-pressed=true]").count() == 1 and pz.locator("[data-pl=kb]").count() == 1, "jogo de mouse: menu Home mostra os atalhos Mouse (ligado) e Teclado")
+        pz.click("[data-pl=mouse]"); pz.wait_for_timeout(200)
         check(not pz.locator(".mouse-layer").is_visible(), "desligar no menu tira a camada de mouse")
         pz.click("[data-pl=kb]"); pz.wait_for_timeout(300)
         check(pz.evaluate("document.activeElement.classList.contains('kb-input')") and pz.locator(".kb-close").is_visible(), "Abrir teclado foca o campo e mostra Fechar teclado")
@@ -837,25 +899,27 @@ try:
         x0 = ffr[0].evaluate(redx); hold(2, 500); x1 = ffr[0].evaluate(redx)
         check(x0 > 0 and x1 > x0 + 15, "FAKE-08: direcional move o quadrado (%s -> %s)" % (x0, x1))
         pf.screenshot(path=str(SHOTS / "41-fake08-jogando.png"))
-        pf.click("[data-pl=home]"); pf.wait_for_selector("#m-states .slot"); pf.wait_for_timeout(300)
-        check(pf.locator("#m-states .slot").count() == 5, "menu Home mostra 4 espacos + automatico")
-        pf.click("[data-pl=ssave][data-slot='1']"); pf.wait_for_selector("#m-states .slot img", timeout=6000)
+        menu_open(pf)
+        fa = ffr[0].evaluate("window.__pcCore.frames"); pf.wait_for_timeout(500); fb = ffr[0].evaluate("window.__pcCore.frames")
+        check(fb - fa <= 1, "menu Home aberto: o jogo fica parado (quadros %s -> %s)" % (fa, fb))
+        check(pf.locator("#hm-states .hm-slot").count() == 5, "menu Home mostra 4 espacos + automatico")
+        pf.click("#hm-states [data-pl=ssel][data-slot='1']"); pf.click("#hm-states [data-pl=ssave][data-slot='1']"); pf.wait_for_selector("#hm-states .hm-slot img", timeout=6000)
         check("salvo no espaço 1" in pf.inner_text("#toast"), "salvar estado no espaco 1 (com miniatura)")
-        pf.locator("#m-states").scroll_into_view_if_needed(); pf.wait_for_timeout(300)
+        pf.wait_for_timeout(300)
         pf.screenshot(path=str(SHOTS / "42-save-state-menu.png"))
-        pf.click("[data-pl=resume]"); pf.wait_for_timeout(300)
+        menu_close(pf); pf.wait_for_timeout(300)
         hold(1, 700); x2 = ffr[0].evaluate(redx)
-        pf.click("[data-pl=home]"); pf.wait_for_selector("#m-states [data-pl=sload][data-slot='1']:not([disabled])")
-        pf.click("[data-pl=sload][data-slot='1']"); pf.wait_for_timeout(500); x3 = ffr[0].evaluate(redx)
+        menu_open(pf); pf.wait_for_selector("#hm-states [data-pl=slast]:not([disabled])")
+        pf.click("#hm-states [data-pl=slast]"); pf.wait_for_timeout(500); x3 = ffr[0].evaluate(redx)
         check(x2 < x1 - 20 and abs(x3 - x1) <= 2, "carregar o espaco 1 volta o jogo para onde estava (%s -> %s -> %s)" % (x1, x2, x3))
         hold(16, 100); pf.wait_for_timeout(200)
         snd = ffr[0].evaluate("(() => { let m = 0; for (const v of window.__pcAudio.buf) m = Math.max(m, Math.abs(v)); return m; })()")
         check(snd > 0.05, "FAKE-08 toca o som do cartucho (%s)" % snd)
-        pf.click("[data-pl=home]"); pf.wait_for_timeout(300); pf.click("#m-filter [data-v=crt]"); pf.click("[data-pl=resume]"); pf.wait_for_timeout(700)
+        set_filter(pf, "crt"); pf.wait_for_timeout(700)
         lit = pf.evaluate("""() => { const c = document.querySelector('canvas.fx'); const t = document.createElement('canvas'); t.width = 64; t.height = 64;
             const x = t.getContext('2d'); x.drawImage(c, 0, 0, 64, 64); const d = x.getImageData(0, 0, 64, 64).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i+1] + d[i+2] > 60) n++; return n; }""")
         check(lit > 1000, "filtros funcionam no FAKE-08 (CRT acendeu %s pixels)" % lit)
-        pf.click("[data-pl=home]"); pf.wait_for_timeout(300); pf.click("#m-filter [data-v=none]")
+        set_filter(pf, "none"); menu_open(pf)
         pf.click("[data-pl=exit]"); pf.wait_for_selector("#sheet.on", timeout=10000); pf.wait_for_timeout(500)
         gidn = pf.evaluate("location.hash.split('/').pop()")
         sv = pf.evaluate("g => fetch('/api/games/' + g + '/save', {headers: {'X-PC': '1'}}).then(r => r.json())", gidn)
@@ -869,7 +933,7 @@ try:
         ffr = [x for x in pf.frames if "/frame/core.html" in x.url]
         pf.click("#player .resume [data-rs=yes]"); pf.wait_for_timeout(600)
         check(abs(ffr[0].evaluate(redx) - x3) <= 3 and "n=2" in "n=2", "Continuar de onde parou volta ao estado automatico")
-        pf.click("[data-pl=home]"); pf.wait_for_timeout(300); pf.click("[data-pl=exit]"); pf.wait_for_timeout(800)
+        menu_open(pf); pf.click("[data-pl=exit]"); pf.wait_for_timeout(800)
         cf.close()
         check(not [e for e in errors if "favicon" not in e], "sem erros de JS no console (%s)" % [e for e in errors][:3])
         br.close()

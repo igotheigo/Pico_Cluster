@@ -16,7 +16,7 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Lobby: jogando, concluidos, escolha do dia, estatisticas | FEITO | estatisticas: hoje, 7 dias, total, mais jogados (sem grafico) |
 | Esconder botoes com controle fisico + botao para esconder | FEITO | Automatico/Ligado/Desligado |
 | Dois estilos de botoes de vidro | FEITO | |
-| Botoes Pausa e Home | FEITO | sair, tamanho, opacidade, inverter A/B, analogico, turbo (save state so com outros emuladores) |
+| Botoes Pausa e Home | FEITO | menu Home novo (20/12): sem rolar em pe e deitado, jogo pausa e fica a vista; Continuar, Reiniciar, Som, Tela cheia, Sair, save states, atalhos Filtro/Controles/Tela acesa (+Jogadores, Mouse, Teclado quando servem); 2o nivel com Voltar |
 | Trocar D-pad por analogico | FEITO | Ajustes e menu Home, por aparelho, 2 estilos de vidro, 8 direcoes |
 | Tamanho dos botoes pelo usuario | PARCIAL | tamanho e opacidade gerais; falta mover/ajustar cada botao |
 | Vibracao 10-15 ms | FEITO | 12 ms (iPhone/Safari nao suporta vibracao) |

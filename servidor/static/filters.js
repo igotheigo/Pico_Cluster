@@ -330,10 +330,10 @@
     F.mode = 'none'; F.cv.classList.remove('on');
     if (F.onFail) F.onFail(msg);
   }
-  function size() {
+  function size() {   // offsetWidth: o tamanho de verdade, sem o encolher do menu Home
     if (!F.cv) return;
     if (F.mode === 'smooth') { F.cv.width = F.cv.height = 512; }
-    else { var r = F.cv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2); var s = Math.round(Math.min(1536, Math.max(256, r.width * d))); F.cv.width = F.cv.height = s; }
+    else { var r = F.cv.offsetWidth || F.cv.getBoundingClientRect().width, d = Math.min(window.devicePixelRatio || 1, 2); var s = Math.round(Math.min(1536, Math.max(256, r * d))); F.cv.width = F.cv.height = s; }
   }
   /** mode: 'none' | 'crt' | 'smooth' | 'lcd' | 'gb' | 'bloom' | 'lines' | 'xbr' | 'ntsc' */
   function set(mode, cv, onFail) {
@@ -351,5 +351,5 @@
     return F.mode;
   }
   addEventListener('resize', function () { if (F.mode !== 'none') size(); });
-  window.PicoFilters = { set: set, mode: function () { return F.mode; }, gbTones: function () { return gbTables().tone; }, GB: GB };
+  window.PicoFilters = { set: set, mode: function () { return F.mode; }, gbTones: function () { return gbTables().tone; }, gbPalette: function () { var t = gbTables(); return { pal: t.pal, out: t.out }; }, GB: GB };
 })();
