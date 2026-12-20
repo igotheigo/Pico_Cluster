@@ -1024,7 +1024,7 @@
       hmRow('Mostrar', hmSeg('ctl', 'm-ctl', [['auto', 'Auto'], ['on', 'Ligado'], ['off', 'Desligado']], d.ctl)) +
       hmRow('Estilo', hmSeg('style', 'm-style', [['transparente', 'Transparente'], ['translucido', 'Translúcido']], d.style)) +
       hmRow('Direcional', hmSeg('stick', 'm-stick', [['dpad', 'Cruz'], ['analog', 'Analógico']], d.stick)) +
-      hmRow('Turbo', hmSeg('turbo', 'm-turbo', [['off', 'Desligado'], ['add', 'A, B + turbo'], ['only', 'Só turbo']], d.turbo)) +
+      hmRow('Turbo', hmSeg('turbo', 'm-turbo', [['off', 'Não'], ['add', 'A, B + turbo'], ['only', 'Só turbo']], d.turbo)) +
       hmRow('Tamanho', '<input type="range" min="0.7" max="1.5" step="0.05" data-range="scale" id="m-scale" value="' + d.scale + '">', 'm-scale') +
       hmRow('Opacidade', '<input type="range" min="0.3" max="1" step="0.05" data-range="opacity" id="m-op" value="' + d.opacity + '">', 'm-op') +
       '<div class="hm-sw2">' + hmSwitch('Inverter A e B', 'swap', 'm-swap', d.swap) + hmSwitch('Vibração', 'haptic', 'm-hap', d.haptic) + '</div></div>';
@@ -1077,11 +1077,27 @@
       if (f) focusEl(f);
     }
   }
-  /* onde o menu fica: em pe = folha de baixo (ou em cima, nos Controles); deitado = lado direito (ou no meio, nos Controles) */
+  /* onde o menu fica: em pe = folha de baixo; deitado = lado direito. SEMPRE no mesmo lugar, em todas as telas do menu
+     (pedido do Igor: Controles abria no meio e confundia). Em Controles, sao os botoes que vem para a area livre (previa ao vivo). */
   function setMode() {
-    var m = hmEl(), land = innerWidth > innerHeight, ctl = HM.page === 'ctl';
-    var mode = ctl ? (land ? 'mid' : 'top') : (land ? 'side' : 'bottom');
+    var m = hmEl(), mode = innerWidth > innerHeight ? 'side' : 'bottom';
     if (m.dataset.mode !== mode) m.dataset.mode = mode;
+    m.dataset.page = HM.page;
+  }
+  var CTL_W = function (W) { return Math.min(380, W * 0.46); };   /* largura do painel deitado em Controles (igual ao CSS) */
+  function padPreview(on) {   // leva os controles da tela para a area que o menu deixa livre (ou devolve)
+    var pl = $('#player'), pad = $('#player .pad'), m = hmEl(); if (!pad) return;
+    var dp = $$('#player .dpad, #player .stick'), ab = $('#player .abs');
+    if (!on) { pad.style.transform = ''; dp.forEach(function (e) { e.style.transform = ''; }); if (ab) ab.style.transform = ''; return; }
+    var W = innerWidth, H = innerHeight, sc = parseFloat(getComputedStyle(pl).getPropertyValue('--scale')) || 1;
+    if (m.dataset.mode === 'bottom') {   // em pe: a faixa dos controles sobe para cima da folha
+      var top = H - m.offsetHeight, room = top - safeTop() - 8, k = Math.min(1, room / pad.offsetHeight);
+      pad.style.transformOrigin = '50% 100%'; pad.style.transform = 'translateY(' + (top - 6 - H) + 'px) scale(' + k.toFixed(3) + ')';
+      return;
+    }
+    var pw = CTL_W(W), free = W - pw - 36, need = 36 + (150 + 170) * sc + 16, k2 = Math.min(1, free / need);   // deitado: A/B vem para perto do painel
+    dp.forEach(function (e) { e.style.transformOrigin = '0 100%'; e.style.transform = 'scale(' + k2.toFixed(3) + ')'; });
+    if (ab) { ab.style.transformOrigin = '100% 100%'; ab.style.transform = 'translateX(' + (-(pw + 6)) + 'px) scale(' + k2.toFixed(3) + ')'; }
   }
   function safeTop() { var p = $('#hm-probe'); if (!p) { p = document.createElement('div'); p.id = 'hm-probe'; p.setAttribute('aria-hidden', 'true'); document.body.appendChild(p); } return p.offsetHeight; }
   function stageBase() {   // onde o jogo fica sem o menu (medido sem o efeito do menu; guardado ate mudar o tamanho da tela)
@@ -1103,9 +1119,9 @@
   function layoutMenu() {
     var m = hmEl(); if (!m || !m.classList.contains('on')) return;
     var W = innerWidth, H = innerHeight, mode = m.dataset.mode, B = stageBase();
-    if (mode === 'top' || mode === 'mid') return stageTo(null);
+    padPreview(HM.page === 'ctl');
     if (mode === 'side') {
-      var free = W - m.offsetWidth - 24, s = Math.min(B.size, H - 24, free - 24);
+      var free = W - (HM.page === 'ctl' ? Math.min(580, W * 0.64) : m.offsetWidth) - 24, s = Math.min(B.size, H - 24, free - 24);   // o jogo fica onde estava
       return stageTo({ size: s, left: 12 + (free - s) / 2, top: (H - s) / 2 });
     }
     var st = safeTop(), top = Math.min(B.top, st + 8), room = H - m.offsetHeight - 10 - top, s2 = Math.max(96, Math.min(B.size, room));
@@ -1125,7 +1141,7 @@
   function closeMenu() {
     var m = hmEl(), pl = $('#player'), P = window.PicoPlayer; if (!m) return;
     m.classList.remove('on'); m.style.transform = ''; pl.classList.remove('menu-on', 'menu-ctl', 'paused'); HM.page = 'main';
-    stageTo(null);
+    stageTo(null); padPreview(false);
     P.blockPads(false); P.setPaused(false);
     if (document.activeElement && m.contains(document.activeElement)) document.activeElement.blur();
   }

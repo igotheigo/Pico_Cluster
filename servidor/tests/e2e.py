@@ -563,11 +563,26 @@ try:
             pm.click("[data-pl=home]"); pm.wait_for_timeout(600); pm.mouse.click(5, 5); pm.wait_for_timeout(600)
             cl2 = pm.evaluate("document.querySelector('.homemenu').classList.contains('on')")
             check(op and not cl and not cl2 and st0 == "none", "celular (%s): X fecha, tocar fora fecha e o jogo volta ao tamanho (%s)" % (name, st0))
+            if name == "paisagem":   # Controles deitado: painel continua na lateral direita; A/B vem para perto dele
+                menu_open(pm); menu_page(pm, "ctl"); pm.wait_for_timeout(500)
+                gl = pm.evaluate("""() => { const m = document.querySelector('.homemenu').getBoundingClientRect(), a = document.querySelector('.abs').getBoundingClientRect(), d = document.querySelector('.dpad').getBoundingClientRect();
+                    return {mode: document.querySelector('.homemenu').dataset.mode, menuEsq: Math.round(m.left), menuDir: Math.round(m.right), absDir: Math.round(a.right), dpadDir: Math.round(d.right), absEsq: Math.round(a.left), W: innerWidth,
+                            rola: document.querySelector('.homemenu').scrollHeight - document.querySelector('.homemenu').clientHeight}; }""")
+                check(gl["mode"] == "side" and gl["menuDir"] >= gl["W"] - 30 and gl["absDir"] <= gl["menuEsq"] and gl["dpadDir"] <= gl["absEsq"] and gl["rola"] <= 1,
+                      "celular deitado: Controles abre na mesma lateral do menu, com os botoes a vista ao lado (%s)" % gl)
+                pm.screenshot(path=str(SHOTS / "14-mobile-menu-controles-deitado.png"))
+                menu_back(pm); pm.wait_for_timeout(500)
+                back = pm.evaluate("() => [document.querySelector('.homemenu').dataset.mode, Math.round(document.querySelector('.abs').getBoundingClientRect().right), innerWidth]")
+                menu_close(pm)
+                check(back[0] == "side", "voltar de Controles mantem o menu na lateral (%s)" % back)
             if name == "retrato":   # Controles na tela: o painel vai para cima e os botoes de verdade ficam a vista
                 menu_open(pm); menu_page(pm, "ctl")
-                gc = pm.evaluate("""() => { const m = document.querySelector('.homemenu').getBoundingClientRect(), d = document.querySelector('.dpad').getBoundingClientRect();
-                    return {mode: document.querySelector('.homemenu').dataset.mode, menuBaixo: Math.round(m.bottom), dpadTopo: Math.round(d.top), padOp: getComputedStyle(document.querySelector('#player .pad')).opacity}; }""")
-                check(gc["mode"] == "top" and gc["menuBaixo"] <= gc["dpadTopo"] and float(gc["padOp"]) > 0.98, "celular: em Controles o painel sobe e os botoes ficam a vista (%s)" % gc)
+                pm.wait_for_timeout(300)
+                gc = pm.evaluate("""() => { const m = document.querySelector('.homemenu').getBoundingClientRect(), d = document.querySelector('.dpad').getBoundingClientRect(), a = document.querySelector('.abs').getBoundingClientRect();
+                    return {mode: document.querySelector('.homemenu').dataset.mode, menuTopo: Math.round(m.top), dpadBaixo: Math.round(d.bottom), absBaixo: Math.round(a.bottom), dpadTopo: Math.round(d.top),
+                            padOp: getComputedStyle(document.querySelector('#player .pad')).opacity, jogo: getComputedStyle(document.querySelector('#player .stagewrap')).opacity, rola: document.querySelector('.homemenu').scrollHeight - document.querySelector('.homemenu').clientHeight}; }""")
+                check(gc["mode"] == "bottom" and gc["dpadBaixo"] <= gc["menuTopo"] and gc["absBaixo"] <= gc["menuTopo"] and gc["dpadTopo"] >= 0 and float(gc["padOp"]) > 0.98 and gc["jogo"] == "0" and gc["rola"] <= 1,
+                      "celular: em Controles o menu fica no MESMO lugar (embaixo) e os botoes sobem para cima dele, ao vivo (%s)" % gc)
                 pm.screenshot(path=str(SHOTS / "14-mobile-menu-controles.png"))
                 pm.fill("#m-scale", "1.3"); pm.dispatch_event("#m-scale", "input"); pm.wait_for_timeout(200)
                 big = pm.evaluate("document.querySelector('.dpad').getBoundingClientRect().width")
@@ -724,14 +739,18 @@ try:
         pt.click("[data-padcfg='1']"); pt.wait_for_selector("#padwiz"); pt.wait_for_timeout(700)
         check(pt.locator("#padwiz .box").is_visible() and "Cima" in pt.inner_text("#padwiz"), "assistente abre pedindo Cima")
         pt.screenshot(path=str(SHOTS / "38-configurar-botoes.png"))
-        def press2(k):   # aperta ate o assistente passar para o proximo passo (no maximo ~1 s) e solta
+        def press2(k):   # aperta ate o assistente passar para o proximo passo e solta (ate 3 tentativas: o navegador de teste pode pular quadros)
             before = pt.inner_text("#padwiz .pw-name")
-            pt.evaluate("k => window.__gp2.b[k] = true", k)
-            for _ in range(80):
-                pt.wait_for_timeout(25)
-                if not pt.locator("#padwiz").count() or pt.inner_text("#padwiz .pw-name") != before:
-                    break
-            pt.evaluate("k => window.__gp2.b[k] = false", k); pt.wait_for_timeout(400)   # o assistente precisa VER tudo solto antes do proximo
+            for _try in range(3):
+                pt.evaluate("k => window.__gp2.b[k] = true", k)
+                moved = False
+                for _ in range(40):
+                    pt.wait_for_timeout(25)
+                    if not pt.locator("#padwiz").count() or pt.inner_text("#padwiz .pw-name") != before:
+                        moved = True; break
+                pt.evaluate("k => window.__gp2.b[k] = false", k); pt.wait_for_timeout(300)   # o assistente precisa VER tudo solto antes do proximo
+                if moved:
+                    return
         for k in (12, 13, 14, 15, 2, 0):        # cima, baixo, esquerda, direita, O (no 2), X (no 0)
             press2(k)
         pt.click("#pw-skip"); pt.wait_for_timeout(80); pt.click("#pw-skip"); pt.wait_for_timeout(80)   # turbos: padrao
