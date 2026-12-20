@@ -140,3 +140,14 @@ def fake_bbs(root: Path):
     srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv.server_address[1]
+
+
+def core_test_cart():
+    """Cartucho de verdade (com Lua) para o FAKE-08: quadrado vermelho anda com o direcional, O toca um som, cartdata conta aberturas."""
+    notes = "".join("%02x%x%x%x" % (24 + i, 1, 5, 0) for i in range(8)) + "00000" * 24
+    return ("pico-8 cartridge // http://www.pico-8.com\nversion 41\n__lua__\n-- teste do nucleo\n-- by picocluster\n"
+            "x=64 y=64 t=0\ncartdata(\"pc_teste_nucleo\")\nn=dget(0)+1 dset(0,n)\n"
+            "function _update60()\n t+=1\n if btn(0) then x-=1 end\n if btn(1) then x+=1 end\n if btn(2) then y-=1 end\n if btn(3) then y+=1 end\n"
+            " if btnp(4) then sfx(0) end\nend\n"
+            "function _draw()\n cls(1)\n rectfill(x-4,y-4,x+4,y+4,8)\n print(\"t=\"..t,2,2,7)\n print(\"n=\"..n,2,10,7)\nend\n"
+            "__sfx__\n00080000" + notes + "\n")

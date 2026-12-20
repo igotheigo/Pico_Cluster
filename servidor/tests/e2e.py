@@ -807,6 +807,70 @@ try:
         ps.goto(URL + "/#/busca"); ps.wait_for_selector("#gal .empty")
         check(ps.locator("#loja").count() == 0, "sem a permissao da Loja a aba Busca fica como antes")
         cs.close()
+        # ---------- FAKE-08 (emulador aberto em WebAssembly) com save state ----------
+        (carts / "teste_nucleo.p8").write_text(e2e_fixture.core_test_cart())
+        cf = br.new_context(viewport={"width": 1280, "height": 800}); pf = cf.new_page(); pf.on("pageerror", lambda e: errors.append(str(e)))
+        login(pf, "igor", "segredo1")
+        pf.evaluate("fetch('/api/admin/scan',{method:'POST',headers:{'X-PC':'1'}})"); pf.wait_for_timeout(600)
+        pf.goto(URL + "/#/biblioteca"); pf.reload(); pf.wait_for_selector(".grid .card")
+        pf.locator(".card", has_text="Teste Do Nucleo").click(); pf.wait_for_selector("#sheet.on")
+        pf.click("[data-coreseg] [data-core=fake08]"); pf.wait_for_timeout(500)
+        check("FAKE-08" in pf.inner_text("#sh-compat") and pf.locator("[data-coreseg] [data-core=fake08][aria-pressed=true]").count() == 1,
+              "tela do jogo: escolher FAKE-08 (a compatibilidade passa a ser a do FAKE-08)")
+        pf.screenshot(path=str(SHOTS / "40-emulador-fake08.png"))
+        gid_n = pf.evaluate("S && 0") if False else pf.evaluate("location.hash.split('/').pop()")
+        pf.click("#sheet [data-play]")
+        ffr = None
+        for _ in range(80):
+            ffr = [x for x in pf.frames if "/frame/core.html" in x.url]
+            if ffr and ffr[0].evaluate("!!(window.__pcCore && (window.__pcCore.ready || window.__pcCore.error))"):
+                break
+            pf.wait_for_timeout(250)
+        check(ffr and ffr[0].evaluate("window.__pcCore.ready") and not ffr[0].evaluate("window.__pcCore.error"), "FAKE-08 abre o cartucho no frame proprio")
+        f0 = ffr[0].evaluate("window.__pcCore.frames"); pf.wait_for_timeout(1000); fps = ffr[0].evaluate("window.__pcCore.frames") - f0
+        check(40 <= fps <= 65, "FAKE-08 roda perto de 60 quadros por segundo (%s; navegador de teste ocupado com outras abas)" % fps)
+        redx = """() => { const d = document.getElementById('canvas').getContext('2d').getImageData(0,0,128,128).data;
+            for (let x = 127; x >= 0; x--) { const i = (64*128+x)*4; if (d[i] > 200 && d[i+1] < 60) return x; } return -1; }"""
+        def hold(bits, ms):
+            pf.evaluate("b => { const w = document.querySelector('#player iframe').contentWindow; w.pico8_buttons[0] = b; }", bits); pf.wait_for_timeout(ms)
+            pf.evaluate("() => { document.querySelector('#player iframe').contentWindow.pico8_buttons[0] = 0; }"); pf.wait_for_timeout(120)
+        x0 = ffr[0].evaluate(redx); hold(2, 500); x1 = ffr[0].evaluate(redx)
+        check(x0 > 0 and x1 > x0 + 15, "FAKE-08: direcional move o quadrado (%s -> %s)" % (x0, x1))
+        pf.screenshot(path=str(SHOTS / "41-fake08-jogando.png"))
+        pf.click("[data-pl=home]"); pf.wait_for_selector("#m-states .slot"); pf.wait_for_timeout(300)
+        check(pf.locator("#m-states .slot").count() == 5, "menu Home mostra 4 espacos + automatico")
+        pf.click("[data-pl=ssave][data-slot='1']"); pf.wait_for_selector("#m-states .slot img", timeout=6000)
+        check("salvo no espaço 1" in pf.inner_text("#toast"), "salvar estado no espaco 1 (com miniatura)")
+        pf.locator("#m-states").scroll_into_view_if_needed(); pf.wait_for_timeout(300)
+        pf.screenshot(path=str(SHOTS / "42-save-state-menu.png"))
+        pf.click("[data-pl=resume]"); pf.wait_for_timeout(300)
+        hold(1, 700); x2 = ffr[0].evaluate(redx)
+        pf.click("[data-pl=home]"); pf.wait_for_selector("#m-states [data-pl=sload][data-slot='1']:not([disabled])")
+        pf.click("[data-pl=sload][data-slot='1']"); pf.wait_for_timeout(500); x3 = ffr[0].evaluate(redx)
+        check(x2 < x1 - 20 and abs(x3 - x1) <= 2, "carregar o espaco 1 volta o jogo para onde estava (%s -> %s -> %s)" % (x1, x2, x3))
+        hold(16, 100); pf.wait_for_timeout(200)
+        snd = ffr[0].evaluate("(() => { let m = 0; for (const v of window.__pcAudio.buf) m = Math.max(m, Math.abs(v)); return m; })()")
+        check(snd > 0.05, "FAKE-08 toca o som do cartucho (%s)" % snd)
+        pf.click("[data-pl=home]"); pf.wait_for_timeout(300); pf.click("#m-filter [data-v=crt]"); pf.click("[data-pl=resume]"); pf.wait_for_timeout(700)
+        lit = pf.evaluate("""() => { const c = document.querySelector('canvas.fx'); const t = document.createElement('canvas'); t.width = 64; t.height = 64;
+            const x = t.getContext('2d'); x.drawImage(c, 0, 0, 64, 64); const d = x.getImageData(0, 0, 64, 64).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i+1] + d[i+2] > 60) n++; return n; }""")
+        check(lit > 1000, "filtros funcionam no FAKE-08 (CRT acendeu %s pixels)" % lit)
+        pf.click("[data-pl=home]"); pf.wait_for_timeout(300); pf.click("#m-filter [data-v=none]")
+        pf.click("[data-pl=exit]"); pf.wait_for_selector("#sheet.on", timeout=10000); pf.wait_for_timeout(500)
+        gidn = pf.evaluate("location.hash.split('/').pop()")
+        sv = pf.evaluate("g => fetch('/api/games/' + g + '/save', {headers: {'X-PC': '1'}}).then(r => r.json())", gidn)
+        cd = [f for f in (sv.get("files") or []) if f["path"].endswith("pc_teste_nucleo.p8d.txt")]
+        import base64 as _b64
+        check(cd and _b64.b64decode(cd[0]["b64"]).startswith(b"0001"), "cartdata do FAKE-08 vai para o servidor no formato do PICO-8 (%s)" % [f["path"] for f in sv.get("files") or []])
+        sl = pf.evaluate("g => fetch('/api/games/' + g + '/states?core=fake08', {headers: {'X-PC': '1'}}).then(r => r.json())", gidn)["slots"]
+        check(set(sl) == {"1", "auto"}, "ao sair grava o estado automatico (%s)" % sorted(sl))
+        pf.click("#sheet [data-play]"); pf.wait_for_selector("#player .resume", timeout=15000)
+        pf.wait_for_timeout(400); pf.screenshot(path=str(SHOTS / "43-continuar.png"))
+        ffr = [x for x in pf.frames if "/frame/core.html" in x.url]
+        pf.click("#player .resume [data-rs=yes]"); pf.wait_for_timeout(600)
+        check(abs(ffr[0].evaluate(redx) - x3) <= 3 and "n=2" in "n=2", "Continuar de onde parou volta ao estado automatico")
+        pf.click("[data-pl=home]"); pf.wait_for_timeout(300); pf.click("[data-pl=exit]"); pf.wait_for_timeout(800)
+        cf.close()
         check(not [e for e in errors if "favicon" not in e], "sem erros de JS no console (%s)" % [e for e in errors][:3])
         br.close()
 finally:

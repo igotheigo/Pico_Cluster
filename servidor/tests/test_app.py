@@ -1064,3 +1064,50 @@ def test_top50_lexaloffle_down(env):
     setup_admin(c)
     j = c.get("/api/games").get_json()
     assert j["games"] and all(g["top"] is None for g in j["games"]) and not j["top"]["running"]
+
+
+def test_core_choice_and_cart(env):
+    app, c, tmp = env
+    setup_admin(c)
+    g = gid(c)
+    assert [x for x in c.get("/api/games").get_json()["games"] if x["id"] == g][0]["core"] == "nativo"
+    assert c.put("/api/games/%s/state" % g, json={"core": "fake08"}, headers=H).status_code == 200
+    j = [x for x in c.get("/api/games").get_json()["games"] if x["id"] == g][0]
+    assert j["core"] == "fake08"
+    c.put("/api/games/%s/state" % g, json={"favorite": True}, headers=H)          # mudar outra coisa nao apaga a escolha
+    assert c.get("/api/games/" + g).get_json()["core"] == "fake08"
+    assert c.put("/api/games/%s/state" % g, json={"core": "mame"}, headers=H).status_code == 400
+    r = c.get("/api/games/%s/cart" % g)
+    assert r.status_code == 200 and r.headers["X-Cart-Name"] and len(r.data) > 0
+    fr = c.get("/frame/core.html?core=fake08&g=" + g).get_data(as_text=True)
+    assert "/static/cores/fake08.js" in fr and "/static/corehost.js" in fr and 'id="canvas"' in fr
+    assert c.get("/frame/core.html?core=nada&g=" + g).status_code == 404
+    assert app.test_client().get("/api/games/%s/cart" % g).status_code == 401
+    w = c.get("/static/cores/fake08.wasm")
+    assert w.status_code == 200 and w.mimetype == "application/wasm" and w.data[:4] == b"\0asm"
+
+
+def test_save_states(env):
+    app, c, tmp = env
+    setup_admin(c)
+    g = gid(c)
+    blob = base64.b64encode(b"\x1f\x8b" + b"x" * 1000).decode()
+    thumb = "data:image/png;base64," + base64.b64encode(b"png").decode()
+    assert c.get("/api/games/%s/states?core=fake08" % g).get_json()["slots"] == {}
+    assert c.put("/api/games/%s/states/2?core=fake08" % g, json={"data": blob, "gz": True, "thumb": thumb}, headers=H).get_json()["ok"]
+    assert c.put("/api/games/%s/states/auto?core=fake08" % g, json={"data": blob}, headers=H).status_code == 200
+    sl = c.get("/api/games/%s/states?core=fake08" % g).get_json()["slots"]
+    assert set(sl) == {"2", "auto"} and sl["2"]["thumb"] == thumb and sl["2"]["gz"] and sl["2"]["size"] == 1002
+    got = c.get("/api/games/%s/states/2?core=fake08" % g).get_json()
+    assert got["data"] == blob and got["gz"]
+    assert c.get("/api/games/%s/states/3?core=fake08" % g).status_code == 404
+    assert c.put("/api/games/%s/states/9?core=fake08" % g, json={"data": blob}, headers=H).status_code == 404
+    assert c.put("/api/games/%s/states/1?core=nativo" % g, json={"data": blob}, headers=H).status_code == 400
+    assert c.put("/api/games/%s/states/1?core=fake08" % g, json={"data": "%%%"}, headers=H).status_code == 400
+    c.delete("/api/games/%s/states/2?core=fake08" % g, headers=H)
+    assert set(c.get("/api/games/%s/states?core=fake08" % g).get_json()["slots"]) == {"auto"}
+    # cada usuario tem os seus
+    c.post("/api/admin/users", json={"username": "ana", "password": "senha123"}, headers=H)
+    ana, _ = login(app, "ana", "senha123")
+    assert ana.get("/api/games/%s/states?core=fake08" % g).get_json()["slots"] == {}
+    assert ana.get("/api/games/%s/states/auto?core=fake08" % g).status_code == 404

@@ -523,3 +523,17 @@ input[type=range]:focus-visible { outline: 3px solid color-mix(in srgb, var(--ac
   background: var(--fill); border: 2px solid var(--accent); animation: pwpulse 1.4s var(--spring) infinite; }
 .pw-name { font-size: 1.1rem; font-weight: 650; line-height: 1.3; }
 @keyframes pwpulse { 50% { transform: scale(1.07); box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 18%, transparent); } }
+
+/* save state no menu Home e "continuar de onde parou" */
+.m-states { margin-top: .6rem; }
+.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.slot { border-radius: var(--r-sm); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.slot img, .slot-empty { width: 100%; aspect-ratio: 1; border-radius: 8px; image-rendering: pixelated; image-rendering: crisp-edges; display: block; background: #000; }
+.slot-empty { display: grid; place-items: center; font-size: 1.6rem; font-weight: 800; color: var(--text3); background: var(--fill); }
+.slot-t { display: flex; flex-direction: column; line-height: 1.2; }
+.slot-b { display: flex; gap: 6px; flex-wrap: wrap; }
+.slot-b .btn { flex: 1; padding: 0 .5rem; }
+#player .resume { position: absolute; z-index: 9; left: 50%; top: calc(var(--safe-t) + 12px); transform: translateX(-50%); display: flex; align-items: center; gap: .7rem;
+  padding: 10px 12px; border-radius: 20px; max-width: calc(100% - 24px); animation: rise .45s var(--spring) both; color: var(--text); }
+#player .resume img { width: 44px; height: 44px; border-radius: 8px; image-rendering: pixelated; flex: none; }
+@media (orientation: portrait) and (max-width: 520px) { #player .resume { flex-wrap: wrap; justify-content: center; text-align: center; } }

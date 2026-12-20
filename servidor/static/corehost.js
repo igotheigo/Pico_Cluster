@@ -66,7 +66,7 @@
     A.node.onaudioprocess = function (ev) {
       var out = ev.outputBuffer.getChannelData(0), cap = A.buf.length;
       for (var i = 0; i < out.length; i++) {
-        if (A.n > 1) { var a = A.buf[A.r], b = A.buf[(A.r + 1) % cap]; out[i] = a + (b - a) * frac; frac += step; while (frac >= 1) { frac -= 1; A.r = (A.r + 1) % cap; A.n--; } }
+        if (A.n > 1) { var a = A.buf[A.r], b = A.buf[(A.r + 1) % cap]; out[i] = A.muted ? 0 : a + (b - a) * frac; frac += step; while (frac >= 1) { frac -= 1; A.r = (A.r + 1) % cap; A.n--; } }
         else out[i] = 0;
       }
     };
@@ -120,6 +120,7 @@
     try { M.HEAPU8.set(u8, p); if (!M._retro_unserialize(p, u8.length)) throw new Error('estado salvo incompativel'); return true; }
     finally { M._free(p); }
   };
+  state.toggleSound = function () { A.muted = !A.muted; return A.muted; };
   state.flushSaves = function () { try { if (M._pc_flush_cartdata) M._pc_flush_cartdata(); } catch (e) { /* ok */ } return sync(false); };
 
   function fail(msg) { state.error = msg; var d = document.createElement('div'); d.className = 'pc-err'; d.textContent = msg; document.body.appendChild(d); }

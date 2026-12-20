@@ -148,6 +148,9 @@ def create_app(config=None):
             c0.execute("ALTER TABLE users ADD COLUMN curator INTEGER NOT NULL DEFAULT 0")
         if "store" not in ucols:        # Loja: pode baixar cartuchos da Lexaloffle (dada pelo admin; admin sempre pode)
             c0.execute("ALTER TABLE users ADD COLUMN store INTEGER NOT NULL DEFAULT 0")
+        gcols = {r[1] for r in c0.execute("PRAGMA table_info(user_games)")}
+        if "core" not in gcols:         # emulador escolhido por usuario e jogo ('' = PICO-8 nativo)
+            c0.execute("ALTER TABLE user_games ADD COLUMN core TEXT NOT NULL DEFAULT ''")
         c0.executescript("""
 CREATE TABLE IF NOT EXISTS compat(game_id TEXT NOT NULL, core TEXT NOT NULL, level TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
   updated_by INTEGER, updated_at REAL NOT NULL, PRIMARY KEY(game_id, core));
@@ -700,6 +703,7 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
                 "compat": (cm or {}).get(r["id"], {}), "favorite": bool(ug.get("favorite")),
                 "status": ug.get("status") or "", "seconds": ug.get("seconds") or 0,
                 "last_played": ug.get("last_played") or 0, "notes": ug.get("notes") or "",
+                "core": ug.get("core") or "nativo",
                 "added_at": r["added_at"]}
 
     def user_games_map(uid):
@@ -1232,9 +1236,12 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
         if st not in STATUSES + ("",):
             abort(400, "Status invalido.")
         notes = str(j["notes"])[:2000] if "notes" in j else (cur["notes"] if cur else "")
-        db().execute("INSERT INTO user_games(user_id,game_id,favorite,status,notes) VALUES(?,?,?,?,?) "
-                     "ON CONFLICT(user_id,game_id) DO UPDATE SET favorite=excluded.favorite,status=excluded.status,notes=excluded.notes",
-                     (u["id"], gid, fav, st, notes))
+        core = j["core"] if "core" in j else ((cur["core"] if cur else "") or "nativo")
+        if core not in CORES:
+            abort(400, "Emulador invalido.")
+        db().execute("INSERT INTO user_games(user_id,game_id,favorite,status,notes,core) VALUES(?,?,?,?,?,?) "
+                     "ON CONFLICT(user_id,game_id) DO UPDATE SET favorite=excluded.favorite,status=excluded.status,notes=excluded.notes,"
+                     "core=excluded.core", (u["id"], gid, fav, st, notes, "" if core == "nativo" else core))
         db().commit()
         return jsonify({"ok": True})
 
@@ -1398,6 +1405,82 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
                 "<script>window.pico8_buttons=[0,0,0,0,0,0,0,0];window.pico8_mouse=[0,0,0];</script>"
                 "<script src=\"/static/cores/" + CORE_JS[core] + "\"></script><script src=\"/static/corehost.js\"></script></body></html>")
         return Response(html, mimetype="text/html", headers={"Cache-Control": "no-store"})
+
+    # ---------------- save state (so nos emuladores que tem: FAKE-08) ----------------
+    # 4 espacos + "auto" (gravado ao sair do jogo), por usuario, jogo e emulador. O navegador manda o estado ja comprimido
+    # (gzip, base64) e uma miniatura PNG da tela. Fica em data/states/<usuario>/<jogo>/<emulador>-<espaco>.{bin,json}.
+    STATE_SLOTS = ("1", "2", "3", "4", "auto")
+    STATE_CORES = ("fake08",)
+
+    def state_dir(uid, gid):
+        return data / "states" / str(int(uid)) / gid
+
+    def state_args(gid, slot=None):
+        u = need_user()
+        game_row(gid)
+        core = request.args.get("core", "")
+        if core not in STATE_CORES:
+            abort(400, "Este emulador nao tem save state.")
+        if slot is not None and slot not in STATE_SLOTS:
+            abort(404)
+        return u, core
+
+    @app.get("/api/games/<gid>/states")
+    def states_list(gid):
+        u, core = state_args(gid)
+        out = {}
+        d = state_dir(u["id"], gid)
+        for sl in STATE_SLOTS:
+            m = d / ("%s-%s.json" % (core, sl))
+            if m.is_file() and (d / ("%s-%s.bin" % (core, sl))).is_file():
+                try:
+                    out[sl] = json.loads(m.read_text("utf-8"))
+                except ValueError:
+                    pass
+        return jsonify({"core": core, "slots": out})
+
+    @app.put("/api/games/<gid>/states/<slot>")
+    def states_put(gid, slot):
+        u, core = state_args(gid, slot)
+        j = body()
+        try:
+            raw = base64.b64decode(str(j.get("data", "")), validate=True)
+        except (ValueError, TypeError):
+            abort(400, "Estado invalido.")
+        if not raw or len(raw) > 8 * 1024 * 1024:
+            abort(400, "Estado vazio ou grande demais.")
+        thumb = str(j.get("thumb", ""))
+        if not thumb.startswith("data:image/png;base64,") or len(thumb) > 60000:
+            thumb = ""
+        meta = {"at": time.time(), "gz": bool(j.get("gz")), "size": len(raw), "thumb": thumb}
+        d = state_dir(u["id"], gid)
+        d.mkdir(parents=True, exist_ok=True)
+        for name, content in (("%s-%s.bin" % (core, slot), raw), ("%s-%s.json" % (core, slot), json.dumps(meta).encode())):
+            tmpf = d / (".tmp-" + secrets.token_hex(4))
+            tmpf.write_bytes(content)
+            os.replace(tmpf, d / name)
+        return jsonify({"ok": True, "slot": slot, "at": meta["at"]})
+
+    @app.get("/api/games/<gid>/states/<slot>")
+    def states_get(gid, slot):
+        u, core = state_args(gid, slot)
+        d = state_dir(u["id"], gid)
+        f, m = d / ("%s-%s.bin" % (core, slot)), d / ("%s-%s.json" % (core, slot))
+        if not f.is_file() or not m.is_file():
+            abort(404, "Espaco vazio.")
+        meta = json.loads(m.read_text("utf-8"))
+        return jsonify({"slot": slot, "at": meta.get("at"), "gz": meta.get("gz", False), "data": base64.b64encode(f.read_bytes()).decode()})
+
+    @app.delete("/api/games/<gid>/states/<slot>")
+    def states_del(gid, slot):
+        u, core = state_args(gid, slot)
+        d = state_dir(u["id"], gid)
+        for ext in ("bin", "json"):
+            try:
+                (d / ("%s-%s.%s" % (core, slot, ext))).unlink()
+            except FileNotFoundError:
+                pass
+        return jsonify({"ok": True})
 
     @app.get("/api/games/<gid>/cart")
     def game_cart(gid):

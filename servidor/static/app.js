@@ -294,7 +294,8 @@
   function loadColls() { return api('/api/collections').then(function (r) { S.colls = r.collections; }); }
   var TAGS = { mouse: 'Mouse', '2p': '2 jogadores', save: 'Save' };
   var COMPAT = { perfeito: ['😄', 'Perfeito'], falhas: ['😕', 'Funciona com falhas'], nao_funciona: ['😵', 'Não funciona'], nao_testado: ['🤔', 'Não testado'] };
-  function compatOf(g) { return (g.compat && g.compat.nativo) || { level: 'nao_testado', note: '' }; }
+  var CORE_LIST = [['nativo', 'PICO-8'], ['fake08', 'FAKE-08']], CORE_NAME = { nativo: 'PICO-8 nativo', fake08: 'FAKE-08' };
+  function compatOf(g, core) { return (g.compat && g.compat[core || g.core || 'nativo']) || { level: 'nao_testado', note: '' }; }   // do emulador escolhido
   function newCollection(thenAdd) {
     return askText('Nome da nova coleção', 'text', 'Criar').then(function (v) {
       if (!v) return null;
@@ -556,7 +557,9 @@
       '<div class="muted small">Tempo jogado: <b>' + fmtTime(g.seconds) + '</b>' + (g.last_played ? ' · último: ' + fmtDate(g.last_played) : '') + '</div>' +
       '<div class="actions"><button class="btn primary" data-play="' + g.id + '">Jogar</button><button class="btn" data-fav="' + g.id + '" aria-pressed="' + g.favorite + '">' + (g.favorite ? '★ Favorito' : '☆ Favoritar') + '</button><a class="btn" href="/api/games/' + g.id + '/download">Baixar</a>' + (S.user.is_admin ? '<button class="btn" data-rename="' + g.id + '">Renomear</button>' : '') + '</div></div></div>' +
       '<div class="stack" style="margin-top:1.2rem"><div><div class="eyebrow" style="margin-bottom:.4rem">Status</div><div class="seg" data-statusseg>' + STATUS.map(function (s) { return '<button data-status="' + s[0] + '" aria-pressed="' + (g.status === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div></div>' +
-      '<div class="field"><label for="core">Núcleo / emulador</label><select id="core"><option>PICO-8 nativo (oficial)</option><option disabled>Retro8 — em breve</option><option disabled>Fake-08 — em breve</option><option disabled>Open8 — em breve</option></select></div>' +
+      '<div><div class="eyebrow" style="margin-bottom:.4rem">Emulador <span class="small">(da sua conta, só este jogo)</span></div><div class="seg" data-coreseg role="group" aria-label="Emulador">' +
+        CORE_LIST.map(function (c) { return '<button data-core="' + c[0] + '" aria-pressed="' + ((g.core || 'nativo') === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>' +
+        '<div class="small" style="margin-top:.35rem">' + ((g.core || 'nativo') === 'nativo' ? 'PICO-8 oficial. Sem save state.' : 'FAKE-08 (código aberto). Tem save state no menu Home; alguns jogos podem rodar diferente.') + ' Open8 e Retro8 em breve.</div></div>' +
       '<div class="field"><label for="notes">Anotações pessoais</label><textarea id="notes" placeholder="Senhas, controles, onde parou…" maxlength="2000">' + esc(g.notes) + '</textarea></div>' +
       (g.top ? '<div class="top-line">🏆 <b>' + g.top + 'º</b> entre os Melhores da Lexaloffle</div>' : '') +
       (g.tags.filter(function (t) { return TAGS[t]; }).length ? '<div><div class="eyebrow" style="margin-bottom:.4rem">Tags automáticas</div><div class="chips static">' + g.tags.filter(function (t) { return TAGS[t]; }).map(function (t) { return '<span class="chip on">' + TAGS[t] + '</span>'; }).join('') + '</div></div>' : '') +
@@ -566,7 +569,7 @@
   }
   function compatHtml(g) {
     var c = compatOf(g), L = COMPAT[c.level];
-    var h = '<div class="eyebrow" style="margin-bottom:.4rem">Compatibilidade · PICO-8 nativo</div><div class="compat-now"><span class="face" aria-hidden="true">' + L[0] + '</span><div><b>' + L[1] + '</b>' +
+    var h = '<div class="eyebrow" style="margin-bottom:.4rem">Compatibilidade · ' + CORE_NAME[g.core || 'nativo'] + '</div><div class="compat-now"><span class="face" aria-hidden="true">' + L[0] + '</span><div><b>' + L[1] + '</b>' +
       (c.note ? '<div class="small">' + esc(c.note) + '</div>' : '') + (c.by ? '<div class="small">avaliado por ' + esc(c.by) + ' em ' + fmtDate(c.at) + '</div>' : '') + '</div></div>';
     if (S.user.can_rate) {
       h += '<div class="chips" style="margin-top:.6rem" role="group" aria-label="Avaliar compatibilidade">' + ['perfeito', 'falhas', 'nao_funciona', 'nao_testado'].map(function (l) {
@@ -576,7 +579,7 @@
     return h;
   }
   function saveCompat(g, level, note) {
-    return api('/api/games/' + g.id + '/compat', { method: 'PUT', body: { core: 'nativo', level: level, note: note } })
+    return api('/api/games/' + g.id + '/compat', { method: 'PUT', body: { core: g.core || 'nativo', level: level, note: note } })
       .then(function (r) { g.compat = r.compat; var box = $('#sh-compat'); if (box) { box.innerHTML = compatHtml(g); } var cd = document.querySelector('.card[data-game="' + g.id + '"]'); if (cd) cd.outerHTML = card(g); })
       .catch(function (x) { toast(x.message); });
   }
@@ -832,13 +835,21 @@
 
   /* ---------- cliques (delegacao) ---------- */
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-go],[data-game],[data-play],[data-fav],[data-status],[data-backups],[data-restore],[data-rename],[data-rencancel],[data-renauto],[data-upload],[data-coltoggle],[data-newcollfor],[data-colren],[data-coldel],[data-compat],[data-ucur],[data-ustore],[data-pick],[data-dev] button,[data-uadmin],[data-uactive],[data-upass],[data-padcfg],[data-padreset],#scan,#clear,#out,[data-pl]');
+    var t = e.target.closest('[data-go],[data-game],[data-play],[data-fav],[data-status],[data-core],[data-backups],[data-restore],[data-rename],[data-rencancel],[data-renauto],[data-upload],[data-coltoggle],[data-newcollfor],[data-colren],[data-coldel],[data-compat],[data-ucur],[data-ustore],[data-pick],[data-dev] button,[data-uadmin],[data-uactive],[data-upass],[data-padcfg],[data-padreset],#scan,#clear,#out,[data-pl]');
     if (!t) return;
     var D = t.dataset, P = window.PicoPlayer;
     if (D.go) return go('#/' + D.go);
     if (D.game && !t.closest('.player')) return go('#/jogo/' + D.game);
     if (D.play) return go('#/jogar/' + D.play);
     if (D.fav) { var g = gameById(D.fav); api('/api/games/' + g.id + '/state', { method: 'PUT', body: { favorite: !g.favorite } }).then(function () { g.favorite = !g.favorite; $('#sheet').innerHTML = sheetHtml(g); attachDrag($('#sheet')); }).catch(function (x) { toast(x.message); }); return; }
+    if (D.core && t.closest('[data-coreseg]')) {
+      var gk = gameById(S.sheetId), prevCore = gk.core;
+      gk.core = D.core; $('#sheet').innerHTML = sheetHtml(gk); attachDrag($('#sheet'));
+      return api('/api/games/' + gk.id + '/state', { method: 'PUT', body: { core: D.core } }).then(function () {
+        toast(D.core === 'nativo' ? 'Este jogo volta para o PICO-8 oficial.' : 'Este jogo vai abrir no ' + CORE_NAME[D.core] + '.');
+        var cd = document.querySelector('.card[data-game="' + gk.id + '"]'); if (cd) cd.outerHTML = card(gk);
+      }).catch(function (x) { gk.core = prevCore; $('#sheet').innerHTML = sheetHtml(gk); attachDrag($('#sheet')); toast(x.message); });
+    }
     if (D.status !== undefined && t.closest('[data-statusseg]')) { var g2 = gameById(S.sheetId), nv = g2.status === D.status ? '' : D.status; api('/api/games/' + g2.id + '/state', { method: 'PUT', body: { status: nv } }).then(function () { g2.status = nv; $$('[data-statusseg] button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.status === nv); }); }).catch(function (x) { toast(x.message); }); return; }
     if (D.upload) return openUpload();
     if (D.padcfg !== undefined) return padWizard(+D.padcfg);
@@ -873,7 +884,7 @@
     if (t.id === 'scan') return api('/api/admin/scan', { method: 'POST' }).then(function (r) { toast(r.novos + ' jogo(s) novo(s).'); return loadGames(); }).then(onRoute).catch(function (x) { toast(x.message); });
     if (t.id === 'clear') return api('/api/admin/clear-cache', { method: 'POST' }).then(function () { toast('Cache limpo.'); onRoute(); });
     if (t.id === 'out') return api('/api/logout', { method: 'POST' }).then(function () { S.user = null; S.games = []; boot(); });
-    if (D.pl) return playerAct(D.pl);
+    if (D.pl) return playerAct(D.pl, t);
   });
   document.addEventListener('submit', function (e) {
     var f = e.target;
@@ -920,7 +931,7 @@
       '<div class="row"><span>Jogadores</span><div class="m-players" id="m-players"></div></div>' +
       '<div class="row"><span>Teclado</span><button class="btn sm" data-pl="kb">Abrir teclado</button></div>' +
       '<div class="row"><span>Tela sempre acesa</span><label class="switch"><input type="checkbox" data-chk="awake" id="m-awake" aria-label="Tela sempre acesa"></label></div>' +
-      '<div class="row"><span class="small">Emulador: PICO-8 nativo. Save state existe só em núcleos alternativos (em breve).</span></div>' +
+      '<div class="m-states" id="m-states"></div>' +
       '<div class="actions"><button class="btn danger" data-pl="exit">Sair para o PicoCluster</button></div></div>';
   }
   function fillMenu() {
@@ -932,6 +943,23 @@
     $('#m-turbo').innerHTML = mk([['off', 'Desligado'], ['add', 'A, B + turbo'], ['only', 'Só turbo']], d.turbo);
     $('#m-scale').value = d.scale; $('#m-op').value = d.opacity; rangeFill($('#m-scale')); rangeFill($('#m-op')); $('#m-swap').checked = d.swap; $('#m-hap').checked = d.haptic; $('#m-awake').checked = d.awake; $('#m-mouse').checked = window.PicoPlayer.mouseOn();
     $('#m-players').innerHTML = playersMenuHtml();
+    statesMenu();
+  }
+  /* save state no menu Home: 4 espacos + automatico (so com emulador que tem, FAKE-08) */
+  var SLOT_NAMES = { 1: 'Espaço 1', 2: 'Espaço 2', 3: 'Espaço 3', 4: 'Espaço 4', auto: 'Automático' };
+  function statesMenu() {
+    var P = window.PicoPlayer, box = $('#m-states'); if (!box) return;
+    if (!P.hasStates()) { box.innerHTML = '<div class="small">Emulador: PICO-8 nativo, sem save state. Para salvar estado, escolha o FAKE-08 na tela do jogo.</div>'; return; }
+    box.innerHTML = '<h3 style="margin:.2rem 0 .5rem">Save state <span class="small">(' + CORE_NAME[P.core] + ')</span></h3><div class="slots"><div class="muted small">Carregando…</div></div>';
+    P.listStates().then(function (sl) {
+      $('.slots', box).innerHTML = ['1', '2', '3', '4', 'auto'].map(function (k) {
+        var it = sl[k];
+        return '<div class="slot glass">' + (it && it.thumb ? '<img alt="" src="' + it.thumb + '">' : '<div class="slot-empty" aria-hidden="true">' + (k === 'auto' ? '⟲' : k) + '</div>') +
+          '<div class="slot-t"><b>' + SLOT_NAMES[k] + '</b><span class="small">' + (it ? new Date(it.at * 1000).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'vazio') + '</span></div>' +
+          '<div class="slot-b">' + (k !== 'auto' ? '<button class="btn sm" data-pl="ssave" data-slot="' + k + '">Salvar</button>' : '') +
+          '<button class="btn sm' + (it ? ' primary' : '') + '" data-pl="sload" data-slot="' + k + '"' + (it ? '' : ' disabled') + '>Carregar</button></div></div>';
+      }).join('');
+    }).catch(function (e) { $('.slots', box).innerHTML = '<div class="small">' + esc(e.message) + '</div>'; });
   }
   function closeMenu() { var m = $('#player .homemenu'); m.classList.remove('on'); window.PicoPlayer.blockPads(false); if (document.activeElement && m.contains(document.activeElement)) document.activeElement.blur(); }
   function playerAct(a) {
@@ -943,6 +971,14 @@
     if (a === 'full') return P.fullscreen();
     if (a === 'kb') { closeMenu(); return P.openKeyboard(); }
     if (a === 'kbclose') return P.closeKeyboard();
+    if (a === 'ssave' || a === 'sload') {
+      var slot = (arguments[1] && arguments[1].dataset.slot) || '';
+      var act = a === 'ssave' ? P.saveState(slot) : P.loadState(slot);
+      return act.then(function () {
+        toast(a === 'ssave' ? 'Estado salvo no ' + SLOT_NAMES[slot].toLowerCase() + '.' : 'Estado carregado.');
+        if (a === 'sload') closeMenu(); else statesMenu();
+      }).catch(function (x) { toast(x.message); });
+    }
     if (a === 'swapplayers') { P.swapPlayers(); $('#m-players').innerHTML = playersMenuHtml(); return toast('Jogadores trocados.'); }
     if (a === 'exit') { closeMenu(); var id = P.game && P.game.id; return P.stop(false).then(function () { if (id) { history.replaceState(null, '', '#/jogo/' + id); } }); }
   }
