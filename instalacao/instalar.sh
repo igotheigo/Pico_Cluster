@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=a854e92bd0986b0c088f8f07b85fec91b0476215
+REV=054aafa4fd749b9df97a4a120bf54c73ad779c05
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
@@ -34,10 +34,21 @@ mkdir -p "$TMP/src"
 tar -xzf "$TMP/src.tgz" -C "$TMP/src" --strip-components=2 --wildcards '*/servidor/app.py' '*/servidor/cartinfo.py' '*/servidor/bbs.py' '*/servidor/requirements.txt' \
   '*/servidor/Dockerfile' '*/servidor/pc/*' '*/servidor/static/*' 2>/dev/null
 cat > "$TMP/manifest" <<'MANIFESTO'
-fea86245f3dd0d4702805c916802b79cd69b5645d3a586fbcb753ef4d5b88399  Dockerfile
-0143e4b185a952ae1c173188d094be69ed3834a9ff220e2b545d79dcd95e82b2  app.py
+08289aaa7e2fe361fc5c7ec41719a0837354233830d98476b295d7039e2c95be  Dockerfile
+ec4cc07ee541bcfa180fe691a4daa32dd76dce060115eb1aae753374d9041a43  app.py
 cc6a940676088b826663d9d3f49ea69eb7b30b9424f2a5eaf18601b3fc9f64bf  bbs.py
 4720edf617cf57e9f32c338840c93408566e40188e60dd242187067e31c711d2  cartinfo.py
+f0b8db947580d2f57e196f6b7983c567085964aa67f7aeeed0dfa5670e686582  pc/__init__.py
+a7aed197c0f842b9a18ec3fa080f5ec2e929f1180e6217edce31a71e7e6beace  pc/admin.py
+9fbebeb77b424dde25b634173f6b4b7d37f324416ef1165ac69b3f2b140b7f69  pc/banco.py
+17d705f800f0e53be125aeb55c05a07ec1199d8438f9473bc9d55719bbf1628a  pc/biblioteca.py
+78c84bc3a3f2659e6b099ac142772b605a348acda5869da0bd8be894aaf490a5  pc/comum.py
+f0beaacc452057b55b1318adcaaefdd7a3f7519a14184be4ba4813c657d8050b  pc/contas.py
+86c2cd0aae25fc2373f3b6eaedc935f96d973da44a00bbf2d9dabe21fb379a42  pc/inicio.py
+ca8bc79a24f4615a3b8083bef0cf2399bd2df0227ed0df4e9d310f30078b675d  pc/jogar.py
+271d894fe37de503558a2f32cba67b32fafc9f282d0236bc6e6a4341e0a40394  pc/jogos.py
+69736182765bd80c52611481b207f87fc2200554ebac0617ddabf23ec4da7af8  pc/loja.py
+f6ec87afb89a314837493b3079f0b6a12084abdfa477b069d1739f1dbad699a6  pc/saves.py
 c391d5db196a50e81b6ce7a9fdeba333ef3a9f44e61611abe7490c96f17ca591  requirements.txt
 40072c98d8eb491a85a582df409e6c3f510994b859da3565fa4661ddf908b66f  static/app/admin.js
 28797504d57d352591dc689cbb52e5783caa7241bd150f0c56dbaf1a704c246f  static/app/ajustes.js

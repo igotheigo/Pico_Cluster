@@ -823,3 +823,4 @@ o que fez, como, problemas, próximo passo) e faça commit.
   Resultado: 263 OK / 0 FALHA em 220 s (antes 258 em ~600 s). Os 258 testes antigos estao todos la (comparado por nome);
   os 5 a mais sao o "sem erros de JS" de cada parte.
 - ESTRUTURA.md com o servidor e os testes.
+- Bloco 054aafa (etapa 2, 59 arquivos): instalador 20 OK; tarball do GitHub conferido (59 = 59, TODOS OK); o app sobe so com os arquivos que o Dockerfile copia (simulado: healthz, pagina e app/nucleo.js = 200). PROXIMO: Igor instalar e usar normalmente.
