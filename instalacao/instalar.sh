@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=054aafa4fd749b9df97a4a120bf54c73ad779c05
+REV=1774b20a012ac3ace09a75790c2f7899abbae232
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
@@ -51,7 +51,7 @@ ca8bc79a24f4615a3b8083bef0cf2399bd2df0227ed0df4e9d310f30078b675d  pc/jogar.py
 f6ec87afb89a314837493b3079f0b6a12084abdfa477b069d1739f1dbad699a6  pc/saves.py
 c391d5db196a50e81b6ce7a9fdeba333ef3a9f44e61611abe7490c96f17ca591  requirements.txt
 40072c98d8eb491a85a582df409e6c3f510994b859da3565fa4661ddf908b66f  static/app/admin.js
-28797504d57d352591dc689cbb52e5783caa7241bd150f0c56dbaf1a704c246f  static/app/ajustes.js
+4785fe55ebcbd0241aaa08addcbb70406feb42aab0f7f1e98168c70f96ddec58  static/app/ajustes.js
 e80710573dd527a39edf9b67e41e71baf5991b025f47717624d77bc5a04193f0  static/app/biblioteca.js
 1cfa7f7ed451942f3bb329f11c914522f66e9abad1a41053b76230ef9fbb8a67  static/app/casca.js
 cc47b52882bfa6e5d8ef2d7506fc4c031079708196dc930d00fedf215c2e3dcf  static/app/cenas.js
@@ -88,10 +88,10 @@ b6ec416ba169516f793f2a15c46ecc069fb20c1a8ebeb5d142e96cff0d225b15  static/icons/a
 39238eff65bcc9dea76c37e17180d5ebc67768e729fa1dcb3e5fbcceaad7fd69  static/icons/icon-512.png
 1a203a58b046581e931df56d9d16a11da238496f4b9226cefed978fe8ff8ec87  static/icons/icon-maskable-512.png
 5d08e47e6a46c0b887bfe048aa78875c59a4b8a53cd0ce0f6f157cb1c7b4ed0e  static/index.html
-05ae7f0990dc4ee687beb781e0321286286af8305e8840ef9b30e76856b8010e  static/manifest.webmanifest
+64679e241b5a6b8a0b38ea3263a2e1e85dd011c400f1f3f70a5ee165bfdc32a5  static/manifest.webmanifest
 2e2329734b51e96d1473d654bc2cb1a475c67f95380f95254fac1cacecedc56e  static/music.js
 f513a3900419f848e39dd0b5581b8f14cd930324b1543167e0fd876b3651b0fb  static/offline.js
-79cd3f96195707787a2fbdf6f3f04132fbeca784e4e56de97b81fe173253d4c5  static/player.js
+6eee5800d16ff200931228bb4807613111a0184f6b005663f0e12b68f6462055  static/player.js
 462faec8de5de0ce98f9dd6dff297e099e077e69d7f8b212a2af67d55a718d3f  static/sw.js
 MANIFESTO
 if (cd "$TMP/src" && sha256sum --quiet -c "$TMP/manifest" > "$TMP/chk" 2>&1); then :; else
