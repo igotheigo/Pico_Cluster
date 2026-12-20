@@ -3,8 +3,8 @@
    Passo 3: os jogos marcados como "Disponivel offline" (caches "pc-jogo-<id>", baixados pelo offline.js) e a lista de jogos.
    Regra unica: SEMPRE tenta a rede primeiro (um bloco novo na VM aparece na hora); a copia guardada so entra quando a rede falha.
    So funciona no endereco https (o navegador exige). */
-var CACHE = 'pc-casca-v2', API = 'pc-api-v1';
-var CASCA = ['/', '/static/app.css', '/static/app.js', '/static/player.js', '/static/filters.js', '/static/music.js', '/static/offline.js',
+var CACHE = 'pc-casca-v3', API = 'pc-api-v1';
+var CASCA = ['/', '/static/css/base.css', '/static/css/biblioteca.css', '/static/css/jogo.css', '/static/css/ajustes.css', '/static/css/jogador.css', '/static/css/menu-home.css', '/static/css/loja.css', '/static/css/temas.css', '/static/css/movimento.css', '/static/app/nucleo.js', '/static/app/cenas.js', '/static/app/casca.js', '/static/app/biblioteca.js', '/static/app/loja.js', '/static/app/jogo.js', '/static/app/admin.js', '/static/app/ajustes.js', '/static/app/cliques.js', '/static/app/menu-home.js', '/static/app/modo-tv.js', '/static/app/inicio.js', '/static/player.js', '/static/filters.js', '/static/music.js', '/static/offline.js',
   '/manifest.webmanifest', '/static/icons/icon-192.png', '/static/icons/icon-512.png', '/static/icons/apple-touch-icon.png'];
 var LISTAS = ['/api/state', '/api/games', '/api/collections', '/api/lobby'];   // para o app abrir sem internet ja com a biblioteca
 self.addEventListener('install', function (e) {

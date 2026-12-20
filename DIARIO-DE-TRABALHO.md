@@ -782,3 +782,22 @@ o que fez, como, problemas, próximo passo) e faça commit.
   Prova real da thread: marcada para o minuto seguinte, disparou na hora (diaria.py).
 - e2e 258 OK / 0 FALHA (novos: selo na aba Busca aparece com 1 e some ao atualizar).
 - Bloco 36006a5: instalador 20 OK; tarball conferido (TODOS OK). Reconstroi a imagem (Dockerfile/requirements mudaram).
+
+### 2026-12-20 14:25 - Organizar o codigo por dentro, etapa 1: tela (CSS e JS) - pedido do Igor
+- Ferramenta nova para provar que a tela nao mudou: tests/retrato.py (129 telas: 7 temas x celular/PC + deitado, menu Home,
+  turbo, enviar cartuchos; estilo calculado de ~33 mil elementos, animacoes congeladas) e tests/compara_retrato.py.
+  Duas rodadas no mesmo codigo = IGUAL (deterministico).
+- app.js (1.540 linhas) -> static/app/ em 12 arquivos (nucleo, cenas, casca, biblioteca, loja, jogo, admin, ajustes, cliques,
+  menu-home, modo-tv, inicio). Feito por programa (acorn + eslint-scope): acha cada variavel do escopo, em que parte ela
+  nasce e quem usa; uso de parte anterior vira apelido no topo, de parte posterior vira PC.nome (resolvido na hora).
+  Conferido antes: nenhuma variavel reatribuida e usada entre partes; tudo que roda na carga so usa partes anteriores.
+  Retrato: IGUAL.
+- app.css (814 linhas) -> static/css/ em 9 arquivos por assunto (base, biblioteca, jogo, ajustes, jogador, menu-home, loja,
+  temas, movimento). O retrato pegou 2 problemas da reordenacao, corrigidos: (1) as regras de "Reduzir movimento" tinham de
+  vir depois de todas (arquivo movimento.css por ultimo); (2) havia DUAS regras .spin (Loja e carregando o jogo) e a da
+  Loja valia nas duas: loja.css vai depois de jogador.css para continuar igual (anotado no ESTRUTURA.md).
+  tests/ordem_css.py lista pares de regras que trocaram de ordem com a mesma especificidade e propriedade: 13 sobraram,
+  revisados um a um (contextos que nunca pegam o mesmo elemento: mini-player x amostras de tema, selo offline so nos cartoes,
+  selo da aba nao recebe foco). Retrato: IGUAL.
+- index.html e sw.js (CASCA, pc-casca-v3) com os arquivos novos. ESTRUTURA.md novo (onde fica cada coisa e as regras).
+- e2e 258 OK / 0 FALHA com os arquivos separados (inclui abrir sem internet com a CASCA nova).

@@ -1,0 +1,32 @@
+/* PicoCluster - pagina do jogo (folha arrastavel).
+   Parte do estilo (antes tudo num app.css so). Segue APPLE.md e PICOCLUSTER_CHECKLIST.md. A ordem dos arquivos no index.html importa. */
+/* ---------- sheet (detalhe do jogo) ---------- */
+.scrim { position: fixed; inset: 0; z-index: 40; background: var(--scrim); opacity: 0; transition: opacity .35s var(--spring); }
+.scrim.on { opacity: 1; }
+.sheet { position: fixed; z-index: 41; left: 50%; bottom: 0; width: min(720px, 100%); max-height: min(92svh, 860px); overflow: auto; border-radius: 30px 30px 0 0; padding: 10px 22px calc(var(--safe-b) + 24px); transform: translate(-50%, 105%); will-change: transform; overscroll-behavior: contain; }
+.sheet.on { transform: translate(-50%, 0); transition: transform .5s var(--spring); }
+@media (min-width: 900px) { .sheet { bottom: auto; top: 50%; border-radius: 30px; max-height: 88svh; transform: translate(-50%, -40%) scale(.96); opacity: 0; } .sheet.on { transform: translate(-50%, -50%); opacity: 1; transition: transform .5s var(--spring), opacity .3s; } }
+.grab { width: 40px; height: 5px; border-radius: 3px; background: var(--text3); margin: 4px auto 14px; touch-action: none; cursor: grab; }
+.sheet-head { display: grid; grid-template-columns: 150px 1fr; gap: 18px; }
+@media (max-width: 520px) { .sheet-head { grid-template-columns: 112px 1fr; gap: 14px; } }
+.stack { display: flex; flex-direction: column; gap: .8rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .55rem; }
+.list { border-radius: var(--r-md); overflow: hidden; }
+.list .li { display: flex; align-items: center; gap: .8rem; padding: .75rem 1rem; justify-content: space-between; flex-wrap: wrap; }
+.list .li + .li { border-top: 1px solid var(--edge); }
+.pill { display: inline-block; padding: .1rem .55rem; border-radius: 999px; background: var(--fill); font-size: .75rem; font-weight: 600; color: var(--text2); }
+.pill.ok { background: rgba(52,199,89,.2); color: #34c759; } .pill.bad { background: rgba(255,69,58,.2); color: #ff6961; }
+.swatches { display: flex; gap: 12px; flex-wrap: wrap; }
+.swatch { width: 92px; border: 2px solid transparent; border-radius: 16px; padding: 6px; background: var(--fill); cursor: pointer; text-align: center; font-size: .78rem; font-weight: 600; color: var(--text); transition: transform 110ms var(--spring), border-color .2s; }
+.swatch:active { transform: scale(.96); } .swatch[aria-pressed=true] { border-color: var(--accent); }
+.swatch i { display: block; height: 44px; border-radius: 10px; margin-bottom: 5px; }
+.sw-branco i { background: linear-gradient(135deg, #fff, #dfe6f3); } .sw-preto i { background: linear-gradient(135deg, #1b1b20, #000); }
+.sw-candy i { background: radial-gradient(circle at 70% 38%, #f0367f 0 4px, transparent 5px), repeating-linear-gradient(135deg, #ffc9de 0 6px, #fff7fb 6px 12px); }
+.sw-sun i { background: radial-gradient(circle at 60% 78%, #fff1b8 0 6px, #ffb04a 7px, transparent 13px), linear-gradient(180deg, #2a1250, #a8345f 55%, #ff9e4a 85%, #ffcd78); }
+.sw-picocluster i { background: radial-gradient(circle at 30% 40%, #29adff 0 3px, transparent 4px), radial-gradient(circle at 70% 60%, #ff004d 0 3px, transparent 4px), linear-gradient(135deg, #0a0d1f, #000); }
+#toast { position: fixed; z-index: 90; left: 50%; bottom: calc(var(--safe-b) + 92px); transform: translate(-50%, 20px); opacity: 0; pointer-events: none; padding: .7rem 1.1rem; border-radius: 999px; background: var(--glass-strong); border: 1px solid var(--glass-line); box-shadow: var(--shadow); font-weight: 600; font-size: .9rem; transition: transform .4s var(--spring), opacity .3s; max-width: calc(100% - 32px); text-align: center; }
+#toast.on { opacity: 1; transform: translate(-50%, 0); }
+.modal { position: fixed; z-index: 95; inset: 0; display: grid; place-items: center; padding: 20px; background: var(--scrim); }
+.modal .box { width: min(420px, 100%); padding: 1.5rem; border-radius: 28px; animation: rise .5s var(--spring) both; }
+
+@media (min-width: 900px) { .sheet .grab { visibility: hidden; height: 0; margin: 0 0 14px; } }

@@ -1,0 +1,8 @@
+/* PicoCluster - reduzir movimento (do aparelho ou do ajuste do PicoCluster): por ultimo, para valer sobre as animacoes de todas as partes.
+   Parte do estilo (antes tudo num app.css so). Segue APPLE.md e PICOCLUSTER_CHECKLIST.md. A ordem dos arquivos no index.html importa. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  .sheet.on, .homemenu.on { transition: opacity .2s; }
+  #player .stagewrap { transition: none; }
+}
+html.rm *, html.rm *::before, html.rm *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }

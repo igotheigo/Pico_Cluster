@@ -21,7 +21,7 @@ O repositorio e publico e o PICO-8 e pago. Nada de binario, `pico8.dat`, zips, c
 
 ## 3. Continuidade
 Mantenha `DIARIO-DE-TRABALHO.md` atualizado a cada passo (o que vai fazer, o que fez, como,
-problemas, proximo passo) e faca commit. Quem retomar le: este arquivo, `PROJETO-pico8.md`,
+problemas, proximo passo) e faca commit. Quem retomar le: este arquivo, `ESTRUTURA.md` (onde fica cada coisa), `PROJETO-pico8.md`,
 `DIARIO-DE-TRABALHO.md`, `PICOCLUSTER_CHECKLIST.md`, `APPLE.md`.
 
 ## 4. Trabalho com o Igor

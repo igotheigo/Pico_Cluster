@@ -1,0 +1,95 @@
+/* PicoCluster - inicio: fileiras com setas, boot (abrir o app) e ligar tudo */
+/* Parte da interface (antes tudo num app.js so). Segue PICOCLUSTER_CHECKLIST.md e APPLE.md.
+   Topo: o que usa dos arquivos carregados antes. PC.nome: algo de um arquivo carregado depois (resolvido na hora). */
+(function (PC) {
+  'use strict';
+  var $ = PC.$, $$ = PC.$$, S = PC.S, api = PC.api, applyPrefs = PC.applyPrefs, esc = PC.esc, loadGames = PC.loadGames, navStart = PC.navStart,
+      onRoute = PC.onRoute, peekUpd = PC.peekUpd, playerHtml = PC.playerHtml, rangeFill = PC.rangeFill, renderAuth = PC.renderAuth,
+      setPico8Version = PC.setPico8Version, toast = PC.toast;
+
+  /* ---------- inicio ---------- */
+  /* ---------- fileiras que rolam de lado: setas no titulo, sem barra de rolagem (pedido do Igor) ----------
+     Cada .row-scroll ganha dois botoes redondos de vidro (anterior/proximo) ao lado do titulo. Cada toque anda uma "pagina" de
+     cartoes inteiros, com rolagem suave (instantanea com Reduzir movimento). Seta apagada no comeco/fim; sem setas se tudo cabe.
+     No celular o dedo continua arrastando a fileira normalmente. */
+  var CHEV = { prev: '<path d="M14.5 5.5L8 12l6.5 6.5"/>', next: '<path d="M9.5 5.5L16 12l-6.5 6.5"/>' };
+  function rowNav(row) {
+    var head = row.previousElementSibling;
+    if (!head) return;
+    if (head.tagName === 'H2') {
+      var w = document.createElement('div'); w.className = 'sec-head';
+      head.parentNode.insertBefore(w, head); w.appendChild(head); head.style.marginBottom = '0'; head = w;
+    }
+    if (!head.classList.contains('sec-head')) return;
+    var nav = head.querySelector('.row-nav');
+    if (!nav) {
+      nav = document.createElement('div'); nav.className = 'row-nav'; nav.setAttribute('role', 'group');
+      nav.setAttribute('aria-label', 'Rolar ' + ((head.querySelector('h2') || {}).textContent || 'fileira'));
+      nav.innerHTML = ['prev', 'next'].map(function (k) {
+        return '<button type="button" class="rn glass" data-rn="' + k + '" aria-label="' + (k === 'prev' ? 'Anteriores' : 'Próximos') + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + CHEV[k] + '</svg></button>';
+      }).join('');
+      head.appendChild(nav);
+    }
+    row.__nav = nav;
+    nav.onclick = function (e) {
+      var b = e.target.closest('[data-rn]'); if (!b || b.disabled) return;
+      var c = row.querySelector('.card, .scard, .more'), gap = parseFloat(getComputedStyle(row).columnGap) || 14;
+      var step = c ? c.getBoundingClientRect().width + gap : 160, pad = parseFloat(getComputedStyle(row).paddingLeft) || 0;
+      var n = Math.max(1, Math.floor((row.clientWidth - 2 * pad + gap) / step));
+      row.scrollBy({ left: (b.dataset.rn === 'next' ? 1 : -1) * n * step, behavior: document.documentElement.classList.contains('rm') ? 'auto' : 'smooth' });
+    };
+    if (!row.__wired) { row.__wired = true; row.addEventListener('scroll', function () { rowState(row); }, { passive: true }); }
+    rowState(row);
+  }
+  function rowState(row) {
+    var nav = row.__nav; if (!nav) return;
+    var max = row.scrollWidth - row.clientWidth;
+    nav.hidden = max <= 2;
+    nav.querySelector('[data-rn=prev]').disabled = row.scrollLeft <= 2;
+    nav.querySelector('[data-rn=next]').disabled = row.scrollLeft >= max - 2;
+  }
+  var rowsQueued = false;
+  function rowsSoon() {
+    if (rowsQueued) return; rowsQueued = true;
+    requestAnimationFrame(function () { rowsQueued = false; $$('.row-scroll').forEach(function (r) { if (r.__nav && r.__nav.isConnected) rowState(r); else rowNav(r); }); $$('input[type=range]').forEach(rangeFill); });
+  }
+  new MutationObserver(rowsSoon).observe(document.body, { childList: true, subtree: true });
+  window.addEventListener('resize', rowsSoon);
+  document.addEventListener('load', function (e) { if (e.target.tagName === 'IMG') rowsSoon(); }, true);
+
+  function boot() {
+    return api('/api/state').then(function (st) {
+      S.setup = st.setup_needed; S.signup = st.signup_open; S.user = st.user;
+      setPico8Version(st.pico8_version);
+      if (S.user) { S.prefs = S.user.prefs || {}; window.PicoOffline.init(api, toast, function () {}, S.user.username); }
+      applyPrefs();
+      window.PicoMusic.setEnabled(!!S.user && S.prefs.music !== false);
+      if (!S.user) return renderAuth();
+      return loadGames().then(function () {
+        peekUpd();
+        var O = window.PicoOffline, semRede = !O.online() && Object.keys(O.list()).length;   // sem internet: abre direto nos jogos guardados
+        if (!location.hash || location.hash === '#/' || (semRede && location.hash === '#/lobby')) history.replaceState(null, '', semRede ? '#/biblioteca' : '#/lobby');
+        onRoute();
+      });
+    }).catch(function (e) {
+      var rede = !navigator.onLine || e instanceof TypeError;   // fetch sem rede da TypeError ("Failed to fetch")
+      $('#app').innerHTML = '<div class="center-wrap"><div class="login-card glass glass-thick"><h2>Sem conexão com o PicoCluster</h2><p class="muted">' +
+        (rede ? 'Confira a internet e se o Tailscale está ligado neste aparelho. Assim que a conexão voltar, o PicoCluster abre sozinho.' : esc(e.message)) +
+        '</p><button class="btn primary" onclick="location.reload()">Tentar de novo</button></div></div>';
+      if (rede) addEventListener('online', function () { location.reload(); }, { once: true });
+    });
+  }
+  /* modo offline (passo 2): instalar como app. O navegador so aceita no endereco https. */
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () { /* ok: segue como site */ }); });
+  }
+  var pl = document.createElement('div'); pl.id = 'player'; pl.innerHTML = playerHtml(); document.body.appendChild(pl);
+  window.PicoPlayer.init(api, toast); window.PicoPlayer.wire(); window.PicoPlayer.applyDev();
+  window.PicoMusic.init(api, $('#mplayer'));
+  applyPrefs();
+  boot();
+  navStart();
+
+  /* usado pelos outros arquivos */
+  PC.boot = boot;
+})(window.PC = window.PC || {});

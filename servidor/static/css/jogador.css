@@ -1,0 +1,137 @@
+/* PicoCluster - jogador: tela do jogo, direcional, analogico, botoes O/X, Start, turbo, toque como mouse, filtros de imagem.
+   Parte do estilo (antes tudo num app.css so). Segue APPLE.md e PICOCLUSTER_CHECKLIST.md. A ordem dos arquivos no index.html importa. */
+/* ---------- player ---------- */
+#player { position: fixed; inset: 0; z-index: 60; background: #000; display: none; overflow: hidden; touch-action: none; overscroll-behavior: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#player.on { display: block; }
+html.playing, html.playing body { overflow: hidden; }
+.stage { position: absolute; background: #000; }
+.stage iframe { width: 100%; height: 100%; border: 0; display: block; background: #000; }
+.stage .loading { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 1rem; color: #fff; z-index: 2; }
+.spin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(255,255,255,.25); border-top-color: #fff; animation: spin 0.9s linear infinite; margin: 0 auto 12px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+/* retrato: jogo no topo, controles embaixo (como um Game Boy classico) */
+#player .stage { top: var(--safe-t); left: 50%; transform: translateX(-50%); width: min(100vw, 100svh - 260px); aspect-ratio: 1; }
+#player .pad { position: absolute; left: 0; right: 0; bottom: 0; height: calc(250px + var(--safe-b)); padding-bottom: var(--safe-b); }
+/* paisagem: jogo no meio, controles nas extremidades (como o Game Boy Advance) */
+@media (orientation: landscape) {
+  #player .stage { top: 0; width: auto; height: 100svh; aspect-ratio: 1; }
+  #player .pad { top: 0; height: auto; bottom: 0; padding-bottom: 0; pointer-events: none; }
+}
+html.nopad #player .stage { top: 50%; transform: translate(-50%, -50%); }
+.ctl { position: absolute; touch-action: none; pointer-events: auto; --s: calc(var(--scale, 1)); opacity: var(--op, .9); transition: opacity .3s; }
+html.nopad .ctl:not(.keep) { display: none; }
+.dpad { width: calc(150px * var(--s)); height: calc(150px * var(--s)); left: calc(var(--safe-l) + 18px); bottom: calc(var(--safe-b) + 24px); }
+.abs { width: calc(170px * var(--s)); height: calc(150px * var(--s)); right: calc(var(--safe-r) + 18px); bottom: calc(var(--safe-b) + 34px); }
+@media (orientation: portrait) { .dpad { bottom: calc(var(--safe-b) + 50px); } .abs { bottom: calc(var(--safe-b) + 60px); } }
+.btnab { position: absolute; width: calc(74px * var(--s)); height: calc(74px * var(--s)); border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: calc(32px * var(--s)); font-family: var(--font); touch-action: none; transition: transform 90ms var(--spring); }
+.btnab.A { right: 0; top: 0; } .btnab.B { left: 0; bottom: 0; }
+.btnab.on { transform: scale(.93); }
+/* D-pad: inclina para o lado apertado (transform vem do player.js) e escurece esse braco */
+.dp-core { transform-origin: 50% 50%; transition: transform 70ms ease-out; }
+.dp-core::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 70ms;
+  clip-path: polygon(35% 4%, 65% 4%, 65% 35%, 96% 35%, 96% 65%, 65% 65%, 65% 96%, 35% 96%, 35% 65%, 4% 65%, 4% 35%, 35% 35%);
+  background: radial-gradient(circle at var(--sx, 50%) var(--sy, 50%), rgba(0,0,0,.42), rgba(0,0,0,0) 34%); }
+.dpad.pressed .dp-core::after { opacity: 1; }
+.st-transparente .dp-core::after { background: radial-gradient(circle at var(--sx, 50%) var(--sy, 50%), rgba(255,255,255,.16), rgba(255,255,255,0) 34%); }
+html.rm .dp-core { transition: none; }
+.ios-haptic { position: fixed; left: -200px; top: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+.dp-core { position: absolute; inset: 0; transition: transform 90ms var(--spring); }
+.dp-core svg { width: 100%; height: 100%; overflow: visible; }
+.dp-arrow { position: absolute; width: 24%; height: 24%; display: grid; place-items: center; font-size: calc(20px * var(--s)); }
+.dp-arrow.u { top: 7%; left: 38%; } .dp-arrow.d { bottom: 7%; left: 38%; } .dp-arrow.l { left: 7%; top: 38%; } .dp-arrow.r { right: 7%; top: 38%; }
+/* estilo 1: Vidro Transparente - so a borda; marcacoes brancas e letras A/B vivas, como resina injetada no vidro */
+.st-transparente .btnab { background: rgba(255,255,255,.03); border: 2px solid rgba(255,255,255,.6); backdrop-filter: blur(1.5px); box-shadow: inset 0 0 14px rgba(255,255,255,.06); }
+.st-transparente .btnab.A { color: #ff2d4f; text-shadow: 0 0 10px rgba(255,45,79,.9), 0 0 2px #ff2d4f; }
+.st-transparente .btnab.B { color: #2f8bff; text-shadow: 0 0 10px rgba(47,139,255,.9), 0 0 2px #2f8bff; }
+.st-transparente .dp-shape { fill: rgba(255,255,255,.03); stroke: rgba(255,255,255,.6); stroke-width: 2; }
+.st-transparente .dp-arrow { color: #fff; text-shadow: 0 0 8px rgba(255,255,255,.8); }
+/* estilo 2: Vidro Translucido - botoes mais opacos, ainda com ar de vidro */
+.st-translucido .btnab { border: 1.5px solid rgba(255,255,255,.35); backdrop-filter: blur(12px) saturate(160%); box-shadow: inset 0 1.5px 0 rgba(255,255,255,.45), 0 6px 16px rgba(0,0,0,.45); }
+.st-translucido .btnab.A { background: radial-gradient(circle at 35% 28%, rgba(255,120,140,.75), rgba(230,25,60,.62)); color: #fff; text-shadow: 0 0 12px #fff, 0 0 3px #fff; }
+.st-translucido .btnab.B { background: radial-gradient(circle at 35% 28%, rgba(120,180,255,.75), rgba(25,100,235,.62)); color: #fff; text-shadow: 0 0 12px #fff, 0 0 3px #fff; }
+.st-translucido .dp-shape { fill: rgba(120,120,130,.58); stroke: rgba(255,255,255,.35); stroke-width: 1.5; filter: drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
+.st-translucido .dp-arrow { color: #fff; }
+html.rt .btnab, html.rt .dp-shape { backdrop-filter: none; }
+.hud { position: absolute; z-index: 9; top: calc(var(--safe-t) + 10px); display: flex; gap: 8px; }
+.hud.l { left: calc(var(--safe-l) + 10px); } .hud.r { right: calc(var(--safe-r) + 10px); }
+.hbtn { width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(255,255,255,.3); background: rgba(28,28,32,.5); backdrop-filter: blur(16px) saturate(160%); color: #fff; font-size: 1.05rem; font-weight: 700; cursor: pointer; display: grid; place-items: center; transition: transform 110ms var(--spring); touch-action: manipulation; }
+.hbtn:active { transform: scale(.92); } html.rt .hbtn { backdrop-filter: none; background: rgba(28,28,32,.92); }
+/* retrato: Home desce para a area dos controles, no meio (nao tampa o HUD do jogo), como o Select do Game Boy */
+@media (orientation: portrait) {
+  #player .hud { top: auto; bottom: calc(var(--safe-b) + 12px); }
+  #player .hud.l { left: calc(50% - 23px); }
+}
+/* Start: pilula branca com a seta para a direita (como o Start da PlayStation), em cima e a esquerda de A/B, para o polegar direito.
+   Segue os 2 estilos dos botoes (checklist): Transparente = so a borda e a seta branca como resina; Translucido = vidro branco fosco. */
+.btnst { position: absolute; left: calc(4px * var(--s)); top: calc(14px * var(--s)); width: calc(62px * var(--s)); display: flex; flex-direction: column;
+  align-items: center; gap: calc(3px * var(--s)); touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.btnst .st-pill { width: calc(58px * var(--s)); height: calc(28px * var(--s)); border-radius: 999px; display: grid; place-items: center; transition: transform 90ms var(--spring); }
+.btnst .st-pill svg { width: calc(17px * var(--s)); height: calc(17px * var(--s)); }
+.btnst .st-cap { font: 700 calc(9px * var(--s))/1 var(--font); letter-spacing: .14em; color: rgba(255,255,255,.75); text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.btnst.on .st-pill { transform: scale(.9); }
+.st-transparente .btnst .st-pill { background: rgba(255,255,255,.04); border: 2px solid rgba(255,255,255,.7); backdrop-filter: blur(1.5px); box-shadow: inset 0 0 10px rgba(255,255,255,.08); }
+.st-transparente .btnst .st-pill svg { fill: #fff; filter: drop-shadow(0 0 5px rgba(255,255,255,.9)); }
+.st-translucido .btnst .st-pill { background: radial-gradient(circle at 35% 25%, rgba(255,255,255,.95), rgba(225,228,236,.82)); border: 1px solid rgba(255,255,255,.7);
+  backdrop-filter: blur(12px) saturate(160%); box-shadow: inset 0 1.5px 0 #fff, 0 5px 14px rgba(0,0,0,.45); }
+.st-translucido .btnst .st-pill svg { fill: #2c2c34; }
+html.rt .btnst .st-pill { backdrop-filter: none; }
+/* com A, B + turbo os 4 botoes ocupam a caixa: o Start sobe para cima dela, no meio */
+#player.turbo-add .btnst { left: 50%; top: calc(-48px * var(--s)); transform: translateX(-50%); }
+
+/* video de 2x2 px que mantem a tela acesa (fica no canto, sobre fundo preto, sem receber toques) */
+#player video.awake { position: absolute; right: 0; bottom: 0; width: 2px; height: 2px; pointer-events: none; z-index: 0; }
+
+/* ---------- analogico (troca o D-pad; mesmo lugar e tamanho) ---------- */
+.stick { display: none; width: calc(150px * var(--s)); height: calc(150px * var(--s)); left: calc(var(--safe-l) + 18px); bottom: calc(var(--safe-b) + 24px); }
+@media (orientation: portrait) { .stick { bottom: calc(var(--safe-b) + 50px); } }
+#player.pad-analog .dpad { display: none; }
+#player.pad-analog .stick { display: block; }
+html.nopad #player .stick { display: none; }
+.st-base { position: absolute; inset: 0; border-radius: 50%; }
+.st-base .tk { position: absolute; width: 0; height: 0; border: calc(6px * var(--s)) solid transparent; }
+.st-base .tk.u { top: 7%; left: 50%; transform: translateX(-50%); border-bottom-color: currentColor; border-top-width: 0; }
+.st-base .tk.d { bottom: 7%; left: 50%; transform: translateX(-50%); border-top-color: currentColor; border-bottom-width: 0; }
+.st-base .tk.l { left: 7%; top: 50%; transform: translateY(-50%); border-right-color: currentColor; border-left-width: 0; }
+.st-base .tk.r { right: 7%; top: 50%; transform: translateY(-50%); border-left-color: currentColor; border-right-width: 0; }
+.st-knob { position: absolute; left: 50%; top: 50%; width: 46%; height: 46%; margin: -23% 0 0 -23%; border-radius: 50%; will-change: transform; }
+.stick.on .st-knob { transition: none; }
+/* Vidro Transparente: so as bordas; marcacoes brancas como resina no vidro */
+.st-transparente .st-base { border: 2px solid rgba(255,255,255,.6); background: rgba(255,255,255,.03); color: #fff; filter: drop-shadow(0 0 4px rgba(255,255,255,.55)); }
+.st-transparente .st-knob { border: 2px solid rgba(255,255,255,.75); background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.18) 0 18%, rgba(255,255,255,.05) 19%); box-shadow: inset 0 0 12px rgba(255,255,255,.12); }
+/* Vidro Translucido: base cinza opaca com vidro; botao mais claro com brilho no topo */
+.st-translucido .st-base { background: rgba(110,110,120,.5); border: 1.5px solid rgba(255,255,255,.3); backdrop-filter: blur(12px) saturate(160%); color: rgba(255,255,255,.9); box-shadow: inset 0 2px 10px rgba(0,0,0,.35), 0 6px 16px rgba(0,0,0,.4); }
+.st-translucido .st-knob { background: radial-gradient(circle at 40% 30%, rgba(225,225,235,.95), rgba(150,150,160,.85)); border: 1px solid rgba(255,255,255,.55); box-shadow: inset 0 1.5px 0 rgba(255,255,255,.7), 0 6px 14px rgba(0,0,0,.5); }
+html.rt .st-base { backdrop-filter: none; }
+
+/* ---------- botoes turbo (checklist: At verde, Bt amarelo, mesmo padrao de vidro) ---------- */
+.btnab.At, .btnab.Bt { display: none; font-size: calc(28px * var(--s)); }
+.btnab .pg { width: calc(34px * var(--s)); height: calc(34px * var(--s)); fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; pointer-events: none; }
+.st-transparente .btnab .pg { filter: drop-shadow(0 0 4px currentColor) drop-shadow(0 0 1px currentColor); }
+.st-translucido .btnab .pg { filter: drop-shadow(0 0 5px rgba(255,255,255,.9)); }
+.btnab.At .pg, .btnab.Bt .pg { width: calc(28px * var(--s)); height: calc(28px * var(--s)); }
+.btnab sup { font-size: calc(15px * var(--s)); font-weight: 800; margin-left: calc(-2px * var(--s)); align-self: start; margin-top: calc(14px * var(--s)); pointer-events: none; }
+.btnab:has(sup) { grid-auto-flow: column; align-items: center; justify-content: center; }
+#player.turbo-add .abs { height: calc(236px * var(--s)); }
+#player.turbo-add .btnab.A { top: calc(86px * var(--s)); }
+#player.turbo-add .btnab.B { bottom: 0; }
+#player.turbo-add .btnab.At { display: grid; right: 0; top: 0; }
+#player.turbo-add .btnab.Bt { display: grid; left: 0; bottom: calc(86px * var(--s)); }
+#player.turbo-only .btnab.A, #player.turbo-only .btnab.B { display: none; }
+#player.turbo-only .btnab.At { display: grid; right: 0; top: 0; }
+#player.turbo-only .btnab.Bt { display: grid; left: 0; bottom: 0; }
+.st-transparente .btnab.At { color: #30d158; text-shadow: 0 0 10px rgba(48,209,88,.9), 0 0 2px #30d158; }
+.st-transparente .btnab.Bt { color: #ffd60a; text-shadow: 0 0 10px rgba(255,214,10,.9), 0 0 2px #ffd60a; }
+.st-translucido .btnab.At { background: radial-gradient(circle at 35% 28%, rgba(120,235,150,.75), rgba(25,170,70,.62)); color: #fff; text-shadow: 0 0 12px #fff, 0 0 3px #fff; }
+.st-translucido .btnab.Bt { background: radial-gradient(circle at 35% 28%, rgba(255,235,130,.8), rgba(220,175,0,.66)); color: #fff; text-shadow: 0 0 12px #fff, 0 0 3px #fff; }
+/* ---------- toque como mouse e teclado virtual ---------- */
+.mouse-layer { position: absolute; inset: 0; z-index: 3; display: none; touch-action: none; cursor: crosshair; }
+#player.mousemode .mouse-layer { display: block; }
+.kb-input { position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px; pointer-events: none; }
+.kb-close { position: absolute; z-index: 6; left: 50%; bottom: 10px; transform: translateX(-50%); display: none; border: 1px solid rgba(255,255,255,.3);
+  background: rgba(28,28,32,.6); backdrop-filter: blur(16px); color: #fff; border-radius: 999px; min-height: 36px; padding: 0 1rem; font-weight: 600; cursor: pointer; }
+#player.kbopen .kb-close { display: block; }
+
+/* ---------- filtros de imagem: canvas WebGL por cima do jogo (nao recebe toques) ---------- */
+.stage canvas.fx { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; display: none; pointer-events: none; image-rendering: pixelated; background: #000; }
+.stage canvas.fx.on { display: block; }
+.stage canvas.fx.smooth { image-rendering: auto; }

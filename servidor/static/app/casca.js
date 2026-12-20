@@ -1,0 +1,120 @@
+/* PicoCluster - casca: rotas, entrada/primeiro acesso, barra de navegacao, lista de jogos e dados comuns (emuladores, selos) */
+/* Parte da interface (antes tudo num app.js so). Segue PICOCLUSTER_CHECKLIST.md e APPLE.md.
+   Topo: o que usa dos arquivos carregados antes. PC.nome: algo de um arquivo carregado depois (resolvido na hora). */
+(function (PC) {
+  'use strict';
+  var $ = PC.$, ICONS = PC.ICONS, S = PC.S, api = PC.api, esc = PC.esc, toast = PC.toast;
+
+  /* ---------- roteamento ---------- */
+  function route() { var h = (location.hash || '#/lobby').replace(/^#\/?/, '').split('/'); return { name: h[0] || 'lobby', arg: h[1] }; }
+  function go(h) { if (location.hash === h) onRoute(); else location.hash = h; }
+  window.addEventListener('hashchange', onRoute);
+
+  function onRoute() {
+    if (!S.user) return renderAuth();
+    var r = route();
+    if (r.name === 'jogar') { if (S.games.length) return PC.startPlay(r.arg); return; }
+    if (window.PicoPlayer.on) window.PicoPlayer.stop(false);
+    if (r.name === 'jogo') { if (!$('.nav')) renderShell('biblioteca'); return PC.openSheet(r.arg); }
+    PC.closeSheet(true);
+    renderShell(r.name);
+  }
+
+  /* ---------- login / primeiro acesso ---------- */
+  function renderAuth() {
+    var setup = S.setup, signup = S.signup && S.mode === 'signup';
+    var title = setup ? 'Bem-vindo ao PicoCluster' : (signup ? 'Criar conta' : 'Entrar');
+    var sub = setup ? 'Este é o primeiro acesso. A conta que você criar agora será a administradora.' : (signup ? 'Escolha um usuário e uma senha.' : 'Seus jogos e saves, em qualquer aparelho.');
+    $('#app').innerHTML = '<div class="center-wrap"><form class="login-card glass glass-thick" id="auth" autocomplete="on">' +
+      '<div class="logo"><div class="logo-mark"><i></i><i></i><i></i><i></i></div><h1 style="font-size:1.7rem">PicoCluster</h1></div>' +
+      '<h2>' + title + '</h2><p class="muted" style="margin:.3rem 0 1.1rem">' + sub + '</p>' +
+      '<div class="field"><label for="u">Usuário</label><input id="u" type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>' +
+      '<div class="field"><label for="p">Senha</label><input id="p" type="password" name="password" autocomplete="' + (setup || signup ? 'new-password' : 'current-password') + '" required></div>' +
+      (setup || signup ? '<div class="field"><label for="p2">Repita a senha</label><input id="p2" type="password" autocomplete="new-password" required></div>' : '') +
+      '<div class="err" id="err" role="alert"></div>' +
+      '<button class="btn primary" style="width:100%" type="submit">' + (setup ? 'Criar administrador' : (signup ? 'Criar conta' : 'Entrar')) + '</button>' +
+      (!setup && S.signup ? '<p style="text-align:center;margin:1rem 0 0"><button type="button" class="btn ghost sm" id="swm">' + (signup ? 'Já tenho conta' : 'Criar uma conta') + '</button></p>' : '') +
+      '</form></div>';
+    var f = $('#auth'); $('#u').focus();
+    var sw = $('#swm'); if (sw) sw.onclick = function () { S.mode = signup ? 'login' : 'signup'; renderAuth(); };
+    f.onsubmit = function (e) {
+      e.preventDefault(); var err = $('#err'); err.textContent = '';
+      var u = $('#u').value, p = $('#p').value;
+      if ((setup || signup) && p !== $('#p2').value) { err.textContent = 'As senhas não são iguais.'; return; }
+      api(setup ? '/api/setup' : (signup ? '/api/signup' : '/api/login'), { method: 'POST', body: { username: u, password: p } })
+        .then(PC.boot).catch(function (x) { err.textContent = x.message; });
+    };
+  }
+
+  /* ---------- casca (navegacao de vidro) ---------- */
+  function renderShell(view) {
+    var tabs = [['lobby', 'Lobby'], ['biblioteca', 'Jogos'], ['busca', 'Busca'], ['favoritos', 'Favoritos']];
+    if (S.user.is_admin) tabs.push(['admin', 'Admin']);
+    tabs.push(['ajustes', 'Ajustes']);
+    if (!$('.nav')) {
+      $('#app').innerHTML = '<nav class="nav glass" aria-label="Principal"><div class="brand"><div class="logo-mark"><i></i><i></i><i></i><i></i></div>PicoCluster</div><div class="tabs" id="tabs"></div></nav><main class="page" id="page"></main><div id="layer"></div>';
+    }
+    $('#tabs').innerHTML = tabs.map(function (t) { return '<button class="tab" data-go="' + t[0] + '"' + (t[0] === view ? ' aria-current="page"' : '') + '><svg class="ti" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[t[0]] + '</svg><span>' + t[1] + '</span>' + (t[0] === 'busca' && S.updCount ? updBadgeHtml() : '') + '</button>'; }).join('');
+    var page = $('#page'); page.dataset.view = view;
+    var fn = { lobby: PC.viewLobby, biblioteca: function (p) { PC.viewLibrary(p, 'all'); }, busca: function (p) { PC.viewLibrary(p, 'search'); }, favoritos: function (p) { PC.viewLibrary(p, 'fav'); }, admin: PC.viewAdmin, ajustes: PC.viewSettings }[view] || PC.viewLobby;
+    fn(page);
+  }
+
+  /* selo na aba Busca: quantos jogos tem atualizacao na Loja (a procura roda sozinha todo dia as 3h, no servidor) */
+  function updBadgeHtml() { return '<b class="tbadge" aria-label="' + S.updCount + ' atualização(ões) na Loja">' + (S.updCount > 99 ? '99+' : S.updCount) + '</b>'; }
+  function setUpdBadge(n) {
+    S.updCount = n || 0;
+    var tab = document.querySelector('.tab[data-go=busca]'); if (!tab) return;
+    var b = tab.querySelector('.tbadge'); if (b) b.remove();
+    if (S.updCount) tab.insertAdjacentHTML('beforeend', updBadgeHtml());
+  }
+  function peekUpd() {
+    if (!S.user || !S.user.can_store) return;
+    api('/api/store/updates?peek=1').then(function (r) { setUpdBadge(r.items.length); }).catch(function () {});
+  }
+  var topRetry = 0;
+  function loadGames() {
+    return Promise.all([api('/api/games'), api('/api/collections')]).then(function (r) {
+      S.games = r[0].games; S.colls = r[1].collections; S.top = r[0].top || {};
+      window.PicoOffline.applyPending(S.games);   // trocas feitas sem internet que ainda nao subiram
+      PC.offUpgrade();
+      // o ranking "Melhores" da Lexaloffle esta sendo buscado no servidor: pega de novo daqui a pouco e redesenha a biblioteca
+      if (S.top.running && !topRetry) topRetry = setTimeout(function () { topRetry = 0; loadGames().then(function () { window.dispatchEvent(new Event('pc-games')); }); }, 4000);
+    });
+  }
+  function loadColls() { return api('/api/collections').then(function (r) { S.colls = r.collections; }); }
+  var TAGS = { mouse: 'Mouse', '2p': '2 jogadores', save: 'Save' };
+  var COMPAT = { perfeito: ['😄', 'Perfeito'], falhas: ['😕', 'Funciona com falhas'], nao_funciona: ['😵', 'Não funciona'], nao_testado: ['🤔', 'Não testado'] };
+  var CORE_LIST = [['nativo', 'PICO-8'], ['fake08', 'FAKE-08'], ['retro8', 'Retro8']], CORE_NAME = { nativo: 'PICO-8 nativo', fake08: 'FAKE-08', retro8: 'Retro8' };
+  function setPico8Version(v) {   // "PICO-8 0.2.5g": a versao instalada na VM aparece no nome do emulador
+    var nome = 'PICO-8' + (v ? ' ' + v : '');
+    CORE_LIST[0][1] = nome; CORE_NAME.nativo = nome + ' (oficial)';
+    CORE_NOTE.nativo = 'PICO-8 oficial' + (v ? ', versão ' + v : '') + '. Sem save state.';
+  }
+  var CORE_NOTE = { nativo: 'PICO-8 oficial. Sem save state.', fake08: 'FAKE-08 (código aberto). Tem save state no menu Home; alguns jogos podem rodar diferente.',
+    retro8: 'Retro8 (código aberto, parado desde 2020): só roda jogos mais antigos; nos novos aparece um aviso. Sem save state; som mais simples.' };
+  function compatOf(g, core) { return (g.compat && g.compat[core || g.core || 'nativo']) || { level: 'nao_testado', note: '' }; }   // do emulador escolhido
+  function newCollection(thenAdd) {
+    return PC.askText('Nome da nova coleção', 'text', 'Criar').then(function (v) {
+      if (!v) return null;
+      return api('/api/collections', { method: 'POST', body: { name: v } }).then(function (r) {
+        return (thenAdd ? api('/api/collections/' + r.id + '/games/' + thenAdd, { method: 'PUT' }) : Promise.resolve()).then(loadColls).then(function () { toast('Coleção "' + r.name + '" criada.'); return r; });
+      }).catch(function (x) { toast(x.message); return null; });
+    });
+  }
+  function gameById(id) { for (var i = 0; i < S.games.length; i++) if (S.games[i].id === id) return S.games[i]; return null; }
+  function card(g, rank) {
+    return '<button class="card glass" data-game="' + g.id + '" aria-label="' + esc(g.title) + (rank && g.top ? ', número ' + g.top + ' nos Melhores da Lexaloffle' : '') + '"><img class="cover" loading="lazy" decoding="async" alt="" src="/api/games/' + g.id + '/cover?v=' + (g.v || '') + '">' +
+      (rank && g.top ? '<span class="rank" aria-hidden="true">' + g.top + 'º</span>' : '') +
+      (g.favorite ? '<span class="badge" aria-hidden="true">★</span>' : '') +
+      (window.PicoOffline.isOn(g.id) ? '<span class="obadge" title="Disponível offline" aria-label="Disponível offline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14"/></svg></span>' : '') +
+      (compatOf(g).level !== 'nao_testado' ? '<span class="cbadge" title="' + COMPAT[compatOf(g).level][1] + '" aria-label="' + COMPAT[compatOf(g).level][1] + '">' + COMPAT[compatOf(g).level][0] + '</span>' : '') + '<span class="t">' + esc(g.title) + '</span>' + (g.author ? '<span class="a">' + esc(g.author) + '</span>' : '') + '</button>';
+  }
+  function emptyMsg(t) { return '<div class="empty glass">' + t + '</div>'; }
+
+  /* usado pelos outros arquivos */
+  PC.COMPAT = COMPAT; PC.CORE_LIST = CORE_LIST; PC.CORE_NAME = CORE_NAME; PC.CORE_NOTE = CORE_NOTE; PC.TAGS = TAGS; PC.card = card;
+  PC.compatOf = compatOf; PC.emptyMsg = emptyMsg; PC.gameById = gameById; PC.go = go; PC.loadColls = loadColls; PC.loadGames = loadGames;
+  PC.newCollection = newCollection; PC.onRoute = onRoute; PC.peekUpd = peekUpd; PC.renderAuth = renderAuth; PC.route = route;
+  PC.setPico8Version = setPico8Version; PC.setUpdBadge = setUpdBadge;
+})(window.PC = window.PC || {});

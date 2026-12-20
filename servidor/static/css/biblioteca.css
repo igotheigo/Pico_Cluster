@@ -1,0 +1,78 @@
+/* PicoCluster - lobby e biblioteca: grade de cartoes, selos, filtros (tags, colecoes), compatibilidade, botao Offline, posicao nos Melhores.
+   Parte do estilo (antes tudo num app.css so). Segue APPLE.md e PICOCLUSTER_CHECKLIST.md. A ordem dos arquivos no index.html importa. */
+/* ---------- biblioteca ---------- */
+.toolbar { display: flex; gap: .7rem; align-items: center; flex-wrap: wrap; }
+.toolbar .grow { flex: 1; min-width: 160px; }
+.grid { --min: 160px; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--min), 1fr)); gap: 16px; }
+.grid[data-size=P] { --min: 112px; gap: 12px; } .grid[data-size=G] { --min: 230px; gap: 20px; }
+.card { position: relative; border: 0; padding: 8px 8px 10px; border-radius: var(--r-md); text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 8px; transition: transform .35s var(--spring), box-shadow .35s; }
+.card:hover { transform: translateY(-3px); } .card:active { transform: scale(.975); transition-duration: 110ms; }
+.cover { width: 100%; aspect-ratio: 160 / 205; object-fit: contain; border-radius: 10px; background: #000; display: block;
+  image-rendering: pixelated; image-rendering: crisp-edges; image-rendering: pixelated; }   /* checklist: capa nitida, sem borrao */
+.card .t { font-weight: 600; font-size: .92rem; line-height: 1.25; letter-spacing: -.005em; padding: 0 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.grid[data-size=P] .card .t { font-size: .8rem; }
+.badge { position: absolute; top: 14px; right: 14px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: .8rem; background: rgba(0,0,0,.55); backdrop-filter: blur(8px); color: #ffd60a; }
+.empty { padding: 2.4rem 1.4rem; text-align: center; border-radius: var(--r-lg); color: var(--text2); }
+/* fileiras que rolam de lado: a rolagem corta a sombra, entao a sombra aqui e curta e cabe no respiro (sem faixa cinza atras) */
+.row-scroll { display: grid; grid-auto-flow: column; grid-auto-columns: 148px; gap: 14px; overflow-x: auto; padding: 8px 18px 26px; scroll-snap-type: x proximity;
+  scroll-padding-inline: 18px; margin: -8px -18px -12px; }
+.row-scroll > .glass { box-shadow: 0 4px 14px rgba(20,30,60,.12); }
+.row-scroll .card { scroll-snap-align: start; }
+
+/* ---------- lobby ---------- */
+.hero { display: grid; grid-template-columns: 170px 1fr; gap: 20px; padding: 18px; border-radius: var(--r-lg); align-items: center; }
+.hero .cover { border-radius: 12px; }
+.hero .meta { display: flex; flex-direction: column; gap: .6rem; align-items: flex-start; }
+.eyebrow { font-size: .72rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--text2); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
+.tile { padding: 16px 18px; border-radius: var(--r-md); }
+.tile b { display: block; font-size: 1.7rem; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.tile span { color: var(--text2); font-size: .82rem; }
+@media (max-width: 560px) { .hero { grid-template-columns: 110px 1fr; gap: 14px; } }
+
+@media (hover: none) { .card:hover { transform: none; } }
+/* autor do cartucho (lido de dentro dele): segunda linha, menor e mais leve que o titulo */
+.card .a { font-size: .76rem; line-height: 1.2; color: var(--text2); padding: 0 2px; margin-top: -4px; letter-spacing: .005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grid[data-size=P] .card .a { display: none; }
+.byline { margin-top: .2rem; font-size: .95rem; font-weight: 500; color: var(--text2); }
+
+/* ---------- filtros (tags e colecoes) ---------- */
+.chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; margin: 0 -2px; scrollbar-width: none; align-items: center; flex-wrap: nowrap; }
+.chips::-webkit-scrollbar { display: none; }
+.sheet .chips, .chips.static { flex-wrap: wrap; overflow: visible; }
+.chip { flex: none; border: 1px solid var(--edge); background: var(--fill); color: var(--text2); min-height: 34px; padding: 0 .85rem; border-radius: 999px;
+  font-weight: 600; font-size: .86rem; cursor: pointer; white-space: nowrap; transition: background .25s var(--spring), color .2s, transform 110ms var(--spring); display: inline-flex; align-items: center; gap: .35rem; }
+.chip span { font-weight: 500; opacity: .7; font-variant-numeric: tabular-nums; }
+.chip:active { transform: scale(.96); }
+.chip[aria-pressed=true], .chip.on { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+.chip.add { background: transparent; border-style: dashed; }
+.chip-sep { flex: none; width: 1px; height: 22px; background: var(--edge); margin: 0 2px; }
+.chips.static .chip { cursor: default; min-height: 28px; font-size: .8rem; }
+/* tags automaticas sao etiquetas (informacao), nao botoes selecionados */
+.chips.static .chip.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+
+/* ---------- compatibilidade ---------- */
+.off-btn .bi { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.off-btn[aria-pressed=true] { color: #30d158; }
+.obadge { position: absolute; top: 14px; right: 14px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #34c759; }
+.obadge svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.badge ~ .obadge { top: 46px; }
+.grid[data-size=P] .obadge { width: 22px; height: 22px; top: 12px; right: 12px; } .grid[data-size=P] .badge ~ .obadge { top: 38px; }
+html.rt .obadge { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(0,0,0,.8); }
+.cbadge { position: absolute; top: 14px; left: 14px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: .95rem; background: rgba(0,0,0,.55); backdrop-filter: blur(8px); }
+.grid[data-size=P] .cbadge { width: 22px; height: 22px; font-size: .75rem; top: 12px; left: 12px; }
+.compat-now { display: flex; align-items: center; gap: .75rem; }
+.compat-now .face { font-size: 2rem; line-height: 1; }
+
+/* filtros com respiro abaixo da busca (antes ficavam colados: a margem 0 dos chips anulava o espacamento da pagina) */
+#page > .chips { margin-top: 14px; }
+#page > .chips + #gal { margin-top: 18px; }
+
+/* filtro Melhores (top 50 da Lexaloffle): posicao no ranking no canto do cartao */
+.card .rank { position: absolute; top: 14px; left: 14px; min-width: 30px; height: 28px; padding: 0 8px; border-radius: 999px; display: grid; place-items: center;
+  font-size: .82rem; font-weight: 800; font-variant-numeric: tabular-nums; color: #2a1a00; background: linear-gradient(180deg, #ffe17a, #ffb52e);
+  box-shadow: 0 2px 8px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.6); z-index: 1; }
+.card .rank ~ .cbadge { top: 48px; }
+.grid[data-size=P] .card .rank { top: 12px; left: 12px; height: 22px; min-width: 24px; font-size: .7rem; padding: 0 6px; }
+.grid[data-size=P] .card .rank ~ .cbadge { top: 38px; }
+.top-line { font-size: .9rem; color: var(--text2); } .top-line b { color: var(--text); font-variant-numeric: tabular-nums; }
