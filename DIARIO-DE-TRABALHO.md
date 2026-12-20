@@ -484,3 +484,22 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - Filtro agora tem 9 opcoes (grade de botoes): Nenhum, CRT, So linhas, TV antiga, Suave, Suave HD, LCD, Game Boy, Brilho.
 - e2e: Suave HD arredonda (308 pixels de transicao) sem borrar o resto; TV antiga = vermelho escorre para fora, cantos pretos, chuvisco
   muda. Todas as ideias de filtro da lista foram feitas.
+
+### 2026-12-19 22:32 - Remapear controle fisico + 2 jogadores locais - FEITO (bloco 02d3bb7)
+- MUDANCA DE BASE: o jogo (iframe) nao le mais o controle. O script #pc-bbs do /frame/game.html faz navigator.getGamepads() devolver
+  lista vazia; quem le e o PicoCluster (player.js, PicoPads) a cada quadro e escreve em pico8_buttons[jogador]. Toque = jogador 1.
+  flushBits junta toque + controles; cada fonte solta so o que ela escreveu (P.written). Menu Home aberto: controles nao escrevem.
+- Mapa padrao (W3C "standard"): direcional 12-15 e analogico esquerdo; O = A(0) ou Y(3); X = B(1) ou X(2); Start 9 = bit 64;
+  Select 8, LB 4, RB 5, Home 16. Select+Start (atalho do menu) nao manda Start ao jogo.
+- Remapear: Ajustes > "Controles fisicos" lista os controles conectados (J1, J2, nome), "Configurar botoes" abre um assistente:
+  pede Cima, Baixo, Esquerda, Direita, O, X, Start e (opcionais, com Pular) Select, LB, RB, Home. Vale o que MUDOU em relacao ao
+  controle parado (gatilhos que ficam em -1 nao atrapalham), botao ou eixo; espera soltar entre um e outro. Mapa salvo NESTE
+  aparelho (localStorage pc.padmaps) por modelo de controle (gamepad.id). "Voltar ao padrao" apaga. O Modo TV usa o mesmo mapa.
+  Durante o assistente o controle nao navega (window.__padWizard).
+- 2 jogadores: 1o controle conectado = J1 (pico8_buttons[0]), 2o = J2 ([1]), ate 8. "Trocar jogador 1 e jogador 2" em Ajustes e
+  "Jogadores ... Trocar" no menu Home (ajuste do aparelho swapPlayers).
+- e2e com 2 controles de mentira (um "standard", um "Controle Torto" sem mapa): bits certos no jogo, Start = 64, Select+Start nao
+  pausa, menu bloqueia, J2 escreve em [1], trocar inverte, assistente salva o mapa e o botao 2 vira O so naquele controle.
+- Turbo no controle fisico (checklist pede A, B, Turbo e menu Home): Turbo O = LT (6) e Turbo X = RT (7) no padrao, passos
+  opcionais no assistente; liga e desliga ~10x por segundo. Teclado continua o do proprio PICO-8 (nao remapeado).
+- A CONFIRMAR no aparelho do Igor com controle de verdade (cada navegador/controle numera os botoes de um jeito).

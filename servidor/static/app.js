@@ -769,6 +769,7 @@
   /* ---------- controles fisicos: lista em Ajustes, assistente para configurar botoes, jogadores ---------- */
   var PAD_STEPS = [['up', 'Cima', '▲'], ['down', 'Baixo', '▼'], ['left', 'Esquerda', '◀'], ['right', 'Direita', '▶'],
     ['o', 'Botão 🅾️ (O do PICO-8; confirma nos menus)', 'O'], ['x', 'Botão ❎ (X do PICO-8; volta nos menus)', 'X'],
+    ['ot', 'Turbo 🅾️ (aperta sozinho; LT no padrão)', 'Oᵗ', 1], ['xt', 'Turbo ❎ (aperta sozinho; RT no padrão)', 'Xᵗ', 1],
     ['start', 'Start (pausa)', '▶︎'], ['select', 'Select', '⧉', 1], ['lb', 'LB (aba anterior)', 'LB', 1], ['rb', 'RB (próxima aba)', 'RB', 1], ['home', 'Home', '⌂', 1]];
   function padListHtml() {
     var pads = window.PicoPads.list(), P = window.PicoPlayer;

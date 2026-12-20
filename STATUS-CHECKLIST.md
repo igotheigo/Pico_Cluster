@@ -37,7 +37,7 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Integracao com o BBS da Lexaloffle | FEITO | Loja dentro da aba Busca (Melhores/Novos/busca, Adicionar/Atualizar), permissao por usuario (diario 19:25) |
 | Nome real do jogo lido do cartucho | FEITO | titulo e autor das 2 primeiras linhas do codigo (.p8 e .p8.png, 3 formatos); sem titulo -> nome do arquivo; admin pode renomear (titulo e autor). Falta: ler o nome desenhado no rotulo / consultar o BBS |
 | Backup/exportacao de saves | FEITO | ZIP por usuario (sem WebDAV) |
-| Remapear controle / 2 jogadores locais | FALTA | o HTML do PICO-8 ja aceita varios controles fisicos; nao testado |
+| Remapear controle / 2 jogadores locais | FEITO | assistente em Ajustes (mapa por modelo de controle, neste aparelho); 1o controle = J1, 2o = J2, trocar no menu Home |
 | Toque como mouse / teclado virtual | FEITO | toque=clique, arrastar=segura, segurar=direito; teclado do aparelho manda teclas ao jogo; confirmar escala 0-127 com jogo real |
 | Reduzir transparencia/movimento, pausar efeitos no jogo | FEITO | |
 | Status "Quero jogar" e notas por jogo | FEITO | |

@@ -339,9 +339,9 @@
      controle vira um jogador: o 1o conectado e o jogador 1, o 2o e o jogador 2 (da para trocar). O toque e sempre o jogador 1. */
   var MAP_KEY = 'pc.padmaps';
   var Pads = {
-    KEYS: ['up', 'down', 'left', 'right', 'o', 'x', 'start', 'select', 'lb', 'rb', 'home'],
+    KEYS: ['up', 'down', 'left', 'right', 'o', 'x', 'ot', 'xt', 'start', 'select', 'lb', 'rb', 'home'],
     DEFAULT: { up: [{ b: 12 }, { a: 1, s: -1 }], down: [{ b: 13 }, { a: 1, s: 1 }], left: [{ b: 14 }, { a: 0, s: -1 }], right: [{ b: 15 }, { a: 0, s: 1 }],
-      o: [{ b: 0 }, { b: 3 }], x: [{ b: 1 }, { b: 2 }], start: [{ b: 9 }], select: [{ b: 8 }], lb: [{ b: 4 }], rb: [{ b: 5 }], home: [{ b: 16 }] },
+      o: [{ b: 0 }, { b: 3 }], x: [{ b: 1 }, { b: 2 }], ot: [{ b: 6 }], xt: [{ b: 7 }], start: [{ b: 9 }], select: [{ b: 8 }], lb: [{ b: 4 }], rb: [{ b: 5 }], home: [{ b: 16 }] },
     maps: function () { try { return JSON.parse(localStorage.getItem(MAP_KEY) || '{}') || {}; } catch (e) { return {}; } },
     saveMap: function (id, m) { var all = Pads.maps(); if (m) all[id] = m; else delete all[id]; try { localStorage.setItem(MAP_KEY, JSON.stringify(all)); } catch (e) { /* ok */ } },
     custom: function (gp) { return !!Pads.maps()[gp.id]; },
@@ -374,6 +374,8 @@
       var st = Pads.read(gp), v = 0;
       if (st.left) v |= BTN.L; if (st.right) v |= BTN.R; if (st.up) v |= BTN.U; if (st.down) v |= BTN.D;
       if (st.o) v |= BTN.O; if (st.x) v |= BTN.X;
+      var ph = Math.floor(performance.now() / 50) % 2 === 0;   // turbo no controle (LT/RT no padrao): ~10 vezes por segundo
+      if (st.ot && ph) v |= BTN.O; if (st.xt && ph) v |= BTN.X;
       if (st.start && !(combo && st.select)) v |= BTN.MENU;   // Select+Start e o atalho do menu Home: nao pausa o jogo junto
       bits[slot] = v;
     });

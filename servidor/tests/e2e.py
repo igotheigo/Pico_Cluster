@@ -612,6 +612,11 @@ try:
               "Modo TV: no jogo, direcional e A vao para o jogo pelo PicoCluster (baixo+O = %s) e soltar zera" % v)
         check(frt[0].evaluate("navigator.getGamepads().length") == 0, "o jogo nao le o controle sozinho (quem le e o PicoCluster, com o mapa de botoes)")
         check(hold_read([9]) == 64, "Start do controle = Start do PICO-8 (bit 64)")
+        pt.evaluate("window.__gp.b[6] = true"); seen = set()
+        for _ in range(16):
+            seen.add(frt[0].evaluate("window.pico8_buttons[0]")); pt.wait_for_timeout(23)
+        pt.evaluate("window.__gp.b[6] = false"); pt.wait_for_timeout(120)
+        check(seen == {0, 16} and frt[0].evaluate("window.pico8_buttons[0]") == 0, "LT do controle = turbo O (liga e desliga sozinho) (%s)" % seen)
         pt.evaluate("ks => ks.forEach(k => window.__gp.b[k] = true)", [8, 9]); pt.wait_for_timeout(60)
         combo = frt[0].evaluate("window.pico8_buttons[0]"); pt.wait_for_timeout(110)
         pt.evaluate("ks => ks.forEach(k => window.__gp.b[k] = false)", [8, 9]); pt.wait_for_timeout(400)
@@ -654,10 +659,18 @@ try:
         pt.click("[data-padcfg='1']"); pt.wait_for_selector("#padwiz"); pt.wait_for_timeout(700)
         check(pt.locator("#padwiz .box").is_visible() and "Cima" in pt.inner_text("#padwiz"), "assistente abre pedindo Cima")
         pt.screenshot(path=str(SHOTS / "38-configurar-botoes.png"))
-        def press2(k, hold=110):
-            pt.evaluate("k => window.__gp2.b[k] = true", k); pt.wait_for_timeout(hold); pt.evaluate("k => window.__gp2.b[k] = false", k); pt.wait_for_timeout(110)
-        for k in (12, 13, 14, 15, 2, 0, 9):     # cima, baixo, esquerda, direita, O (no 2), X (no 0), Start
+        def press2(k):   # aperta ate o assistente passar para o proximo passo (no maximo ~1 s) e solta
+            before = pt.inner_text("#padwiz .pw-name")
+            pt.evaluate("k => window.__gp2.b[k] = true", k)
+            for _ in range(40):
+                pt.wait_for_timeout(25)
+                if not pt.locator("#padwiz").count() or pt.inner_text("#padwiz .pw-name") != before:
+                    break
+            pt.evaluate("k => window.__gp2.b[k] = false", k); pt.wait_for_timeout(150)
+        for k in (12, 13, 14, 15, 2, 0):        # cima, baixo, esquerda, direita, O (no 2), X (no 0)
             press2(k)
+        pt.click("#pw-skip"); pt.wait_for_timeout(80); pt.click("#pw-skip"); pt.wait_for_timeout(80)   # turbos: padrao
+        press2(9)                                # Start
         for _ in range(4):
             pt.click("#pw-skip"); pt.wait_for_timeout(80)
         pt.wait_for_timeout(300)
