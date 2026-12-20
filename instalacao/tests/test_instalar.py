@@ -218,3 +218,9 @@ def test_pico8_de_arm_pocketchip(env):
     assert "pico-8_0.2.5g_chip.zip: a versao 0.2.5g ja veio do zip de PC" in out and "Versoes do PICO-8: 0.2.5g 0.2.6b(ARM)" in out
     assert 'P8_ARM: "1"' in (tmp / "pc" / "app" / "docker-compose.yml").read_text()
     assert "exportacao de um cartucho real em cada versao" in out and leftovers(tmp) == []
+
+
+def test_export_falha_em_uma_versao_avisa(env):
+    """Uma versao exporta e a outra nao (ex.: ARM sem o tradutor): avisa ATENCAO e diz qual."""
+    out = run(env, FAKE_EXPPARCIAL="1")
+    assert "ATENCAO" in out and "PRONTO" not in out and "0.2.6b: sem o tradutor" in out, out

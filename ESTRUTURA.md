@@ -7,6 +7,7 @@
 |---|---|
 | `pc/comum.py` | imports, constantes (temas, emuladores...), SQL do banco, codigo injetado nas paginas do jogo, fuso e horario da procura diaria |
 | `pc/banco.py` | conexao com o SQLite e configuracoes guardadas |
+| `pc/pico8.py` | versoes do PICO-8 instaladas (pasta por versao), qual e a padrao (a mais nova), e o comando de cada uma (versao de ARM roda pelo tradutor qemu-arm) |
 | `pc/contas.py` | entrar, sair, primeiro acesso, preferencias, usuario atual e permissoes (`need_user`, `need_admin`...) |
 | `pc/admin.py` | Admin: usuarios, cadastro aberto, status do PICO-8 (com a versao), limpar cache |
 | `pc/biblioteca.py` | ler cartuchos (titulo, autor, tags), lista de jogos, enviar cartuchos, vigia da pasta |

@@ -7,9 +7,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "instalar.sh"
 MUTS = [
-    ("sort -V -k1,1 | tail -1", "sort -k1,1 | head -1"),
+    ("sort -k1,1 -k2,2V", "sort -k1,1r -k2,2V"),                          # PC antes do ARM (mesma versao: fica a de PC)
+    ('if [ -d "$TMP/pico8/$V" ]; then echo', 'if false; then echo'),
+    ('if [ "$K" = chip ]; then echo armhf', 'if false; then echo armhf'),
+    ('        P8_ARM: "$ARM"', '        P8_ARM: "0"'),
+    ("-name 'pico-8_*_chip.zip'", "-name 'pico-8_*_nada.zip'"),
     ('rm -rf "$BASE/data/exports"; echo', ': ; echo'),
-    ('if cmp -s "$BKP8/pico8" "$BASE/pico8/pico8" && cmp', 'if false && cmp'),
+    ('if diff -rq "$BKP8" "$BASE/pico8" > /dev/null 2>&1; then :; else', 'if true; then :; else'),
     ('sha256sum --quiet -c "$TMP/manifest"', 'true'),
     ('if [ "$N" -eq "$M" ]; then :;', 'if true; then :;'),
     ('if [ -z "$RUNNING" ] && ss -ltnH', 'if false && ss -ltnH'),
@@ -20,9 +24,9 @@ MUTS = [
     ('      - "$IP:$PORT:8090"', '      - "$PORT:8090"'),
     ('      - $CARTS:/carts          #', '      - $CARTS:/carts:ro          #'),
     ('    network_mode: bridge', '    restart: always'),
-    ('chmod 755 "$TMP/pico8/pico8"', ':'),
+    ('chmod 755 "$TMP/pico8/$V/pico8"', ':'),
     ('desfazer; exit 1; fi\nOK=0', 'exit 1; fi\nOK=0'),
-    ('if grep -q EXPORT_OK "$TMP/exp.log"; then EXP=1; else EXP=0; fi', 'EXP=1'),
+    ('if grep -q EXPORT_FALHOU "$TMP/exp.log"; then EXP=0; elif', 'if false; then EXP=0; elif'),
     ('&& health; then\n  echo "Nada a fazer', '; then\n  echo "Nada a fazer'),
     ("trap 'rm -rf \"$TMP\"' EXIT", ':'),
 ]

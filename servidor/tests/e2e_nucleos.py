@@ -136,5 +136,33 @@ with navegador() as (pw, br):
     check(not dlg and "não entende este cartucho" in msg, "Retro8 com cartucho novo: aviso no lugar do jogo e nenhuma caixa 'Input' (%s | %s)" % (dlg, msg[:80]))
     menu_open(pf); pf.click("[data-pl=exit]"); pf.wait_for_timeout(600)
     cf.close()
+    # duas versoes do PICO-8 (0.2.5g padrao e 0.2.4): cada jogo escolhe a sua; o mesmo endereco serve a versao escolhida
+    cv = br.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True); pv = cv.new_page(); pv.on("pageerror", lambda e: errors.append(str(e)))
+    login(pv, "igor", "segredo1")
+    pv.goto(URL + "/#/biblioteca"); pv.wait_for_selector(".grid .card"); pv.locator(".card", has_text="Celeste Classic").first.click(); pv.wait_for_selector("#sheet.on")
+    seg = pv.inner_text("[data-coreseg]")
+    check("PICO-8 0.2.5g" in seg and "PICO-8 0.2.4" in seg and pv.locator("[data-coreseg].seg-grade").count() == 1,
+          "as duas versoes do PICO-8 na escolha do emulador, em grade (%s)" % seg.replace("\n", " | "))
+    pv.wait_for_timeout(400); pv.screenshot(path=str(SHOTS / "60-versoes-pico8.png"))
+    pv.click("[data-coreseg] [data-core='p8-0.2.4']"); pv.wait_for_timeout(500)
+    check("versão 0.2.4" in pv.inner_text("#sheet") and "PICO-8 0.2.4" in pv.inner_text("#sh-compat"), "escolher a 0.2.4: nota e compatibilidade dessa versao")
+    def versao_no_jogo():
+        pv.click("#sheet [data-play]")
+        for _ in range(40):
+            fr = [x for x in pv.frames if "/frame/game.html" in x.url]
+            if fr and fr[0].evaluate("typeof pico8_buttons !== 'undefined' && !!document.querySelector('canvas')"):
+                break
+            pv.wait_for_timeout(250)
+        pv.wait_for_timeout(800)
+        return fr[0].evaluate("window.__p8ver || null") if fr else "sem frame"
+    v1 = versao_no_jogo()
+    menu_open(pv); sub = pv.inner_text("#hm-sub")
+    check(v1 == "0.2.4" and "0.2.4" in sub, "o jogo abre exportado pela 0.2.4 e o menu Home diz a versao (%s | %s)" % (v1, sub))
+    pv.click("[data-pl=exit]"); pv.wait_for_selector("#sheet.on"); pv.wait_for_timeout(500)
+    pv.click("[data-coreseg] [data-core=nativo]"); pv.wait_for_timeout(500)
+    v2 = versao_no_jogo()
+    check(v2 is None, "voltando para o padrao, o mesmo endereco ja serve a 0.2.5g (sem copia velha do navegador) (%s)" % v2)
+    menu_open(pv); pv.click("[data-pl=exit]"); pv.wait_for_timeout(500)
+    cv.close()
     check(not [e for e in errors if "favicon" not in e], "sem erros de JS no console (%s)" % [e for e in errors][:3])
 terminar()

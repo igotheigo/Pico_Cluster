@@ -11,6 +11,7 @@ import contextlib
 import http.cookiejar
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -31,6 +32,12 @@ SHOTS.mkdir(parents=True, exist_ok=True)
 base = Path(tempfile.mkdtemp(prefix="pc-e2e-%s-" % PARTE))
 carts, pbin = e2e_fixture.build(base)
 (pbin / "VERSAO.txt").write_text("0.2.5g\n")   # o instalador grava a versao tirada do nome do zip
+# uma segunda versao, mais velha (formato do instalador: pasta por versao): aparece como "PICO-8 0.2.4" na escolha do emulador
+_v2 = pbin / "0.2.4"; _v2.mkdir()
+for _f in ("pico8", "pico8.dat", "game.html.tpl"):
+    shutil.copy2(pbin / _f, _v2 / _f)
+(_v2 / "game.js.tpl").write_text((pbin / "game.js.tpl").read_text() + "\nwindow.__p8ver = '0.2.4';\n")
+(_v2 / "ARQ").write_text("amd64\n")
 PORT = 8791 + (PARTES.index(PARTE) if PARTE in PARTES else 20)
 BBS_PORT = e2e_fixture.fake_bbs(base / "bbs")      # "Lexaloffle" de mentira para a Loja (listas, miniaturas, cartuchos)
 env = dict(os.environ, PICO_BBS_SITE="http://127.0.0.1:%d" % BBS_PORT, PICO_BBS_CARTS="http://127.0.0.1:%d/carts" % BBS_PORT,

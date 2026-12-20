@@ -838,3 +838,28 @@ o que fez, como, problemas, próximo passo) e faça commit.
   do jogo continua, chave em Ajustes desliga, navegador comum nao entra sozinho).
 - Bloco 1774b20: instalador 20 OK; tarball conferido (TODOS OK).
 - 17:24 Igor: saves entre o PICO-8 nativo e o FAKE-08 funcionando (jogo real). Checklist: item do save entre nucleos marcado [x]. Retro8 ele nao conseguiu testar; FAKE-08 <-> Retro8 segue coberto pelo teste automatico.
+
+### 2026-12-20 18:20 - Igor: fazer rodar o PICO-8 do PocketCHIP (0.2.6b_chip) na VM; varias versoes lado a lado
+- O zip _chip e o PICO-8 para ARM 32 bits (armhf), ligado so a biblioteca C. Roda no PC pelo tradutor qemu-arm
+  (qemu-arm -L /usr/arm-linux-gnueabihf), e so e preciso na hora de EXPORTAR (depois quem roda e o navegador).
+  Testado aqui com o arquivo real do Igor: exporta em ~0,5 s; os 14 jogos de teste exportam; 12 rodam no navegador
+  (a tela de boot diz "PICO-8 0.2.6B"); 2 pedem a 0.2.7 (ex.: advent2026 usa rrect, que nao existe na 0.2.6b).
+  As copias de trabalho do PICO-8 (descompactado e jogos exportados) foram apagadas daqui ao terminar; nada foi para o Git.
+- Igor mandou tambem o 0.2.6 (sem b), achando que o b era beta: no PICO-8 a letra e correcao posterior (0.2.6 = 16/01/2024,
+  0.2.6b = 27/02/2024). Seguimos com a 0.2.6b.
+- Servidor: pc/pico8.py (nova parte, registrada logo depois do banco): versoes() le BIN/<versao>/ (pico8, pico8.dat, ARQ)
+  e o formato antigo BIN/pico8 + VERSAO.txt; a mais nova e o "nativo"; as outras sao "p8-<versao>" no emulador do jogo;
+  comando() poe o qemu-arm na frente quando ARQ = armhf. Exportacoes em data/exports/<versao>/<jogo>.
+  /frame/game.html e /frame/game.js servem a versao escolhida pelo usuario para aquele jogo (mesmo endereco: offline e
+  IndexedDB nao mudam); game.js com max-age 0 (o navegador confere e baixa de novo se trocou de versao).
+  /api/state manda pico8_versions; /api/admin/status lista as versoes (ARM, sem tradutor).
+- Tela: a escolha do emulador lista "PICO-8 0.2.6b", "PICO-8 0.2.5g", FAKE-08, Retro8 (com mais de 3 opcoes vira grade, como o
+  filtro); nota da versao de ARM; menu Home mostra a versao usada. p8-<versao> conta como PICO-8 oficial no jogador e no offline.
+- Instalador: pega TODOS os pico-8_*_amd64.zip e pico-8_*_chip.zip (sem repetir; mesma versao em PC e ARM fica a de PC),
+  uma pasta por versao em /root/picocluster/pico8/; P8_ARM=1 no docker-compose quando ha versao de ARM -> o Dockerfile
+  instala qemu-user + libc6-armhf-cross (se falhar, tenta qemu-user-static). Teste final exporta um cartucho com CADA versao
+  (o roteiro desse teste rodou aqui com o binario real: EXPORT_OK 0.2.6b).
+  NAO testado aqui: o docker build de verdade (sem Docker nesta maquina). Se o apt falhar no build, o instalador desfaz.
+- Testes: API 71 OK (novo: varias versoes, ARM com qemu falso, cada usuario a sua, conteudo novo apaga as de todas);
+  e2e 274 OK (novo no nucleos: duas versoes na escolha, jogo abre pela escolhida, volta ao padrao sem copia velha);
+  instalador 22 OK (novos: zip de ARM, mesma versao PC+ARM, falha em uma versao avisa); mutacoes do instalador 22/22 pegas.
