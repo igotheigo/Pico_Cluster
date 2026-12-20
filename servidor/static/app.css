@@ -12,7 +12,8 @@ html[data-theme="branco"] {
   --bg1: #eef1f7; --bg2: #dfe6f3; --text: #1c1c1e; --text2: rgba(60,60,67,.68); --text3: rgba(60,60,67,.42);
   --glass: rgba(255,255,255,.62); --glass-strong: rgba(255,255,255,.82); --glass-line: rgba(255,255,255,.7);
   --edge: rgba(0,0,0,.08); --shadow: 0 10px 40px rgba(30,40,80,.14); --accent: #0a84ff; --accent-text: #fff;
-  --fill: rgba(120,120,128,.12); --scrim: rgba(20,24,40,.32); color-scheme: light;
+  --fill: rgba(120,120,128,.12); --scrim: rgba(20,24,40,.32);
+  color-scheme: light dark;   /* a RAIZ diz que aceita escuro: assim o "modo escuro forcado" do Chrome/Brave do celular nao pinta o tema de cinza */
 }
 html[data-theme="preto"] {
   --bg1: #050507; --bg2: #121217; --text: #f5f5f7; --text2: rgba(235,235,245,.66); --text3: rgba(235,235,245,.38);
@@ -26,6 +27,20 @@ html[data-theme="picocluster"] {
   --edge: rgba(120,160,255,.14); --shadow: 0 14px 50px rgba(0,0,10,.6), 0 0 40px rgba(41,120,255,.08);
   --accent: #29adff; --accent-text: #021224; --fill: rgba(90,120,255,.2); --scrim: rgba(0,0,12,.55); color-scheme: dark;
 }
+/* Candy: doces rosa e branco, coracoes caindo. Claro; a raiz aceita escuro so para o modo escuro forcado do celular nao acinzentar. */
+html[data-theme="candy"] {
+  --bg1: #fff3f8; --bg2: #ffe0ec; --text: #3d0f2a; --text2: rgba(92,30,66,.74); --text3: rgba(92,30,66,.46);
+  --glass: rgba(255,255,255,.66); --glass-strong: rgba(255,250,252,.9); --glass-line: rgba(255,255,255,.88);
+  --edge: rgba(160,20,90,.12); --shadow: 0 10px 36px rgba(200,40,110,.18); --accent: #f0367f; --accent-text: #fff;
+  --fill: rgba(240,54,127,.11); --scrim: rgba(80,10,45,.3); color-scheme: light dark;
+}
+/* Sun: por do sol entre nuvens. Escuro em cima (roxo) e quente embaixo (laranja/dourado), texto claro. */
+html[data-theme="sun"] {
+  --bg1: #120a2a; --bg2: #2d1450; --text: #fff6ee; --text2: rgba(255,232,220,.8); --text3: rgba(255,232,220,.5);
+  --glass: rgba(48,18,52,.46); --glass-strong: rgba(40,14,44,.88); --glass-line: rgba(255,200,170,.22);
+  --edge: rgba(255,200,170,.14); --shadow: 0 14px 46px rgba(30,5,30,.45); --accent: #ff8a3d; --accent-text: #2a0d00;
+  --fill: rgba(255,170,120,.18); --scrim: rgba(20,5,25,.5); color-scheme: dark;
+}
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html { background: var(--bg1); }
 body {
@@ -38,6 +53,22 @@ body {
 #stars { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: 0; transition: opacity .6s var(--spring); }
 html[data-theme="picocluster"] #stars { opacity: 1; }
 html.playing #stars { display: none; }   /* com reduzir movimento as estrelas ficam paradas (app.js), nao somem */
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: 0; transition: opacity .6s var(--spring); }
+html[data-theme="candy"] #scene, html[data-theme="sun"] #scene { opacity: 1; }
+html.playing #scene { display: none; }
+html[data-theme="candy"] body {   /* listras de bala rosa e branca, suaves para nao brigar com o texto */
+  background: radial-gradient(900px 600px at 15% -5%, rgba(255,255,255,.85), transparent 60%),
+              radial-gradient(800px 600px at 100% 100%, rgba(255,160,200,.45), transparent 60%),
+              radial-gradient(circle at 25% 25%, rgba(255,255,255,.9) 0 3px, transparent 4px) 0 0 / 68px 68px,
+              repeating-linear-gradient(135deg, #ffd9e8 0 34px, #fff8fb 34px 68px);
+  background-attachment: fixed;
+}
+html[data-theme="sun"] body {      /* ceu do entardecer: o sol e as nuvens sao desenhados no #scene */
+  background: linear-gradient(180deg, #120a2a 0%, #2a1250 22%, #5a1d62 42%, #a8345f 60%, #e2643f 76%, #ff9e4a 86%, #ffcd78 94%, #ffe3a0 100%);
+  background-attachment: fixed;
+}
+html[data-theme="sun"] #page h1, html[data-theme="sun"] #page > h2, html[data-theme="sun"] .sec-head h2, html[data-theme="sun"] .eyebrow,
+html[data-theme="sun"] .loja-head p { text-shadow: 0 1px 14px rgba(50,8,40,.55); }
 #app { position: relative; z-index: 1; }
 h1, h2, h3 { margin: 0; font-optical-sizing: auto; }
 h1 { font-size: clamp(1.9rem, 5vw, 2.8rem); line-height: 1.05; letter-spacing: -.025em; font-weight: 700; }
@@ -133,7 +164,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .row-scroll { display: grid; grid-auto-flow: column; grid-auto-columns: 148px; gap: 14px; overflow-x: auto; padding: 8px 18px 26px; scroll-snap-type: x proximity;
   scroll-padding-inline: 18px; margin: -8px -18px -12px; }
 .row-scroll > .glass { box-shadow: 0 4px 14px rgba(20,30,60,.12); }
-html[data-theme="preto"] .row-scroll > .glass, html[data-theme="picocluster"] .row-scroll > .glass { box-shadow: 0 4px 16px rgba(0,0,0,.45); }
+html[data-theme="preto"] .row-scroll > .glass, html[data-theme="picocluster"] .row-scroll > .glass, html[data-theme="sun"] .row-scroll > .glass { box-shadow: 0 4px 16px rgba(0,0,0,.45); }
+html[data-theme="candy"] .row-scroll > .glass { box-shadow: 0 4px 14px rgba(200,40,110,.16); }
 .row-scroll .card { scroll-snap-align: start; }
 
 /* ---------- lobby ---------- */
@@ -168,6 +200,8 @@ html[data-theme="preto"] .row-scroll > .glass, html[data-theme="picocluster"] .r
 .swatch:active { transform: scale(.96); } .swatch[aria-pressed=true] { border-color: var(--accent); }
 .swatch i { display: block; height: 44px; border-radius: 10px; margin-bottom: 5px; }
 .sw-branco i { background: linear-gradient(135deg, #fff, #dfe6f3); } .sw-preto i { background: linear-gradient(135deg, #1b1b20, #000); }
+.sw-candy i { background: radial-gradient(circle at 70% 38%, #f0367f 0 4px, transparent 5px), repeating-linear-gradient(135deg, #ffc9de 0 6px, #fff7fb 6px 12px); }
+.sw-sun i { background: radial-gradient(circle at 60% 78%, #fff1b8 0 6px, #ffb04a 7px, transparent 13px), linear-gradient(180deg, #2a1250, #a8345f 55%, #ff9e4a 85%, #ffcd78); }
 .sw-picocluster i { background: radial-gradient(circle at 30% 40%, #29adff 0 3px, transparent 4px), radial-gradient(circle at 70% 60%, #ff004d 0 3px, transparent 4px), linear-gradient(135deg, #0a0d1f, #000); }
 #toast { position: fixed; z-index: 90; left: 50%; bottom: calc(var(--safe-b) + 92px); transform: translate(-50%, 20px); opacity: 0; pointer-events: none; padding: .7rem 1.1rem; border-radius: 999px; background: var(--glass-strong); border: 1px solid var(--glass-line); box-shadow: var(--shadow); font-weight: 600; font-size: .9rem; transition: transform .4s var(--spring), opacity .3s; max-width: calc(100% - 32px); text-align: center; }
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
@@ -434,3 +468,16 @@ html.rm .spin { animation: none; border-top-color: var(--accent); }
 .upd-ok { margin: -6px 0 0; color: var(--text2); }
 .linkbtn { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); cursor: pointer; }
 .linkbtn:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 2px; border-radius: 4px; }
+
+/* controle deslizante proprio (estilo iOS): trilho fino com a parte cheia na cor de destaque e bolinha branca.
+   Nao depende do tema do sistema (antes ficava escuro no tema Branco com o celular no modo escuro). --p vem do app.js */
+input[type=range] { -webkit-appearance: none; appearance: none; height: 30px; background: transparent; cursor: pointer; accent-color: var(--accent); }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px;
+  background: linear-gradient(var(--accent), var(--accent)) 0 / var(--p, 50%) 100% no-repeat, color-mix(in srgb, var(--text) 18%, transparent); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -11px; border-radius: 50%; background: #fff;
+  box-shadow: 0 2px 7px rgba(0,0,0,.28), 0 0 0 .5px rgba(0,0,0,.08); transition: transform .2s var(--spring); }
+input[type=range]:active::-webkit-slider-thumb { transform: scale(1.1); }
+input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--text) 18%, transparent); }
+input[type=range]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
+input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 2px 7px rgba(0,0,0,.28); }
+input[type=range]:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 4px; border-radius: 8px; }

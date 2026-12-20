@@ -294,11 +294,11 @@ try:
         check("Sofa" in page.inner_text("#page") and "galera" not in page.inner_text("#page"), "renomear colecao")
         page.click("[data-coldel]"); page.click("#cf-ok"); page.wait_for_timeout(500)
         check("Nenhuma coleção ainda" in page.inner_text("#page"), "apagar colecao (com confirmacao)")
-        for t in ("branco", "picocluster", "preto"):
+        for t in ("branco", "picocluster", "candy", "sun", "preto"):
             page.click("[data-pick=%s]" % t); page.wait_for_timeout(700)
             check(page.evaluate("document.documentElement.dataset.theme") == t, "tema %s aplicado" % t)
             page.screenshot(path=str(SHOTS / ("08-ajustes-%s.png" % t)))
-        for t in ("branco", "picocluster"):
+        for t in ("branco", "picocluster", "candy", "sun"):
             page.click("[data-pick=%s]" % t); page.wait_for_timeout(600)
             page.goto(URL + "/#/biblioteca"); page.wait_for_selector(".grid .card"); page.wait_for_timeout(500)
             page.screenshot(path=str(SHOTS / ("09-biblioteca-%s.png" % t)))
@@ -323,7 +323,38 @@ try:
         page.screenshot(path=str(SHOTS / "15-estrelas-paradas.png"))
         page.click("label:has(#rm)"); page.wait_for_timeout(300)
         page.goto(URL + "/#/ajustes"); page.wait_for_selector("#themes")
-        page.click("[data-pick=preto]")
+        # temas Candy e Sun: cena animada no #scene, para no jogo/aba oculta, parada (mas visivel) com Reduzir movimento
+        litS = lit.replace("'stars'", "'scene'")
+        for t in ("candy", "sun"):
+            page.click("[data-pick=%s]" % t); page.wait_for_timeout(900)
+            st = page.evaluate("window.__scene.state()"); n = page.evaluate(litS)
+            check(st["tema"] == t and st["animando"] and st["itens"] >= 6 and n > 2000, "tema %s: cena desenhada e animando (%s, %d px)" % (t, st, n))
+            check(page.evaluate("getComputedStyle(document.getElementById('stars')).opacity") == "0", "tema %s nao mostra as estrelas" % t)
+            mvS = page.evaluate("""() => new Promise(r => { const a = window.__scene.pos(); setTimeout(() => { const b = window.__scene.pos();
+                r(a.filter((p, i) => Math.hypot(b[i][0] - p[0], b[i][1] - p[1]) > 4).length / a.length); }, 1000); })""")
+            check(mvS == 1, "tema %s: tudo se move (%s)" % (t, mvS))
+        sun = page.evaluate("window.__scene.state().sol")
+        cross = page.evaluate("""() => { const s = window.__scene.state().sol; return window.__scene.pos().filter(c => c[1] < s[1] + s[2] && c[1] + c[3] > s[1] - s[2]).length; }""")
+        check(sun and cross >= 2, "tema Sun: nuvens na altura do sol (vao passar na frente dele) (%s nuvens)" % cross)
+        page.goto(URL + "/#/ajustes"); page.wait_for_selector("#rm"); page.click("label:has(#rm)"); page.wait_for_timeout(500)
+        a = page.evaluate(litS); page.wait_for_timeout(500); b = page.evaluate(litS)
+        check(not page.evaluate("window.__scene.state()")["animando"] and a > 2000 and a == b, "Sun com Reduzir movimento: parado e visivel")
+        page.click("label:has(#rm)"); page.wait_for_timeout(300)
+        page.click("[data-pick=preto]"); page.wait_for_timeout(1000)
+        check(page.evaluate("getComputedStyle(document.getElementById('scene')).opacity") == "0" and not page.evaluate("window.__scene.state()")["animando"], "tema Preto desliga a cena")
+        # tema Branco no celular com "modo escuro forcado" do navegador (Chrome/Brave): continua branco
+        brd = pw.chromium.launch(args=["--blink-settings=forceDarkModeEnabled=true"])
+        cd_ = brd.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, color_scheme="dark")
+        pd = cd_.new_page(); login(pd, "igor", "segredo1")
+        for t in ("branco", "candy"):
+            pd.evaluate("fetch('/api/me/prefs',{method:'PUT',headers:{'X-PC':'1','Content-Type':'application/json'},body:JSON.stringify({theme:'%s'})})" % t)
+            pd.goto(URL + "/#/ajustes"); pd.reload(); pd.wait_for_selector("#themes"); pd.wait_for_timeout(800)
+            pd.screenshot(path=str(SHOTS / ("16-%s-modo-escuro-forcado.png" % t)))
+            from PIL import Image
+            px = Image.open(str(SHOTS / ("16-%s-modo-escuro-forcado.png" % t))).convert("RGB").getpixel((6, 420))
+            check(min(px) > 200, "tema %s com modo escuro forcado do celular continua claro (pixel %s)" % (t, px))
+        pd.evaluate("fetch('/api/me/prefs',{method:'PUT',headers:{'X-PC':'1','Content-Type':'application/json'},body:JSON.stringify({theme:'preto'})})")
+        brd.close()
         # celular: retrato e paisagem com toque
         for name, vp in (("retrato", {"width": 390, "height": 844}), ("paisagem", {"width": 844, "height": 390})):
             cm = br.new_context(viewport=vp, device_scale_factor=2, has_touch=True, is_mobile=True)
