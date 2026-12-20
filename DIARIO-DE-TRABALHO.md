@@ -419,3 +419,16 @@ o que fez, como, problemas, próximo passo) e faça commit.
   movimento ficam parados e visiveis. Server THEMES ganhou candy e sun.
 - e2e: temas aplicados; cena animando e tudo se movendo; nuvens na altura do sol; parado com Reduzir movimento; Preto desliga;
   Branco e Candy continuam claros com modo escuro forcado. Instalador fixado em 7e2a6e9.
+
+### 2026-12-19 21:25 - Botao Start de verdade - FEITO (bloco 2dc9571)
+- Igor: o "pausar" do canto superior direito na verdade e o Start do PICO-8 (bit 64), e alguns jogos precisam dele para passar
+  do menu. Pediu: tirar do canto e virar botao de verdade, branco com seta para a direita (como o Start da PlayStation), perto de
+  A e B (mao direita).
+- Feito: removido o botao ❚❚ do HUD (no retrato o Home ficou sozinho, centralizado embaixo). Novo .btnst dentro da caixa de A/B:
+  pilula 58x28 (escala com o tamanho dos controles) com triangulo para a direita e a legenda START, no canto de cima a esquerda
+  (espaco livre entre B e A). Estilo Transparente: borda e seta brancas com brilho (resina). Translucido: vidro branco fosco com
+  seta cinza escura. Com "A, B + turbo" sobe para cima da caixa, no meio. Funciona como A/B: SEGURA o bit 64 enquanto o dedo esta
+  nele (jogos que leem btn(6) e o menu de pausa), afunda ao apertar, vibra.
+- e2e (retrato e paisagem): sem botao de pausa no canto; Start do lado direito sem encostar em A/B/turbo; segura 64 e solta zera;
+  nao fica em cima do jogo na paisagem. Instalador fixado em 2dc9571.
+- PENDENTE ainda: Into Ruins precisa do PICO-8 0.2.7 (subir pico-8_0.2.7_amd64.zip em /root/media e rodar o bloco).
