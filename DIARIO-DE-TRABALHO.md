@@ -485,7 +485,7 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - e2e: Suave HD arredonda (308 pixels de transicao) sem borrar o resto; TV antiga = vermelho escorre para fora, cantos pretos, chuvisco
   muda. Todas as ideias de filtro da lista foram feitas.
 
-### 2026-12-19 22:32 - Remapear controle fisico + 2 jogadores locais - FEITO (bloco 02d3bb7)
+### 2026-12-19 22:32 - Remapear controle fisico + 2 jogadores locais - FEITO (bloco a88b65c)
 - MUDANCA DE BASE: o jogo (iframe) nao le mais o controle. O script #pc-bbs do /frame/game.html faz navigator.getGamepads() devolver
   lista vazia; quem le e o PicoCluster (player.js, PicoPads) a cada quadro e escreve em pico8_buttons[jogador]. Toque = jogador 1.
   flushBits junta toque + controles; cada fonte solta so o que ela escreveu (P.written). Menu Home aberto: controles nao escrevem.
