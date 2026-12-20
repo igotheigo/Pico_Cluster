@@ -444,3 +444,16 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - Testes: unitarios nunca falam com o site real (bbs._get trocado); 2 novos (top 50, Lexaloffle fora do ar). e2e: chip com 2 jogos,
   ordem e selos, linha na tela do jogo. Instalador fixado em 4ee0016.
 - Loja COMPLETA (partes 1 e 2). Pendente: Into Ruins precisa do PICO-8 0.2.7; vibracao; cobrar teste de mouse/teclado; filtros novos.
+
+### 2026-12-19 21:48 - Filtros LCD de portatil e Game Boy verde - FEITO (bloco 5b09a16)
+- Igor pediu os dois e sugeriu 8 tons no Game Boy em vez de 4. Concordei: com 4 tons, 4 cores do PICO-8 cairiam em cada tom
+  (pela claridade L*, marrom, verde-escuro, lilas e vermelho viram a mesma coisa).
+- Game Boy (FS_GB): 8 tons de verde (#0f380f ... #cadc9f, a partir da paleta classica do DMG). Cada tom recebe EXATAMENTE 2 cores do
+  PICO-8, as de claridade (L* CIELAB) mais parecida: preto+azul-escuro, roxo+cinza, marrom+verde-escuro, lilas+vermelho,
+  rosa+azul, laranja+cinza-claro, verde+pessego, amarelo+branco. As 16 cores secretas vao para o tom de claridade mais proxima.
+  O shader acha a cor mais proxima entre as 32 e pinta o tom; grade bem leve entre os pixels.
+- LCD (FS_GHOST + FS_LCD): passo 1 em 128x128 mistura com o quadro anterior (42%) usando duas imagens que se revezam = rastro
+  que some em poucos quadros; passo 2 na tela: grade escura de ~1 px entre os pixels e cores um pouco lavadas/quentes.
+- Ajustes e menu Home: opcoes LCD e Game Boy. Controle segmentado mais compacto no celular (5 opcoes cabem).
+- e2e: as 16 cores viram o tom certo e sao 8 tons diferentes; LCD tem grade (borda 141 x meio 242) e rastro (242, 109, 53, 30 ... 13).
+- Se algum jogo ficar confuso no Game Boy (duas cores importantes no mesmo tom), da para fazer uma variante de 16 tons.
