@@ -1143,7 +1143,7 @@ def test_pwa_manifest_and_sw(env):
     m = anon.get("/manifest.webmanifest")
     assert m.status_code == 200 and m.mimetype == "application/manifest+json"
     j = m.get_json(force=True)
-    assert j["display"] == "standalone" and j["start_url"].startswith("/") and {"192x192", "512x512"} <= {i["sizes"] for i in j["icons"]}
+    assert j["display"] == "fullscreen" and j["display_override"][-1] == "standalone" and j["start_url"].startswith("/") and {"192x192", "512x512"} <= {i["sizes"] for i in j["icons"]}
     assert any(i.get("purpose") == "maskable" for i in j["icons"])
     for i in j["icons"]:
         r = anon.get(i["src"]); assert r.status_code == 200 and r.data[:8] == b"\x89PNG\r\n\x1a\n"

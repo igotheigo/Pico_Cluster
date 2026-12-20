@@ -4,7 +4,7 @@
   'use strict';
   var BTN = { L: 1, R: 2, U: 4, D: 8, O: 16, X: 32, MENU: 64 };
   var DEV_KEY = 'pc.dev';
-  var DEFAULT_DEV = { ctl: 'auto', style: 'transparente', scale: 1, opacity: 0.9, swap: false, haptic: true, hapticMs: 30, awake: true, stick: 'dpad', turbo: 'off', menuKey: 'select_start', filter: 'none', swapPlayers: false };
+  var DEFAULT_DEV = { ctl: 'auto', style: 'transparente', scale: 1, opacity: 0.9, swap: false, haptic: true, hapticMs: 30, awake: true, autoFull: true, stick: 'dpad', turbo: 'off', menuKey: 'select_start', filter: 'none', swapPlayers: false };
 
   function loadDev() {
     try { return Object.assign({}, DEFAULT_DEV, JSON.parse(localStorage.getItem(DEV_KEY) || '{}')); } catch (e) { return Object.assign({}, DEFAULT_DEV); }
@@ -495,7 +495,7 @@
       var el = stage(); el.classList.remove('on');
       var f = el.querySelector('iframe'); f.onload = null; f.src = 'about:blank';
       document.documentElement.classList.remove('playing', 'nopad');
-      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
+      if (document.fullscreenElement && document.exitFullscreen && !FS.want()) document.exitFullscreen().catch(function () {});   // app instalado: continua em tela cheia
       if (P.onExit) P.onExit();
     });
   };
@@ -693,9 +693,27 @@
     var got = window.PicoFilters.set(P.on ? P.dev.filter : 'none', el.querySelector('canvas.fx'), function (msg) { if (P.toast) P.toast(msg); });
     if (P.on && got !== P.dev.filter) { P.dev.filter = got; saveDev(P.dev); }
   };
+  /* Tela cheia: no app instalado entra sozinha no 1o toque (pedido do Igor), sem a barra do celular. O navegador so deixa
+     entrar em tela cheia depois de um toque, por isso nao da para ser ja na abertura. Sair pelo botao "Tela cheia" do menu
+     Home vale ate fechar o app; o gesto de voltar do Android tambem sai, e o proximo toque volta. */
+  var FS = {
+    installed: ['standalone', 'minimal-ui', 'fullscreen'].some(function (m) { return matchMedia('(display-mode: ' + m + ')').matches; }) || navigator.standalone === true,
+    off: false,
+    want: function () { return FS.installed && P.dev.autoFull !== false && !FS.off; },
+    enter: function () {
+      var d = document.documentElement;
+      if (document.fullscreenElement || !d.requestFullscreen) return;
+      if (matchMedia('(display-mode: fullscreen)').matches) return;   // o sistema ja abriu em tela cheia (manifesto)
+      d.requestFullscreen({ navigationUI: 'hide' }).catch(function () { /* navegador recusou: segue normal */ });
+    }
+  };
+  document.addEventListener('pointerdown', function () { if (FS.want()) FS.enter(); }, true);
+  P.installed = function () { return FS.installed; };
   P.fullscreen = function () {
-    var el = stage();
-    if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(function () {});
+    if (document.fullscreenElement) { FS.off = true; document.exitFullscreen().catch(function () {}); return; }
+    FS.off = false;
+    var d = document.documentElement;
+    if (d.requestFullscreen) d.requestFullscreen({ navigationUI: 'hide' }).catch(function () {});
   };
   P.wire = function () { wireControls(stage()); wireMouse(stage()); wireKeyboard(stage()); };
   P.awakeMode = function () { return Awake.mode; };

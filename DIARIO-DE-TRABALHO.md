@@ -824,3 +824,15 @@ o que fez, como, problemas, próximo passo) e faça commit.
   os 5 a mais sao o "sem erros de JS" de cada parte.
 - ESTRUTURA.md com o servidor e os testes.
 - Bloco 054aafa (etapa 2, 59 arquivos): instalador 20 OK; tarball do GitHub conferido (59 = 59, TODOS OK); o app sobe so com os arquivos que o Dockerfile copia (simulado: healthz, pagina e app/nucleo.js = 200). PROXIMO: Igor instalar e usar normalmente.
+
+### 2026-12-20 16:20 - Igor: app instalado em tela cheia direto, sem ir no botao do jogo
+- manifest: "display": "fullscreen" + "display_override": ["fullscreen", "standalone"] (Chrome/Android aplica no app
+  instalado quando atualiza o manifesto; pode levar ate um dia ou pedir reinstalar). Funciona ja, sem reinstalar:
+- player.js: no app instalado (display-mode standalone/minimal-ui/fullscreen, guardado na abertura), o 1o toque em qualquer
+  lugar pede tela cheia da pagina inteira (document.documentElement, navigationUI hide). O navegador exige um toque: nao da
+  para ser na abertura. Gesto de voltar sai; o proximo toque volta. Sair pelo botao "Tela cheia" do menu Home vale ate fechar
+  o app. Sair do jogo nao tira mais da tela cheia no app instalado. No navegador comum, nada muda.
+- O botao "Tela cheia" do menu Home agora usa a pagina inteira (antes so a area do jogo): avisos e janelas aparecem por cima.
+- Ajustes (neste aparelho): "Tela cheia no app instalado", ligada por padrao.
+- Testes: API 70 OK; e2e 270 OK / 0 FALHA (novos no offline: toque entra, gesto de voltar sai e o toque seguinte volta, sair
+  do jogo continua, chave em Ajustes desliga, navegador comum nao entra sozinho).
