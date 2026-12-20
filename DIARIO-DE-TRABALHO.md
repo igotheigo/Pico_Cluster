@@ -709,3 +709,5 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - e2e agora apaga a copia da conta antes de ligar a chave (como no celular) e abre pelo #/lobby; e testa o caso
   "abriu uma vez com internet com jogos ja marcados".
 - e2e 242 OK / 0 FALHA.
+- Bloco 09e4ead (29 arquivos): instalador 20 OK; tarball conferido (TODOS OK).
+- PROXIMO: Igor rodar o bloco, abrir o app UMA vez com internet (guarda a conta), depois modo aviao e abrir de novo.
