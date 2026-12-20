@@ -801,3 +801,4 @@ o que fez, como, problemas, próximo passo) e faça commit.
   selo da aba nao recebe foco). Retrato: IGUAL.
 - index.html e sw.js (CASCA, pc-casca-v3) com os arquivos novos. ESTRUTURA.md novo (onde fica cada coisa e as regras).
 - e2e 258 OK / 0 FALHA com os arquivos separados (inclui abrir sem internet com a CASCA nova).
+- Bloco a854e92 (etapa 1): instalador 20 OK; tarball conferido (TODOS OK). PROXIMO: etapa 2 (app.py e testes por partes).
