@@ -9,6 +9,14 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app import create_app  # noqa: E402
+import bbs as _bbs_mod  # noqa: E402
+
+
+def _sem_internet(url):
+    raise IOError("testes nao acessam a Lexaloffle de verdade")
+
+
+_bbs_mod._get = _sem_internet      # nenhum teste fala com o site real (o ranking "Melhores" busca sozinho em segundo plano)
 
 H = {"X-PC": "1"}
 
@@ -1019,3 +1027,40 @@ def test_store_updates_survive_restart(env):
     c2 = app2.test_client()
     c2.post("/api/login", json={"username": "igor", "password": "segredo1"}, headers=H)
     assert [x["lid_new"] for x in c2.get("/api/store/updates").get_json()["items"]] == ["driftmania-9"]   # lido do arquivo, sem procurar
+
+
+def test_top50_filter(env):
+    from test_bbs import lister_html, row
+    import bbs as _b
+    app, c, tmp = env
+    calls = []
+    p1 = [row(str(i), i, "Jogo %d" % i, "/bbs/thumbs/pico8_jogo%d-1.png" % i, "x") for i in range(30)]
+    p1[1] = row("1", 1, "Driftmania", "/bbs/thumbs/pico8_driftmania-6.png", "mot")          # mesmo nome-base, outra versao
+    p2 = [row(str(i), i, "Outro %d" % i, "/bbs/thumbs/pico8_outro%d-1.png" % i, "x") for i in range(30)]
+    p2[9] = row("9", 9, "Celeste Classic", "/bbs/thumbs/pico8_celeste_x-1.png", "maddy")    # rank 40: pelo titulo
+    p2[24] = row("24", 24, "Pico Racer", "/bbs/thumbs/pico8_1234567.png", "zep")            # rank 55: fora do top 50
+
+    def fake(url):
+        calls.append(url)
+        return lister_html(p2 if "page=2" in url else p1).encode()
+    _b._cache.clear()
+    app.config.update(BBS_FETCH=fake, TOP_SYNC=True)
+    setup_admin(c)
+    j = c.get("/api/games").get_json()
+    tops = {g["title"]: g["top"] for g in j["games"] if g["top"]}
+    assert tops == {"Driftmania 5": 2, "Celeste Classic": 40}, tops
+    assert j["top"]["checked_at"] > 0 and (tmp / "data" / "melhores.json").is_file()
+    assert len([u for u in calls if "orderby=featured" in u]) == 2                  # so 2 paginas (50 primeiros)
+    n = len(calls); c.get("/api/games"); assert len(calls) == n                     # guardado: nao busca de novo
+    gid_c = [g["id"] for g in j["games"] if g["title"] == "Celeste Classic"][0]
+    assert c.get("/api/games/" + gid_c).get_json()["top"] == 40
+
+
+def test_top50_lexaloffle_down(env):
+    app, c, tmp = env
+    import bbs as _b
+    _b._cache.clear()
+    app.config.update(BBS_FETCH=lambda u: (_ for _ in ()).throw(IOError("fora")), TOP_SYNC=True)
+    setup_admin(c)
+    j = c.get("/api/games").get_json()
+    assert j["games"] and all(g["top"] is None for g in j["games"]) and not j["top"]["running"]

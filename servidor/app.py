@@ -90,6 +90,8 @@ def create_app(config=None):
         "UPDATES_SYNC": False,                                   # testes: procurar atualizacoes sem thread
         "UPDATES_PAUSE": 0.3,                                    # pausa entre perguntas a Lexaloffle (gentileza com o site)
         "UPDATES_MAX_AGE": 6 * 3600,                             # refaz a procura sozinho depois disso
+        "TOP_SYNC": False,                                       # testes: buscar o ranking "Melhores" sem thread
+        "TOP_MAX_AGE": 12 * 3600,                                # ranking "Melhores" da Lexaloffle e buscado de novo depois disso
         "WATCH": os.environ.get("PICO_WATCH", "0") == "1",       # vigia a pasta de cartuchos (ligado na imagem Docker)
         "WATCH_INTERVAL": float(os.environ.get("PICO_WATCH_INTERVAL", "30")),
     }
@@ -700,13 +702,87 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
     def user_games_map(uid):
         return {r["game_id"]: dict(r) for r in db().execute("SELECT * FROM user_games WHERE user_id=?", (uid,))}
 
+    # ---------------- filtro "Melhores": jogos da biblioteca que estao no top 50 dos destaques da Lexaloffle ----------------
+    # Pedido do Igor: so os 50 primeiros (2 paginas da lista "featured"). Guardado em data/melhores.json e buscado de novo a cada
+    # 12 h, em segundo plano (quem abre a biblioteca nao espera). Casamento: nome do arquivo igual ao id da Lexaloffle; senao mesmo
+    # nome-base em qualquer versao (driftmania-5 x driftmania-6); senao titulo igual, so se for um unico jogo com esse titulo.
+    TOP_N = 50
+    top = {"running": False, "checked_at": 0, "items": []}
+    top_lock = threading.Lock()
+    top_file = data / "melhores.json"
+    try:
+        top.update({k: v for k, v in json.loads(top_file.read_text("utf-8")).items() if k in ("checked_at", "items")})
+    except Exception:
+        pass
+
+    def refresh_top(fetch):
+        try:
+            items = []
+            for page in (1, 2):
+                items += bbs.list_carts("melhores", page, "", fetch=fetch)
+                if len(items) >= TOP_N:
+                    break
+            items = [{"rank": i + 1, "lid": it["lid"], "title": it["title"]} for i, it in enumerate(items[:TOP_N])]
+            with top_lock:
+                top.update(items=items, checked_at=int(time.time()))
+            tmpt = data / ".melhores.tmp"
+            tmpt.write_text(json.dumps({"checked_at": top["checked_at"], "items": items}, ensure_ascii=False), "utf-8")
+            os.replace(tmpt, top_file)
+        except Exception as e:
+            app.logger.warning("melhores: %s", e)
+            with top_lock:
+                top["checked_at"] = max(top["checked_at"], int(time.time()) - app.config["TOP_MAX_AGE"] + 1800)  # tenta de novo em 30 min
+        finally:
+            with top_lock:
+                top["running"] = False
+
+    def top_ranks(rows):
+        start = False
+        with top_lock:
+            if not top["running"] and time.time() - top["checked_at"] > app.config["TOP_MAX_AGE"]:
+                top["running"] = start = True
+            items = list(top["items"])
+        if start:
+            if app.config["TOP_SYNC"]:
+                refresh_top(bbs_fetch())
+                with top_lock:
+                    items = list(top["items"])
+            else:
+                threading.Thread(target=refresh_top, args=(bbs_fetch(),), daemon=True).start()
+        if not items:
+            return {}
+        by_stem, by_base, by_title = {}, {}, {}
+        for r in rows:
+            stem = re.sub(r"\.p8(\.png)?$", "", Path(r["relpath"]).name, flags=re.I).lower()
+            by_stem[stem] = r["id"]
+            by_base.setdefault(bbs.base_lid(stem), []).append((lid_version(stem), r["id"]))
+            by_title.setdefault(norm_title(r["title"]), []).append(r["id"])
+        ranks = {}
+        for it in items:
+            gid = by_stem.get(it["lid"])
+            if gid is None and by_base.get(bbs.base_lid(it["lid"])):
+                gid = max(by_base[bbs.base_lid(it["lid"])])[1]
+            if gid is None and norm_title(it["title"]) and len(by_title.get(norm_title(it["title"]), [])) == 1:
+                gid = by_title[norm_title(it["title"])][0]
+            if gid is not None and gid not in ranks:
+                ranks[gid] = it["rank"]
+        return ranks
+
     @app.get("/api/games")
     def games_list():
         u = need_user()
         ug = user_games_map(u["id"])
         rows = db().execute("SELECT * FROM games WHERE present=1 ORDER BY title COLLATE NOCASE").fetchall()
         cm = compat_map()
-        return jsonify({"games": [game_json(r, ug.get(r["id"]), cm) for r in rows]})
+        ranks = top_ranks(rows)
+        games = []
+        for r in rows:
+            j = game_json(r, ug.get(r["id"]), cm)
+            j["top"] = ranks.get(r["id"])
+            games.append(j)
+        with top_lock:
+            meta = {"checked_at": top["checked_at"], "running": top["running"]}
+        return jsonify({"games": games, "top": meta})
 
     @app.get("/api/games/<gid>")
     def game_get(gid):
@@ -715,6 +791,7 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
         ug = user_games_map(u["id"]).get(gid)
         j = game_json(r, ug, compat_map())
         j["exported"] = export_ready(gid)
+        j["top"] = top_ranks(db().execute("SELECT id, relpath, title FROM games WHERE present=1").fetchall()).get(gid)
         return jsonify(j)
 
     @app.patch("/api/admin/games/<gid>")

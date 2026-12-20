@@ -222,6 +222,7 @@
              pos: function () { return items.map(function (q) { return [q.x, q.y, q.cw || q.s, q.ch || q.s]; }); } };
   })();
   window.__scene = scene;
+  window.addEventListener('pc-games', function () { if (window.onpcgames) window.onpcgames(); });
 
   /* parte cheia dos controles deslizantes (--p), porque o trilho e desenhado pelo CSS */
   function rangeFill(el) { var a = +el.min || 0, b = +el.max || 100, v = +el.value; el.style.setProperty('--p', ((v - a) / (b - a || 1) * 100) + '%'); }
@@ -282,7 +283,14 @@
     fn(page);
   }
 
-  function loadGames() { return Promise.all([api('/api/games'), api('/api/collections')]).then(function (r) { S.games = r[0].games; S.colls = r[1].collections; }); }
+  var topRetry = 0;
+  function loadGames() {
+    return Promise.all([api('/api/games'), api('/api/collections')]).then(function (r) {
+      S.games = r[0].games; S.colls = r[1].collections; S.top = r[0].top || {};
+      // o ranking "Melhores" da Lexaloffle esta sendo buscado no servidor: pega de novo daqui a pouco e redesenha a biblioteca
+      if (S.top.running && !topRetry) topRetry = setTimeout(function () { topRetry = 0; loadGames().then(function () { window.dispatchEvent(new Event('pc-games')); }); }, 4000);
+    });
+  }
   function loadColls() { return api('/api/collections').then(function (r) { S.colls = r.collections; }); }
   var TAGS = { mouse: 'Mouse', '2p': '2 jogadores', save: 'Save' };
   var COMPAT = { perfeito: ['😄', 'Perfeito'], falhas: ['😕', 'Funciona com falhas'], nao_funciona: ['😵', 'Não funciona'], nao_testado: ['🤔', 'Não testado'] };
@@ -296,8 +304,9 @@
     });
   }
   function gameById(id) { for (var i = 0; i < S.games.length; i++) if (S.games[i].id === id) return S.games[i]; return null; }
-  function card(g) {
-    return '<button class="card glass" data-game="' + g.id + '" aria-label="' + esc(g.title) + '"><img class="cover" loading="lazy" decoding="async" alt="" src="/api/games/' + g.id + '/cover?v=' + (g.v || '') + '">' +
+  function card(g, rank) {
+    return '<button class="card glass" data-game="' + g.id + '" aria-label="' + esc(g.title) + (rank && g.top ? ', número ' + g.top + ' nos Melhores da Lexaloffle' : '') + '"><img class="cover" loading="lazy" decoding="async" alt="" src="/api/games/' + g.id + '/cover?v=' + (g.v || '') + '">' +
+      (rank && g.top ? '<span class="rank" aria-hidden="true">' + g.top + 'º</span>' : '') +
       (g.favorite ? '<span class="badge" aria-hidden="true">★</span>' : '') +
       (compatOf(g).level !== 'nao_testado' ? '<span class="cbadge" title="' + COMPAT[compatOf(g).level][1] + '" aria-label="' + COMPAT[compatOf(g).level][1] + '">' + COMPAT[compatOf(g).level][0] + '</span>' : '') + '<span class="t">' + esc(g.title) + '</span>' + (g.author ? '<span class="a">' + esc(g.author) + '</span>' : '') + '</button>';
   }
@@ -338,18 +347,21 @@
       drawChips(f);
       var term = (S.qs[mode] || '').trim().toLowerCase(), list = S.games.filter(function (g) {
         return (mode !== 'fav' || g.favorite) && (!term || (g.title + ' ' + (g.author || '')).toLowerCase().indexOf(term) >= 0) &&
-          (!f || (inCol ? inCol[g.id] : f.indexOf('cmp:') === 0 ? compatOf(g).level === f.slice(4) : g.tags.indexOf(f.slice(4)) >= 0));
+          (!f || (inCol ? inCol[g.id] : f === 'top' ? !!g.top : f.indexOf('cmp:') === 0 ? compatOf(g).level === f.slice(4) : g.tags.indexOf(f.slice(4)) >= 0));
       });
+      if (f === 'top') list.sort(function (a, b) { return a.top - b.top; });   // na ordem do ranking da Lexaloffle
       if (loja) loja.show(f ? null : term);
       if (mode === 'search' && !term && !f) { $('#gal').innerHTML = loja ? '' : emptyMsg('Digite o nome de um jogo ou escolha um filtro.'); return; }
       if (loja && term && !f && !list.length) { $('#gal').innerHTML = '<p class="muted small lib-none">Nada com esse nome na sua biblioteca.</p>'; return; }
       var cur = (S.prefs && S.prefs.library_size) || 'M';
-      $('#gal').innerHTML = list.length ? '<div class="grid" data-size="' + cur + '">' + list.map(card).join('') + '</div>' : emptyMsg(col && !col.games.length ? 'Esta coleção está vazia. Abra um jogo e marque a coleção.' : mode === 'fav' ? 'Nenhum favorito ainda. Abra um jogo e toque em ★.' : (S.games.length ? 'Nada encontrado.' : 'A biblioteca está vazia. O administrador pode atualizar a biblioteca em Admin.'));
+      $('#gal').innerHTML = list.length ? '<div class="grid" data-size="' + cur + '">' + list.map(function (g) { return card(g, f === 'top'); }).join('') + '</div>' : emptyMsg(col && !col.games.length ? 'Esta coleção está vazia. Abra um jogo e marque a coleção.' : mode === 'fav' ? 'Nenhum favorito ainda. Abra um jogo e toque em ★.' : (S.games.length ? 'Nada encontrado.' : 'A biblioteca está vazia. O administrador pode atualizar a biblioteca em Admin.'));
       $$('.seg [data-size]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.size === cur); });
     }
     function drawChips(f) {
       var counts = {}; S.games.forEach(function (g) { g.tags.forEach(function (t) { counts[t] = (counts[t] || 0) + 1; }); });
-      var h = Object.keys(TAGS).filter(function (t) { return counts[t]; }).map(function (t) {
+      var nTop = S.games.filter(function (g) { return g.top; }).length;
+      var h = nTop ? '<button class="chip top" data-filt="top" aria-pressed="' + (f === 'top') + '" title="Seus jogos que estão entre os 50 melhores da Lexaloffle">🏆 Melhores <span>' + nTop + '</span></button><span class="chip-sep" aria-hidden="true"></span>' : '';
+      h += Object.keys(TAGS).filter(function (t) { return counts[t]; }).map(function (t) {
         return '<button class="chip" data-filt="tag:' + t + '" aria-pressed="' + (f === 'tag:' + t) + '">' + TAGS[t] + ' <span>' + counts[t] + '</span></button>';
       }).join('');
       var cc = {}; S.games.forEach(function (g) { var l = compatOf(g).level; cc[l] = (cc[l] || 0) + 1; });
@@ -368,6 +380,7 @@
       if (e.target.closest('[data-newcoll]')) newCollection().then(function (r) { if (r) { S.filt[mode] = 'col:' + r.id; draw(); } });
     };
     q.oninput = function () { S.qs[mode] = q.value; draw(); };
+    window.onpcgames = function () { if (page.isConnected && S.games.length) draw(); };
     page.querySelector('.seg').onclick = function (e) { var b = e.target.closest('[data-size]'); if (b) { S.prefs.library_size = b.dataset.size; savePref('library_size', b.dataset.size); draw(); } };
     if (S.games.length) draw(); else { $('#gal').innerHTML = '<div class="muted">Carregando…</div>'; loadGames().then(draw).catch(function (e) { $('#gal').innerHTML = emptyMsg(esc(e.message)); }); }
   }
@@ -545,6 +558,7 @@
       '<div class="stack" style="margin-top:1.2rem"><div><div class="eyebrow" style="margin-bottom:.4rem">Status</div><div class="seg" data-statusseg>' + STATUS.map(function (s) { return '<button data-status="' + s[0] + '" aria-pressed="' + (g.status === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div></div>' +
       '<div class="field"><label for="core">Núcleo / emulador</label><select id="core"><option>PICO-8 nativo (oficial)</option><option disabled>Retro8 — em breve</option><option disabled>Fake-08 — em breve</option><option disabled>Open8 — em breve</option></select></div>' +
       '<div class="field"><label for="notes">Anotações pessoais</label><textarea id="notes" placeholder="Senhas, controles, onde parou…" maxlength="2000">' + esc(g.notes) + '</textarea></div>' +
+      (g.top ? '<div class="top-line">🏆 <b>' + g.top + 'º</b> entre os Melhores da Lexaloffle</div>' : '') +
       (g.tags.filter(function (t) { return TAGS[t]; }).length ? '<div><div class="eyebrow" style="margin-bottom:.4rem">Tags automáticas</div><div class="chips static">' + g.tags.filter(function (t) { return TAGS[t]; }).map(function (t) { return '<span class="chip on">' + TAGS[t] + '</span>'; }).join('') + '</div></div>' : '') +
       '<div id="sh-compat">' + compatHtml(g) + '</div>' +
       '<div><div class="eyebrow" style="margin-bottom:.4rem">Coleções</div><div class="chips" id="sh-cols">' + sheetColls(g) + '</div></div>' +

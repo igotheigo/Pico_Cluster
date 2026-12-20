@@ -496,3 +496,12 @@ input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; backgroun
 input[type=range]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
 input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 2px 7px rgba(0,0,0,.28); }
 input[type=range]:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 4px; border-radius: 8px; }
+
+/* filtro Melhores (top 50 da Lexaloffle): posicao no ranking no canto do cartao */
+.card .rank { position: absolute; top: 14px; left: 14px; min-width: 30px; height: 28px; padding: 0 8px; border-radius: 999px; display: grid; place-items: center;
+  font-size: .82rem; font-weight: 800; font-variant-numeric: tabular-nums; color: #2a1a00; background: linear-gradient(180deg, #ffe17a, #ffb52e);
+  box-shadow: 0 2px 8px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.6); z-index: 1; }
+.card .rank ~ .cbadge { top: 48px; }
+.grid[data-size=P] .card .rank { top: 12px; left: 12px; height: 22px; min-width: 24px; font-size: .7rem; padding: 0 6px; }
+.grid[data-size=P] .card .rank ~ .cbadge { top: 38px; }
+.top-line { font-size: .9rem; color: var(--text2); } .top-line b { color: var(--text); font-variant-numeric: tabular-nums; }

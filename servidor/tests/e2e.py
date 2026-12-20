@@ -637,6 +637,16 @@ try:
             check("1 jogo atualizado" in pl.inner_text("#toast"), "Atualizar todos atualiza e avisa")
             check(pl.evaluate("fetch('/api/games',{headers:{'X-PC':'1'}}).then(r=>r.json()).then(j=>j.games.filter(g=>g.id==='%s').length)" % gd) == 1, "jogo atualizado continua o mesmo (mesmo id)")
             pl.screenshot(path=str(SHOTS / "35-loja-atualizado.png"))
+            # filtro Melhores (top 50 da Lexaloffle) na biblioteca, na ordem do ranking
+            pl.goto(URL + "/#/biblioteca"); pl.wait_for_selector("#chips [data-filt=top]", timeout=15000)
+            check("Melhores" in pl.inner_text("#chips [data-filt=top]") and pl.inner_text("#chips [data-filt=top] span") == "2", "chip Melhores com 2 jogos (%s)" % pl.inner_text("#chips [data-filt=top]"))
+            pl.click("#chips [data-filt=top]"); pl.wait_for_timeout(400)
+            tt = pl.locator("#gal .card .t").all_inner_texts(); rk = pl.locator("#gal .card .rank").all_inner_texts()
+            check(tt == ["Lua Nova", "Driftmania DX"] and rk == ["1º", "2º"], "filtro Melhores: so os do top 50, na ordem do ranking (%s %s)" % (tt, rk))
+            pl.wait_for_timeout(300); pl.screenshot(path=str(SHOTS / "36-filtro-melhores.png"))
+            pl.click("#gal .card >> nth=0"); pl.wait_for_selector("#sheet.on")
+            check("1º entre os Melhores" in pl.inner_text("#sheet"), "tela do jogo mostra a posicao nos Melhores")
+            pl.goto(URL + "/#/busca"); pl.wait_for_selector("#loja [data-kind=novos]")
             gid_l = pl.evaluate("fetch('/api/games',{headers:{'X-PC':'1'}}).then(r=>r.json()).then(j=>j.games[0].id)")
             pl.goto(URL + "/#/jogar/" + gid_l); pl.wait_for_selector("#player.on"); pl.wait_for_timeout(1500)
             fr = [f for f in pl.frames if "/frame/" in f.url][0]
