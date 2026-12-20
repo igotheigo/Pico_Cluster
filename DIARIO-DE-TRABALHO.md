@@ -711,3 +711,15 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - e2e 242 OK / 0 FALHA.
 - Bloco 09e4ead (29 arquivos): instalador 20 OK; tarball conferido (TODOS OK).
 - PROXIMO: Igor rodar o bloco, abrir o app UMA vez com internet (guarda a conta), depois modo aviao e abrir de novo.
+
+### 2026-12-20 12:02 - Igor: offline funcionou; mas sem internet nao deixa trocar o emulador do jogo guardado
+- CAUSA: a troca grava na conta (PUT /state), que falha sem rede e volta atras; e o aparelho so tinha o emulador da epoca.
+- CORRECAO:
+  - Jogo guardado agora vai para os 3 emuladores: pagina nativa (exporta no servidor se preciso), core.html de cada nucleo,
+    cartucho. Os emuladores (fake08/retro8 .js/.wasm + corehost.js, ~1,1 MB) ficam numa copia so: cache "pc-nucleos"
+    (apagada quando nao sobra jogo guardado). sw.js procura tambem nela.
+  - Sem internet, jogo guardado: a troca vale neste aparelho (fila "state" em pc.pendentes.<usuario>, aplicada na lista
+    ao abrir o app) e sobe quando a conexao volta. Jogo nao guardado: aviso claro e volta ao emulador anterior.
+  - Com internet, trocar o emulador atualiza a lista guardada no aparelho.
+  - Jogos guardados pela versao anterior sao guardados de novo sozinhos (para os 3) na 1a abertura com internet.
+- e2e 247 OK / 0 FALHA (novos: troca de emulador sem internet, abre no novo, continua apos reabrir, sobe para a conta; jogo da versao anterior regravado para os 3).

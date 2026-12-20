@@ -20,7 +20,7 @@ function guarda(nome, chave, res) { var cp = res.clone(); caches.open(nome).then
 /* procura a copia em algum jogo baixado (e diz em qual cache esta, para atualizar quando a rede responde) */
 function emJogo(req) {
   return caches.keys().then(function (ks) {
-    ks = ks.filter(function (k) { return k.indexOf('pc-jogo-') === 0; });
+    ks = ks.filter(function (k) { return k.indexOf('pc-jogo-') === 0 || k === 'pc-nucleos'; });
     return ks.reduce(function (p, k) {
       return p.then(function (achou) { return achou || caches.open(k).then(function (c) { return c.match(req, { ignoreVary: true }).then(function (m) { return m ? { cache: k, res: m } : null; }); }); });
     }, Promise.resolve(null));

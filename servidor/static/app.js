@@ -289,6 +289,8 @@
   function loadGames() {
     return Promise.all([api('/api/games'), api('/api/collections')]).then(function (r) {
       S.games = r[0].games; S.colls = r[1].collections; S.top = r[0].top || {};
+      window.PicoOffline.applyPending(S.games);   // trocas feitas sem internet que ainda nao subiram
+      offUpgrade();
       // o ranking "Melhores" da Lexaloffle esta sendo buscado no servidor: pega de novo daqui a pouco e redesenha a biblioteca
       if (S.top.running && !topRetry) topRetry = setTimeout(function () { topRetry = 0; loadGames().then(function () { window.dispatchEvent(new Event('pc-games')); }); }, 4000);
     });
@@ -583,11 +585,20 @@
     var O = window.PicoOffline, it = O.list()[g.id], ok = O.supported(), busy = OFF_BUSY[g.id];
     var note = !ok ? 'Só funciona no endereço https do PicoCluster (o navegador exige).'
       : busy ? (busy === 'baixando' ? 'Guardando neste aparelho…' : 'Apagando a cópia…')
-      : it ? 'Guardado em ' + fmtDate(Math.round(it.at / 1000)) + ' · ' + fmtSize(it.size) + '. Abre sem internet; o save e o tempo de jogo sobem quando a conexão voltar.'
+      : it ? 'Guardado em ' + fmtDate(Math.round(it.at / 1000)) + ' · ' + fmtSize(it.size) + '. Abre sem internet em qualquer emulador; o save e o tempo de jogo sobem quando a conexão voltar.'
       : 'Guarda este jogo neste aparelho para jogar sem internet.';
     return '<div class="eyebrow" style="margin-bottom:.4rem">Neste aparelho</div><label class="switch"><input type="checkbox" role="switch" data-offline="' + g.id + '"' +
       (it || busy === 'baixando' ? ' checked' : '') + (!ok || busy ? ' disabled' : '') + '><span>Disponível offline</span></label>' +
       '<div class="small" style="margin-top:.35rem" aria-live="polite">' + note + '</div>';
+  }
+  /* jogos guardados antes de valer para os 3 emuladores: guarda de novo, sozinho, quando houver internet */
+  function offUpgrade() {
+    var O = window.PicoOffline, l = O.list(); if (!O.online() || !O.supported()) return;
+    S.games.forEach(function (g) {
+      if (!l[g.id] || l[g.id].todos || OFF_BUSY[g.id]) return;
+      OFF_BUSY[g.id] = 'baixando'; offRefresh(g.id);
+      O.download(g).catch(function () {}).then(function () { delete OFF_BUSY[g.id]; offRefresh(g.id); });
+    });
   }
   function offRefresh(gid) {
     var box = $('#sh-off'), g = gameById(gid); if (box && S.sheetId === gid && g) box.innerHTML = offHtml(g);
@@ -884,8 +895,16 @@
       return api('/api/games/' + gk.id + '/state', { method: 'PUT', body: { core: D.core } }).then(function () {
         toast(D.core === 'nativo' ? 'Este jogo volta para o PICO-8 oficial.' : 'Este jogo vai abrir no ' + CORE_NAME[D.core] + '.');
         var cd = document.querySelector('.card[data-game="' + gk.id + '"]'); if (cd) cd.outerHTML = card(gk);
-        if (window.PicoOffline.isOn(gk.id)) { OFF_BUSY[gk.id] = 'baixando'; offRefresh(gk.id); window.PicoOffline.sync(gk).then(function () { delete OFF_BUSY[gk.id]; offRefresh(gk.id); }); }
-      }).catch(function (x) { gk.core = prevCore; $('#sheet').innerHTML = sheetHtml(gk); attachDrag($('#sheet')); toast(x.message); });
+        if (Object.keys(window.PicoOffline.list()).length) window.PicoOffline.saveLists();   // a lista guardada no aparelho ja sai com o emulador novo
+      }).catch(function (x) {
+        var O = window.PicoOffline;
+        if (O.isNetErr(x) && O.isOn(gk.id)) {   // sem internet, jogo guardado: troca vale neste aparelho e sobe quando a conexao voltar
+          O.queueState(gk.id, { core: D.core });
+          var cd2 = document.querySelector('.card[data-game="' + gk.id + '"]'); if (cd2) cd2.outerHTML = card(gk);
+          return toast('Sem internet: este jogo vai abrir no ' + CORE_NAME[D.core] + ' neste aparelho. A troca vai para a sua conta quando a conexão voltar.');
+        }
+        gk.core = prevCore; $('#sheet').innerHTML = sheetHtml(gk); attachDrag($('#sheet')); toast(O.isNetErr(x) ? 'Sem internet: só dá para trocar o emulador de jogos guardados neste aparelho.' : x.message);
+      });
     }
     if (D.status !== undefined && t.closest('[data-statusseg]')) { var g2 = gameById(S.sheetId), nv = g2.status === D.status ? '' : D.status; api('/api/games/' + g2.id + '/state', { method: 'PUT', body: { status: nv } }).then(function () { g2.status = nv; $$('[data-statusseg] button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.status === nv); }); }).catch(function (x) { toast(x.message); }); return; }
     if (D.upload) return openUpload();

@@ -1080,6 +1080,15 @@ try:
         stxt = po.inner_text("#player .stage")
         check(fn and "Sem internet" not in stxt and "Nao foi possivel" not in stxt and len(fn[0].content()) > 200, "PICO-8 nativo abre SEM internet (%s)" % stxt[:60])
         menu_open(po); po.click("[data-pl=exit]"); po.wait_for_timeout(1200)
+        abre_jogo(po, "Teste Do Nucleo"); po.click("[data-coreseg] [data-core=retro8]"); po.wait_for_timeout(500)
+        check("vai abrir no Retro8 neste aparelho" in po.inner_text("#toast") and po.locator("[data-coreseg] [data-core=retro8][aria-pressed=true]").count() == 1,
+              "sem internet: troca o emulador de um jogo guardado (%s)" % po.inner_text("#toast")[:60])
+        po.click("#sheet [data-play]"); fo2 = espera_nucleo(po)
+        check(fo2 and "core=retro8" in fo2.url and fo2.evaluate("window.__pcCore.ready && !window.__pcCore.error"), "...e o jogo abre no emulador novo SEM internet")
+        po.wait_for_timeout(1500); menu_open(po); po.click("[data-pl=exit]"); po.wait_for_timeout(1500)
+        po.goto(URL + "/#/biblioteca"); po.reload(); po.wait_for_selector(".grid .card", timeout=15000)
+        check(abre_jogo(po, "Teste Do Nucleo") and po.locator("[data-coreseg] [data-core=retro8][aria-pressed=true]").count() == 1,
+              "a troca feita sem internet continua depois de reabrir o app sem internet")
         outro = [g["id"] for g in api_get(po, "/api/games")["games"] if g["id"] not in (gid_n, gid_c)][0]
         po.goto(URL + "/#/jogar/" + outro); po.wait_for_timeout(1500)
         check("não está guardado neste aparelho" in po.inner_text("#player .stage"), "jogo nao guardado, sem internet: explica o que fazer")
@@ -1088,10 +1097,17 @@ try:
         pend = po.evaluate("() => JSON.parse(localStorage.getItem('pc.pendentes.igor') || '{}')")
         n_dep = cdata_de(api_get(po, "/api/games/%s/save" % gid_n))
         seg_dep = [g for g in api_get(po, "/api/games")["games"] if g["id"] == gid_n][0]["seconds"]
-        check(not pend.get("saves") and not pend.get("play") and n_dep == n_antes + 1 and seg_dep >= seg_antes + 4,
+        core_srv = [g for g in api_get(po, "/api/games")["games"] if g["id"] == gid_n][0].get("core")
+        check(core_srv == "retro8" and not pend.get("state"), "conexao de volta: a troca de emulador vai para a conta (%s)" % core_srv)
+        check(not pend.get("saves") and not pend.get("play") and n_dep == n_antes + 2 and seg_dep >= seg_antes + 4,
               "conexao de volta: save e tempo de jogo sobem sozinhos (n %s->%s, %s->%s s, fila %s)" % (n_antes, n_dep, seg_antes, seg_dep, pend))
         # app aberto com internet (jogos ja marcados, nada guardado da conta) -> guarda sozinho; sem internet abre de novo
-        po.evaluate("() => caches.delete('pc-api-v1')"); po.goto(URL + "/#/lobby"); po.reload(); po.wait_for_selector(".nav"); po.wait_for_timeout(3500)
+        # e jogos guardados pela versao anterior (so com o emulador da epoca) sao guardados de novo sozinhos para os 3
+        po.evaluate("""() => { const k = 'pc.offline.igor', l = JSON.parse(localStorage.getItem(k)); Object.values(l).forEach(i => delete i.todos);
+            localStorage.setItem(k, JSON.stringify(l)); return caches.delete('pc-nucleos'); }""")
+        po.evaluate("() => caches.delete('pc-api-v1')"); po.goto(URL + "/#/lobby"); po.reload(); po.wait_for_selector(".nav"); po.wait_for_timeout(5000)
+        lst = po.evaluate("() => JSON.parse(localStorage.getItem('pc.offline.igor'))"); ks = po.evaluate("() => caches.keys()")
+        check(all(i.get("todos") for i in lst.values()) and "pc-nucleos" in ks, "jogo guardado na versao anterior e guardado de novo para os 3 emuladores (%s)" % ks)
         # conflito: outro aparelho salva enquanto este joga sem internet -> pergunta qual manter
         co.set_offline(True); po.goto(URL + "/#/lobby"); po.reload(); po.wait_for_selector(".grid .card", timeout=15000)
         check(po.evaluate("location.hash") == "#/biblioteca", "app aberto uma vez com internet guarda a conta sozinho; sem internet abre nos jogos guardados")
@@ -1114,7 +1130,7 @@ try:
         if vis:
             po.click(".modal [data-k=local]"); po.wait_for_timeout(1500)
         n_fim = cdata_de(api_get(po, "/api/games/%s/save" % gid_n))
-        check(n_fim == n_antes + 2, "conflito: 'Manter o deste aparelho' envia o save do aparelho (n=%s)" % n_fim)
+        check(n_fim == n_antes + 3, "conflito: 'Manter o deste aparelho' envia o save do aparelho (n=%s)" % n_fim)
         po.goto(URL + "/#/ajustes"); po.wait_for_selector("[data-haptest]")
         po.evaluate("() => { window.__vib = []; navigator.vibrate = p => (window.__vib.push(p), true); }")
         po.click("[data-dev=hapticMs] [data-v='60']"); po.click("[data-haptest]"); po.wait_for_timeout(200)

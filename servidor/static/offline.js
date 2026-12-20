@@ -17,29 +17,34 @@
   O.online = function () { return navigator.onLine !== false; };
   function cacheName(gid) { return 'pc-jogo-' + gid; }
   function coreOf(g) { return g.core && g.core !== 'nativo' ? g.core : ''; }
+  /* o jogo vai guardado para os 3 emuladores (da para trocar sem internet). Os emuladores ficam numa copia so, para todos os jogos. */
+  var NUCLEOS = ['fake08', 'retro8'], NCACHE = 'pc-nucleos';
   function urls(g) {
-    var id = encodeURIComponent(g.id), c = coreOf(g);
-    var u = ['/api/games/' + id, '/api/games/' + id + '/save', '/api/games/' + id + '/cover?v=' + (g.v || '')];
-    if (c) u.push('/frame/core.html?core=' + encodeURIComponent(c) + '&g=' + id, '/static/cores/' + c + '.js', '/static/cores/' + c + '.wasm', '/static/corehost.js', '/api/games/' + id + '/cart');
-    else u.push('/frame/game.html?g=' + id, '/frame/game.js?g=' + id);
+    var id = encodeURIComponent(g.id);
+    var u = ['/api/games/' + id, '/api/games/' + id + '/save', '/api/games/' + id + '/cover?v=' + (g.v || ''), '/api/games/' + id + '/cart',
+      '/frame/game.html?g=' + id, '/frame/game.js?g=' + id];
+    NUCLEOS.forEach(function (c) { u.push('/frame/core.html?core=' + c + '&g=' + id); });
     return u;
   }
-  /* baixa (ou baixa de novo, se o emulador mudou) */
+  function nucleoUrls() { var u = ['/static/corehost.js']; NUCLEOS.forEach(function (c) { u.push('/static/cores/' + c + '.js', '/static/cores/' + c + '.wasm'); }); return u; }
+  function baixa(cache, list) {
+    var size = 0;
+    return Promise.all(list.map(function (u) {
+      return fetch(u, { credentials: 'same-origin', headers: { 'X-PC': '1' } }).then(function (r) {
+        if (!r.ok) throw new Error('nao consegui baixar ' + u.split('?')[0] + ' (' + r.status + ')');
+        return r.clone().blob().then(function (b) { size += b.size; return cache.put(u, r); });
+      });
+    })).then(function () { return size; });
+  }
   O.download = function (g) {
     if (!O.supported()) return Promise.reject(new Error('O modo offline so funciona no endereco https do PicoCluster.'));
-    var c = coreOf(g);
-    var prep = c ? Promise.resolve() : O.api('/api/games/' + encodeURIComponent(g.id)).then(function (j) {
-      return j.exported ? null : O.api('/api/games/' + encodeURIComponent(g.id) + '/export', { method: 'POST' });
-    });
-    return prep.then(function () { return caches.delete(cacheName(g.id)); }).then(function () { return caches.open(cacheName(g.id)); }).then(function (cache) {
-      var size = 0;
-      return Promise.all(urls(g).map(function (u) {
-        return fetch(u, { credentials: 'same-origin', headers: { 'X-PC': '1' } }).then(function (r) {
-          if (!r.ok) throw new Error('nao consegui baixar ' + u.split('?')[0] + ' (' + r.status + ')');
-          return r.clone().blob().then(function (b) { size += b.size; return cache.put(u, r); });
-        });
-      })).then(function () {
-        var l = load(KEY); l[g.id] = { core: c, at: Date.now(), size: size, title: g.title }; store(KEY, l); O.onChange();
+    var c = coreOf(g), gid = encodeURIComponent(g.id);
+    // o PICO-8 oficial precisa do jogo exportado (feito uma vez no servidor), mesmo que hoje o jogo esteja no FAKE-08
+    var prep = O.api('/api/games/' + gid).then(function (j) { return j.exported ? null : O.api('/api/games/' + gid + '/export', { method: 'POST' }); });
+    return prep.then(function () { return caches.open(NCACHE).then(function (nc) { return baixa(nc, nucleoUrls()); }); })
+      .then(function () { return caches.delete(cacheName(g.id)); }).then(function () { return caches.open(cacheName(g.id)); }).then(function (cache) {
+      return baixa(cache, urls(g)).then(function (size) {
+        var l = load(KEY); l[g.id] = { core: c, at: Date.now(), size: size, title: g.title, todos: true }; store(KEY, l); O.onChange();
         return O.saveLists().then(function () { return size; });
       });
     }).catch(function (e) { return caches.delete(cacheName(g.id)).then(function () { throw e; }); });
@@ -57,10 +62,15 @@
   };
   O.remove = function (gid) {
     var l = load(KEY); delete l[gid]; store(KEY, l); O.onChange();
-    return window.caches ? caches.delete(cacheName(gid)) : Promise.resolve();
+    if (!window.caches) return Promise.resolve();
+    return caches.delete(cacheName(gid)).then(function () { if (!Object.keys(l).length) return caches.delete(NCACHE); });
   };
-  /* o jogo marcado trocou de emulador: baixa de novo para o emulador novo */
-  O.sync = function (g) { var it = load(KEY)[g.id]; if (it && it.core !== coreOf(g) && O.online()) return O.download(g).catch(function () {}); return Promise.resolve(); };
+  /* mudancas na conta feitas sem internet (por enquanto: o emulador do jogo). Ficam valendo neste aparelho e sobem depois. */
+  O.queueState = function (gid, patch) { var q = load(QKEY); q.state = q.state || {}; q.state[gid] = Object.assign(q.state[gid] || {}, patch); store(QKEY, q); };
+  O.applyPending = function (games) {   // a lista guardada e de antes da troca: aplica o que ainda nao subiu
+    var st = load(QKEY).state || {};
+    (games || []).forEach(function (g) { if (st[g.id]) Object.assign(g, st[g.id]); });
+  };
 
   /* ---------- fila do que nao subiu (save e tempo de jogo) ---------- */
   O.isNetErr = function (e) { return !O.online() || (e && !e.status && (e instanceof TypeError || /fetch|network|rede/i.test(String(e.message)))); };
@@ -73,17 +83,22 @@
   };
   O.pendingSave = function (gid) { var q = load(QKEY); return q.saves && q.saves[gid] || null; };
   O.queuePlay = function (gid, secs) { var q = load(QKEY); q.play = q.play || {}; q.play[gid] = Math.min(36000, (q.play[gid] || 0) + secs); store(QKEY, q); };
-  O.pendingCount = function () { var q = load(QKEY); return Object.keys(q.saves || {}).length + Object.keys(q.play || {}).length; };
+  O.pendingCount = function () { var q = load(QKEY); return Object.keys(q.saves || {}).length + Object.keys(q.play || {}).length + Object.keys(q.state || {}).length; };
   var flushing = null;
   O.flush = function () {
     if (flushing || !O.online() || !O.api) return flushing || Promise.resolve();
-    var q = load(QKEY), saves = q.saves || {}, play = q.play || {};
+    var q = load(QKEY), saves = q.saves || {}, play = q.play || {}, st = q.state || {};
     var jobs = Object.keys(play).map(function (gid) {
       var s = play[gid];
       return O.api('/api/games/' + encodeURIComponent(gid) + '/playtime', { method: 'POST', body: { seconds: Math.min(600, s) } }).then(function () {
         var q2 = load(QKEY); if (q2.play) { q2.play[gid] = (q2.play[gid] || 0) - Math.min(600, s); if (q2.play[gid] <= 0) delete q2.play[gid]; } store(QKEY, q2);
       }).catch(function () {});
     });
+    jobs = jobs.concat(Object.keys(st).map(function (gid) {
+      var patch = st[gid];
+      return O.api('/api/games/' + encodeURIComponent(gid) + '/state', { method: 'PUT', body: patch }).then(dropState, function (e) { if (e.status === 404 || e.status === 400) dropState(); });
+      function dropState() { var q2 = load(QKEY); if (q2.state && JSON.stringify(q2.state[gid]) === JSON.stringify(patch)) { delete q2.state[gid]; store(QKEY, q2); } }
+    }));
     var conflicts = [];
     jobs = jobs.concat(Object.keys(saves).map(function (gid) {
       var sv = saves[gid];
