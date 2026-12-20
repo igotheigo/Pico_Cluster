@@ -880,3 +880,4 @@ o que fez, como, problemas, próximo passo) e faça commit.
   a Loja segura a trava da varredura (agora RLock) durante a troca.
 - Testes: API 72 OK (novo: migracao das avaliacoes antigas); e2e nucleos 34 OK (novos: selo = melhor, filtro, lista por
   emulador, sugestao Usar, selo nao muda ao trocar); e2e completo 274 OK antes dos testes novos.
+- Bloco 9d80f5f: instalador 22 OK; tarball conferido (TODOS OK).
