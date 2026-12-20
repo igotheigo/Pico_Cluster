@@ -278,8 +278,48 @@ TAG_RULES = (
 )
 
 
+# varios cartuchos: o jogo abre outro cartucho com load("fase2.p8") / load("#id_do_bbs") ou le dados de outro arquivo com
+# reload(destino, origem, tamanho, "dados.p8") / cstore(..., "arquivo"). Um cartucho guarda no maximo 32 KB; jogos maiores
+# se dividem assim. Nao conta: obj:load(), obj.load() e jogo que tem a propria funcao "load".
+_SEM_COMENT = re.compile(r"--\[(=*)\[.*?\]\1\]|--[^\n]*|//[^\n]*", re.S)
+_LOAD_PROPRIO = re.compile(r"\bfunction\s+load\b|(?<![\w.:])load\s*=(?!=)")
+_LOAD_CHAMA = re.compile(r"(?<![\w.:])load\s*\(\s*[^)\s]")
+_ARQ_CHAMA = re.compile(r"(?<![\w.:])(?:reload|cstore)\s*\(")
+
+
+def _args(code, i):
+    """Quantos argumentos tem a chamada cujo "(" esta em code[i-1] (conta virgulas fora de parenteses e textos)."""
+    n, nivel, q = 0, 0, ""
+    for ch in code[i:i + 400]:
+        if q:
+            if ch == q:
+                q = ""
+            continue
+        if ch in "\"'":
+            q = ch
+        elif ch in "([{":
+            nivel += 1
+        elif ch in ")]}":
+            if nivel == 0:
+                return n + 1
+            nivel -= 1
+        elif ch == "," and nivel == 0:
+            n += 1
+    return 0
+
+
+def varios_cartuchos(code):
+    code = _SEM_COMENT.sub(" ", code)
+    if _LOAD_CHAMA.search(code) and not _LOAD_PROPRIO.search(code):
+        return True
+    return any(_args(code, m.end()) >= 4 for m in _ARQ_CHAMA.finditer(code))
+
+
 def detect_tags(code):
-    return [name for name, rx in TAG_RULES if rx.search(code)]
+    tags = [name for name, rx in TAG_RULES if rx.search(code)]
+    if varios_cartuchos(code):
+        tags.append("multi")
+    return tags
 
 
 def read_code(path):

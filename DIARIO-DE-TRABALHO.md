@@ -932,3 +932,13 @@ apagar os cartuchos ruins.
   "grande": 271 jogos, Mostrar mais, Admin pequenos em 5 temas, celular e PC); retrato: 115 telas sem Admin identicas,
   Admin so ganhou a secao nova (conferida em preto/branco/1996, 1280 e 390 px).
 - Bloco b27471f: instalador 22 OK; tarball do GitHub conferido (61 arquivos, TODOS OK).
+
+### 2026-12-20 20:50 - Filtro "Vários cartuchos" (pedido do Igor: cartuchos grandes que juntam varios)
+- Um cartucho guarda no maximo 32 KB (codigo: 8.192 tokens / 15.616 bytes comprimido); jogo maior se divide em varios
+  arquivos que se chamam. Tamanho do arquivo nao indica isso (os reais vao de 13 a 55 KB; .p8 em texto e maior).
+- cartinfo.varios_cartuchos: o codigo chama load("outro.p8"/"#id"/variavel) ou reload/cstore com 4o argumento (arquivo).
+  Ignora comentarios, obj:load(), obj.load() e jogo que define a propria funcao load. Nos reais: Advent (lancador),
+  Death of Kairos e Pico Backrooms = sim; os outros 11 = nao.
+- Tag automatica "multi" = filtro "Vários cartuchos" (chips da biblioteca e ficha do jogo). META_V 7 (a releitura e a
+  mesma da do bloco anterior: quem ainda nao rodou b27471f rele uma vez so).
+- Testes: cartinfo (7 sim, 11 nao), API 131 OK, e2e 317 OK / 0 FALHA (filtro com 3 jogos na parte "grande").

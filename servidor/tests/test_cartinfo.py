@@ -328,3 +328,16 @@ def test_nome_pelo_rotulo_quando_o_codigo_nao_tem(tmp_path):
     f = tmp_path / "f.p8.png"; e2e_fixture.make_cart(f, 3)                          # imagem que nao e rotulo do PICO-8: nao vira nome
     assert cartinfo.label_text(f) == ("", "")
     assert cartinfo.code_from_rom(cartinfo.rom_from_png(b)).startswith("x=1")      # o texto do rotulo nao estragou o codigo
+
+
+def test_varios_cartuchos():
+    """Jogo dividido em varios cartuchos (cada um guarda no maximo 32 KB): abre outro com load() ou le de outro com reload/cstore."""
+    sim = ['load("fase2.p8")', 'load("#loot_goblin")', "x=load(nome..'.p8')", 'reload(0,0,0x2000,"gfx.p8")',
+           'cstore(0,0,0x100,"dados")', 'reload(0,0,f(1,2),"m.p8")', 'if fim then load(prox) end']
+    nao = ['obj:load("x")', 'cfg.load("x")', 'function load(x) end load(1)', 'load=function() end load(2)', '-- load("a.p8")',
+           '--[[ load("a.p8") ]]', 'reload(0x6000,0x6000,0x2000)', 'reload()', 'load()', 'download(1)', 'preload(x)']
+    for s in sim:
+        assert cartinfo.varios_cartuchos(s), s
+        assert "multi" in cartinfo.detect_tags(s), s
+    for s in nao:
+        assert not cartinfo.varios_cartuchos(s), s

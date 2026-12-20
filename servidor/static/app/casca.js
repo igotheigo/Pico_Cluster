@@ -83,7 +83,7 @@
     });
   }
   function loadColls() { return api('/api/collections').then(function (r) { S.colls = r.collections; }); }
-  var TAGS = { mouse: 'Mouse', '2p': '2 jogadores', save: 'Save' };
+  var TAGS = { mouse: 'Mouse', '2p': '2 jogadores', save: 'Save', multi: 'Vários cartuchos' };
   var COMPAT = { perfeito: ['😄', 'Perfeito'], falhas: ['😕', 'Funciona com falhas'], nao_funciona: ['😵', 'Não funciona'], nao_testado: ['🤔', 'Não testado'] };
   var CORE_LIST = [['nativo', 'PICO-8'], ['fake08', 'FAKE-08'], ['retro8', 'Retro8']], CORE_NAME = { nativo: 'PICO-8 nativo', fake08: 'FAKE-08', retro8: 'Retro8' };
   /* versoes do PICO-8 instaladas na VM: a mais nova e o "nativo"; as outras aparecem como "PICO-8 <versao>" (id p8-<versao>).
