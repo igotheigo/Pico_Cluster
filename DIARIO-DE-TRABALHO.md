@@ -781,3 +781,4 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - Testes: pytest 70 OK (proximo 03:00 em varios horarios e virada de ano, fuso, procura sem abrir a Loja, peek nao procura).
   Prova real da thread: marcada para o minuto seguinte, disparou na hora (diaria.py).
 - e2e 258 OK / 0 FALHA (novos: selo na aba Busca aparece com 1 e some ao atualizar).
+- Bloco 36006a5: instalador 20 OK; tarball conferido (TODOS OK). Reconstroi a imagem (Dockerfile/requirements mudaram).

@@ -1,7 +1,7 @@
 # PicoCluster - instala o servico na VM (porta 8097 no Tailscale). Cole tudo e de Enter.
 bash <<'INSTALAR'
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=03d75b56ead263aa210377cfb159aa398735fc70
+REV=36006a5569790832e6b6af0ce13ea74857b4bbd9
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
@@ -35,13 +35,13 @@ mkdir -p "$TMP/src"
 tar -xzf "$TMP/src.tgz" -C "$TMP/src" --strip-components=2 --wildcards '*/servidor/app.py' '*/servidor/cartinfo.py' '*/servidor/bbs.py' '*/servidor/requirements.txt' \
   '*/servidor/Dockerfile' '*/servidor/static/*' 2>/dev/null
 cat > "$TMP/manifest" <<'MANIFESTO'
-d3046e7b9f4f12e7dfbb86542521f8bb117f53812e60074af9fcea82ae9bcfd3  Dockerfile
-da059ccb1e85e4cb745e815a22d5d6d81f0f32609c00dfee751320aed71b3235  app.py
+fea86245f3dd0d4702805c916802b79cd69b5645d3a586fbcb753ef4d5b88399  Dockerfile
+0143e4b185a952ae1c173188d094be69ed3834a9ff220e2b545d79dcd95e82b2  app.py
 cc6a940676088b826663d9d3f49ea69eb7b30b9424f2a5eaf18601b3fc9f64bf  bbs.py
 4720edf617cf57e9f32c338840c93408566e40188e60dd242187067e31c711d2  cartinfo.py
-b9b4d56308f91387a86f28d4cac4369c1425423aa7383bcc1f6bfa7308dd9871  requirements.txt
-2233e3f77cb961e2a88ab06d8ee2c5c1198c1a2fbde92e949e2e0677cee073c2  static/app.css
-09c2ef1e0589b52457fd5915074335adfbdc3dc15bd32cc21fad83ed2b617980  static/app.js
+c391d5db196a50e81b6ce7a9fdeba333ef3a9f44e61611abe7490c96f17ca591  requirements.txt
+925894a0e803897c81694536926e3d8039cb5481886ef76cdebbd4a86b2e43c2  static/app.css
+d6465e6fb09f14275740f055312d673d790d71caa831324a89bf70aba93ba490  static/app.js
 b3564bc6ba9493d483ac7290c2d0114fb68b7c9c0dc73e8ee100427d64f77b9c  static/awake.mp4
 5f02a2686bf765a25a2f1107c9171b288cb92a3d5a11c2b8eadee610f48015e0  static/awake.webm
 fa447b8a718c31b066396c74c3617deb0b08d79af3387ecb5da85089fff8b419  static/corehost.js
