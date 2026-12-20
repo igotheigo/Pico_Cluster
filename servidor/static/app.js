@@ -370,6 +370,11 @@
   var TAGS = { mouse: 'Mouse', '2p': '2 jogadores', save: 'Save' };
   var COMPAT = { perfeito: ['😄', 'Perfeito'], falhas: ['😕', 'Funciona com falhas'], nao_funciona: ['😵', 'Não funciona'], nao_testado: ['🤔', 'Não testado'] };
   var CORE_LIST = [['nativo', 'PICO-8'], ['fake08', 'FAKE-08'], ['retro8', 'Retro8']], CORE_NAME = { nativo: 'PICO-8 nativo', fake08: 'FAKE-08', retro8: 'Retro8' };
+  function setPico8Version(v) {   // "PICO-8 0.2.5g": a versao instalada na VM aparece no nome do emulador
+    var nome = 'PICO-8' + (v ? ' ' + v : '');
+    CORE_LIST[0][1] = nome; CORE_NAME.nativo = nome + ' (oficial)';
+    CORE_NOTE.nativo = 'PICO-8 oficial' + (v ? ', versão ' + v : '') + '. Sem save state.';
+  }
   var CORE_NOTE = { nativo: 'PICO-8 oficial. Sem save state.', fake08: 'FAKE-08 (código aberto). Tem save state no menu Home; alguns jogos podem rodar diferente.',
     retro8: 'Retro8 (código aberto, parado desde 2020): só roda jogos mais antigos; nos novos aparece um aviso. Sem save state; som mais simples.' };
   function compatOf(g, core) { return (g.compat && g.compat[core || g.core || 'nativo']) || { level: 'nao_testado', note: '' }; }   // do emulador escolhido
@@ -636,12 +641,11 @@
   function sheetHtml(g) {
     return '<div class="grab" aria-hidden="true"></div><div class="sheet-head"><img class="cover" alt="" src="/api/games/' + g.id + '/cover?v=' + (g.v || '') + '"><div class="stack"><div id="sh-name">' + nameHtml(g) + '</div>' +
       '<div class="muted small">Tempo jogado: <b>' + fmtTime(g.seconds) + '</b>' + (g.last_played ? ' · último: ' + fmtDate(g.last_played) : '') + '</div>' +
-      '<div class="actions"><button class="btn primary" data-play="' + g.id + '">Jogar</button><button class="btn" data-fav="' + g.id + '" aria-pressed="' + g.favorite + '">' + (g.favorite ? '★ Favorito' : '☆ Favoritar') + '</button><a class="btn" href="/api/games/' + g.id + '/download">Baixar</a>' + (S.user.is_admin ? '<button class="btn" data-rename="' + g.id + '">Renomear</button>' : '') + '</div></div></div>' +
+      '<div class="actions"><button class="btn primary" data-play="' + g.id + '">Jogar</button><button class="btn" data-fav="' + g.id + '" aria-pressed="' + g.favorite + '">' + (g.favorite ? '★ Favorito' : '☆ Favoritar') + '</button><a class="btn" href="/api/games/' + g.id + '/download">Baixar</a>' + offBtn(g) + (S.user.is_admin ? '<button class="btn" data-rename="' + g.id + '">Renomear</button>' : '') + '</div></div></div>' +
       '<div class="stack" style="margin-top:1.2rem"><div><div class="eyebrow" style="margin-bottom:.4rem">Status</div><div class="seg" data-statusseg>' + STATUS.map(function (s) { return '<button data-status="' + s[0] + '" aria-pressed="' + (g.status === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div></div>' +
       '<div><div class="eyebrow" style="margin-bottom:.4rem">Emulador <span class="small">(da sua conta, só este jogo)</span></div><div class="seg" data-coreseg role="group" aria-label="Emulador">' +
         CORE_LIST.map(function (c) { return '<button data-core="' + c[0] + '" aria-pressed="' + ((g.core || 'nativo') === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>' +
         '<div class="small" style="margin-top:.35rem">' + (CORE_NOTE[g.core || 'nativo'] || '') + '</div></div>' +
-      '<div id="sh-off">' + offHtml(g) + '</div>' +
       '<div class="field"><label for="notes">Anotações pessoais</label><textarea id="notes" placeholder="Senhas, controles, onde parou…" maxlength="2000">' + esc(g.notes) + '</textarea></div>' +
       (g.top ? '<div class="top-line">🏆 <b>' + g.top + 'º</b> entre os Melhores da Lexaloffle</div>' : '') +
       (g.tags.filter(function (t) { return TAGS[t]; }).length ? '<div><div class="eyebrow" style="margin-bottom:.4rem">Tags automáticas</div><div class="chips static">' + g.tags.filter(function (t) { return TAGS[t]; }).map(function (t) { return '<span class="chip on">' + TAGS[t] + '</span>'; }).join('') + '</div></div>' : '') +
@@ -652,15 +656,14 @@
   /* modo offline (passo 3): guardar o jogo neste aparelho */
   var OFF_BUSY = {};
   function fmtSize(b) { return b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
-  function offHtml(g) {
-    var O = window.PicoOffline, it = O.list()[g.id], ok = O.supported(), busy = OFF_BUSY[g.id];
-    var note = !ok ? 'Só funciona no endereço https do PicoCluster (o navegador exige).'
-      : busy ? (busy === 'baixando' ? 'Guardando neste aparelho…' : 'Apagando a cópia…')
-      : it ? 'Guardado em ' + fmtDate(Math.round(it.at / 1000)) + ' · ' + fmtSize(it.size) + '. Abre sem internet em qualquer emulador; o save e o tempo de jogo sobem quando a conexão voltar.'
-      : 'Guarda este jogo neste aparelho para jogar sem internet.';
-    return '<div class="eyebrow" style="margin-bottom:.4rem">Neste aparelho</div><label class="switch"><input type="checkbox" role="switch" data-offline="' + g.id + '"' +
-      (it || busy === 'baixando' ? ' checked' : '') + (!ok || busy ? ' disabled' : '') + '><span>Disponível offline</span></label>' +
-      '<div class="small" style="margin-top:.35rem" aria-live="polite">' + note + '</div>';
+  /* botao junto de Jogar/Favoritar/Baixar (pedido do Igor): "Offline" guarda; "✓ Offline" ja esta guardado (toque de novo apaga) */
+  var OFF_SVG = '<svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14"/></svg>';
+  function offBtn(g) {
+    var O = window.PicoOffline, it = O.list()[g.id], busy = OFF_BUSY[g.id];
+    var tip = !O.supported() ? 'Só funciona no endereço https do PicoCluster' : it ? 'Guardado neste aparelho em ' + fmtDate(Math.round(it.at / 1000)) + ' (' + fmtSize(it.size) + '). Abre sem internet em qualquer emulador. Toque para apagar a cópia.'
+      : 'Guardar neste aparelho para jogar sem internet';
+    return '<button class="btn off-btn" data-offline="' + g.id + '" aria-pressed="' + (!!it && !busy) + '" title="' + esc(tip) + '"' + (busy ? ' disabled' : '') + '>' +
+      (busy ? (busy === 'baixando' ? 'Guardando…' : 'Apagando…') : (it ? '✓ Offline' : OFF_SVG + 'Offline')) + '</button>';
   }
   /* jogos guardados antes de valer para os 3 emuladores: guarda de novo, sozinho, quando houver internet */
   function offUpgrade() {
@@ -672,22 +675,22 @@
     });
   }
   function offRefresh(gid) {
-    var box = $('#sh-off'), g = gameById(gid); if (box && S.sheetId === gid && g) box.innerHTML = offHtml(g);
+    var b = document.querySelector('#sheet [data-offline]'), g = gameById(gid); if (b && S.sheetId === gid && g) b.outerHTML = offBtn(g);
     var cd = document.querySelector('.card[data-game="' + gid + '"]'); if (cd && g) cd.outerHTML = card(g);
   }
-  document.addEventListener('change', function (e) {
-    var t = e.target; if (!t.matches || !t.matches('[data-offline]')) return;
-    var g = gameById(t.dataset.offline), O = window.PicoOffline; if (!g) return;
-    if (t.checked) {
-      if (!O.online()) { t.checked = false; toast('Sem internet agora. Ligue quando a conexão voltar.'); return; }
+  function offToggle(gid) {
+    var g = gameById(gid), O = window.PicoOffline; if (!g || OFF_BUSY[g.id]) return;
+    if (!O.supported()) return toast('O modo offline só funciona no endereço https do PicoCluster (o navegador exige).');
+    if (!O.isOn(g.id)) {
+      if (!O.online()) return toast('Sem internet agora. Toque em Offline quando a conexão voltar.');
       OFF_BUSY[g.id] = 'baixando'; offRefresh(g.id);
-      O.download(g).then(function () { delete OFF_BUSY[g.id]; offRefresh(g.id); toast('“' + g.title + '” guardado neste aparelho.'); })
+      O.download(g).then(function (size) { delete OFF_BUSY[g.id]; offRefresh(g.id); toast('“' + g.title + '” guardado neste aparelho (' + fmtSize(size) + '). Abre sem internet.'); })
         .catch(function (x) { delete OFF_BUSY[g.id]; offRefresh(g.id); toast('Não consegui guardar: ' + x.message); });
     } else {
       OFF_BUSY[g.id] = 'apagando'; offRefresh(g.id);
-      O.remove(g.id).then(function () { delete OFF_BUSY[g.id]; offRefresh(g.id); });
+      O.remove(g.id).then(function () { delete OFF_BUSY[g.id]; offRefresh(g.id); toast('Cópia apagada deste aparelho.'); });
     }
-  });
+  }
   addEventListener('offline', function () { toast('Sem internet. Os jogos guardados neste aparelho continuam abrindo.'); });
   function compatHtml(g) {
     var c = compatOf(g), L = COMPAT[c.level];
@@ -834,7 +837,7 @@
         '<form class="glass" id="newu" style="margin-top:14px;padding:16px;border-radius:var(--r-md)"><h3 style="margin-bottom:.7rem">Criar usuário</h3><div class="field"><label for="nu">Usuário</label><input id="nu" type="text" autocapitalize="none" required></div><div class="field"><label for="np">Senha inicial</label><input id="np" type="password" autocomplete="new-password" required></div><label class="switch" style="margin-bottom:.6rem"><input type="checkbox" id="na"><span>Administrador</span></label><label class="switch" style="margin-bottom:.6rem"><input type="checkbox" id="ns"><span>Loja <span class="small">(pode baixar cartuchos da Lexaloffle)</span></span></label><label class="switch" style="margin-bottom:.9rem"><input type="checkbox" id="nc"><span>Curador <span class="small">(avalia a compatibilidade dos jogos; não mexe em usuários nem senhas)</span></span></label><div class="err" id="nerr"></div><button class="btn primary" type="submit">Criar</button></form></section>' +
         '<section><h2 style="margin-bottom:.8rem">Cadastro</h2><div class="list glass"><div class="li"><div><b>Cadastro aberto</b><div class="small">Quando ligado, qualquer pessoa com acesso ao serviço pode criar a própria conta na tela de login.</div></div><label class="switch"><input type="checkbox" id="so"' + (U.signup_open ? ' checked' : '') + ' aria-label="Cadastro aberto"></label></div></div></section>' +
         '<section><h2 style="margin-bottom:.8rem">Biblioteca e PICO-8</h2><div class="list glass">' +
-        '<div class="li"><span>Binário <code>pico8</code></span>' + ok(st.pico8) + '</div><div class="li"><span><code>pico8.dat</code></span>' + ok(st.pico8_dat) + '</div>' +
+        '<div class="li"><span>Binário <code>pico8</code>' + (st.pico8_version ? ' <span class="pill">' + esc(st.pico8_version) + '</span>' : '') + '</span>' + ok(st.pico8) + '</div><div class="li"><span><code>pico8.dat</code></span>' + ok(st.pico8_dat) + '</div>' +
         '<div class="li"><span>Pasta de cartuchos</span>' + ok(st.carts_dir_ok) + '</div><div class="li"><span>Jogos na biblioteca</span><b>' + st.games + '</b></div>' +
         '<div class="li"><span>Jogos exportados (cache)</span><b>' + st.exports + ' · ' + (st.exports_bytes / 1048576).toFixed(1) + ' MB</b></div></div>' +
         '<div class="actions" style="margin-top:12px"><button class="btn" id="scan">Atualizar biblioteca</button><button class="btn" id="clear">Limpar cache de exportação</button></div></section>';
@@ -953,12 +956,13 @@
 
   /* ---------- cliques (delegacao) ---------- */
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-go],[data-game],[data-play],[data-fav],[data-status],[data-core],[data-backups],[data-restore],[data-rename],[data-rencancel],[data-renauto],[data-upload],[data-coltoggle],[data-newcollfor],[data-colren],[data-coldel],[data-compat],[data-ucur],[data-ustore],[data-pick],[data-dev] button,[data-uadmin],[data-uactive],[data-upass],[data-padcfg],[data-padreset],[data-haptest],#scan,#clear,#out,[data-pl]');
+    var t = e.target.closest('[data-go],[data-game],[data-play],[data-offline],[data-fav],[data-status],[data-core],[data-backups],[data-restore],[data-rename],[data-rencancel],[data-renauto],[data-upload],[data-coltoggle],[data-newcollfor],[data-colren],[data-coldel],[data-compat],[data-ucur],[data-ustore],[data-pick],[data-dev] button,[data-uadmin],[data-uactive],[data-upass],[data-padcfg],[data-padreset],[data-haptest],#scan,#clear,#out,[data-pl]');
     if (!t) return;
     var D = t.dataset, P = window.PicoPlayer;
     if (D.go) return go('#/' + D.go);
     if (D.game && !t.closest('.player')) return go('#/jogo/' + D.game);
     if (D.play) return go('#/jogar/' + D.play);
+    if (D.offline) return offToggle(D.offline);
     if (D.fav) { var g = gameById(D.fav); api('/api/games/' + g.id + '/state', { method: 'PUT', body: { favorite: !g.favorite } }).then(function () { g.favorite = !g.favorite; $('#sheet').innerHTML = sheetHtml(g); attachDrag($('#sheet')); }).catch(function (x) { toast(x.message); }); return; }
     if (D.core && t.closest('[data-coreseg]')) {
       var gk = gameById(S.sheetId), prevCore = gk.core;
@@ -1088,7 +1092,7 @@
   function fillMenu() {
     var P = window.PicoPlayer, g = P.game || {};
     $('#hm-title').textContent = g.title || '';
-    $('#hm-sub').textContent = (P.core ? CORE_NAME[P.core] : 'PICO-8') + (P.pausedOk ? ' · pausado' : '');
+    $('#hm-sub').textContent = (P.core ? CORE_NAME[P.core] : CORE_LIST[0][1]) + (P.pausedOk ? ' · pausado' : '');
     $('#player .hm-cover').style.backgroundImage = g.id ? 'url("/api/games/' + g.id + '/cover?v=' + (g.v || '') + '")' : '';
     soundBtn(); tilesMenu(); statesStrip();
   }
@@ -1487,6 +1491,7 @@
   function boot() {
     return api('/api/state').then(function (st) {
       S.setup = st.setup_needed; S.signup = st.signup_open; S.user = st.user;
+      setPico8Version(st.pico8_version);
       if (S.user) { S.prefs = S.user.prefs || {}; window.PicoOffline.init(api, toast, function () {}, S.user.username); }
       applyPrefs();
       window.PicoMusic.setEnabled(!!S.user && S.prefs.music !== false);

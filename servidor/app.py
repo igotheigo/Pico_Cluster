@@ -259,11 +259,19 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
         session["uid"] = uid
         session.permanent = True
 
+    def pico8_version():
+        """Versao do PICO-8 instalado (o instalador grava VERSAO.txt ao lado do binario, tirada do nome do zip)."""
+        try:
+            v = (Path(app.config["BIN"]) / "VERSAO.txt").read_text("ascii", "replace").strip()
+        except OSError:
+            return None
+        return v if re.fullmatch(r"[0-9][0-9a-z.]{0,15}", v) else None
+
     @app.get("/api/state")
     def state():
         u = current_user()
         return jsonify({"setup_needed": user_count() == 0, "signup_open": setting("signup_open") == "1",
-                        "user": public_user(u) if u else None})
+                        "user": public_user(u) if u else None, "pico8_version": pico8_version() if u else None})
 
     @app.post("/api/setup")
     def setup():
@@ -405,7 +413,7 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
         binp = Path(app.config["BIN"])
         ex = data / "exports"
         size = sum(f.stat().st_size for f in ex.rglob("*") if f.is_file())
-        return jsonify({"pico8": (binp / "pico8").is_file(), "pico8_dat": (binp / "pico8.dat").is_file(),
+        return jsonify({"pico8": (binp / "pico8").is_file(), "pico8_dat": (binp / "pico8.dat").is_file(), "pico8_version": pico8_version(),
                         "carts_dir": str(app.config["CARTS"]), "carts_dir_ok": Path(app.config["CARTS"]).is_dir(),
                         "games": db().execute("SELECT COUNT(*) c FROM games WHERE present=1").fetchone()["c"],
                         "exports": len([d for d in ex.iterdir() if d.is_dir()]), "exports_bytes": size})

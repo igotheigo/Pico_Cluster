@@ -297,6 +297,12 @@ def test_prefs(env):
     assert c.put("/api/me/prefs", json={"theme": "picocluster", "library_size": "G", "reduce_motion": True}, headers=H).status_code == 200
     assert c.get("/api/me/prefs").get_json()["theme"] == "picocluster"
     assert c.put("/api/me/prefs", json={"theme": "rosa"}, headers=H).status_code == 400
+    assert c.get("/api/state").get_json()["pico8_version"] is None          # sem VERSAO.txt: so "PICO-8"
+    (Path(app.config["BIN"]) / "VERSAO.txt").write_text("0.2.5g\n")
+    assert c.get("/api/state").get_json()["pico8_version"] == "0.2.5g"
+    assert c.get("/api/admin/status").get_json()["pico8_version"] == "0.2.5g"
+    (Path(app.config["BIN"]) / "VERSAO.txt").write_text("<b>x</b>")      # lixo nao vai para a tela
+    assert c.get("/api/state").get_json()["pico8_version"] is None
     for t in ("aurora", "1996"):   # temas novos
         assert c.put("/api/me/prefs", json={"theme": t}, headers=H).status_code == 200 and c.get("/api/me/prefs").get_json()["theme"] == t
 

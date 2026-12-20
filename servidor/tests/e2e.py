@@ -18,6 +18,7 @@ SHOTS = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(tempfile.mkdtemp())
 SHOTS.mkdir(parents=True, exist_ok=True)
 base = Path(tempfile.mkdtemp())
 carts, pbin = e2e_fixture.build(base)
+(pbin / "VERSAO.txt").write_text("0.2.5g\n")   # o instalador grava a versao tirada do nome do zip
 PORT = 8791
 BBS_PORT = e2e_fixture.fake_bbs(base / "bbs")      # "Lexaloffle" de mentira para a Loja (listas, miniaturas, cartuchos)
 env = dict(os.environ, PICO_BBS_SITE="http://127.0.0.1:%d" % BBS_PORT, PICO_BBS_CARTS="http://127.0.0.1:%d/carts" % BBS_PORT, PICO_DATA=str(base / "data"), PICO_CARTS=str(carts), PICO_BIN=str(pbin), PORT=str(PORT), PYTHONPATH=str(ROOT),
@@ -1056,7 +1057,7 @@ try:
             return p.evaluate("location.hash.split('/').pop()")
         def guarda(p):
             p.click("#sheet [data-offline]")
-            p.wait_for_function("() => /Guardado em/.test(document.querySelector('#sh-off').innerText)", timeout=30000)
+            p.wait_for_selector("#sheet [data-offline][aria-pressed=true]", timeout=30000)
         def espera_nucleo(p):
             for _ in range(80):
                 fr = [x for x in p.frames if "/frame/core.html" in x.url]
@@ -1072,10 +1073,15 @@ try:
         po.evaluate("() => caches.delete('pc-api-v1')")   # como no celular do Igor: nada da conta guardado ainda (1a abertura apos atualizar)
         gid_n = abre_jogo(po, "Teste Do Nucleo")
         po.click("[data-coreseg] [data-core=fake08]"); po.wait_for_timeout(600)
-        check(po.locator("#sheet [data-offline]").count() == 1 and "Guarda este jogo" in po.inner_text("#sh-off"), "tela do jogo: chave Disponivel offline")
+        ob = po.locator("#sheet .actions [data-offline]")
+        check(ob.count() == 1 and ob.inner_text().strip() == "Offline" and ob.get_attribute("aria-pressed") == "false", "tela do jogo: botao Offline junto de Jogar/Favoritar/Baixar")
+        check("PICO-8 0.2.5g" in po.inner_text("[data-coreseg]"), "emulador nativo com o nome da versao instalada (PICO-8 0.2.5g)")
         guarda(po)
+        check("✓ Offline" in po.inner_text("#sheet [data-offline]"), "botao vira '✓ Offline' depois de guardar")
         po.screenshot(path=str(SHOTS / "51-disponivel-offline.png"))
-        gid_c = abre_jogo(po, "Celeste Classic"); guarda(po)
+        gid_c = abre_jogo(po, "Celeste Classic")
+        check("PICO-8 oficial, versão 0.2.5g" in po.inner_text("#sheet"), "jogo no nativo: nota diz a versao do PICO-8")
+        guarda(po)
         ks = po.evaluate("() => caches.keys()")
         check(("pc-jogo-" + gid_n) in ks and ("pc-jogo-" + gid_c) in ks, "os dois jogos guardados no aparelho (%s)" % ks)
         n_antes = cdata_de(api_get(po, "/api/games/%s/save" % gid_n))

@@ -748,3 +748,14 @@ o que fez, como, problemas, próximo passo) e faça commit.
   teclado virtual funcionaram num jogo de mouse. DISPENSADOS por ele: ajustar cada botao separado e ler o nome pela capa/BBS.
   Fica no aguardo: Retro8 (continua no seletor como esta), Open8 (adiado) e os testes que faltam (save nativo <-> FAKE-08,
   remapear com controle real, Into Ruins com o zip 0.2.7). Nada em andamento.
+
+### 2026-12-20 12:52 - Igor: Retro8 funcionando (fica); nome do nativo com a versao; botao Offline junto de Jogar
+- Versao do PICO-8 no nome: o instalador grava VERSAO.txt ao lado do binario (tirada do nome do zip: pico-8_0.2.5g_amd64.zip
+  -> 0.2.5g). O servidor le (so aceita [0-9][0-9a-z.]{0,15}) e manda em /api/state e /api/admin/status. Na tela:
+  "PICO-8 0.2.5g" no seletor de emulador, "PICO-8 oficial, versao 0.2.5g" na nota, no menu Home e no Admin.
+- Proximo passo combinado (quando o Igor tiver o zip mais novo): as DUAS versoes lado a lado (ex.: PICO-8 0.2.5g e
+  PICO-8 0.2.7), cada jogo escolhe a sua. Precisa: instalador guardar cada versao numa pasta, exportacao separada por
+  versao, e um nucleo "nativo" por versao no seletor.
+- Modo offline: a secao "Neste aparelho" com a chave saiu; agora e um botao "Offline" junto de Jogar/Favoritar/Baixar.
+  Guardado = "✓ Offline" (verde); tocar de novo apaga a copia. Data e tamanho no title e no aviso ao terminar.
+- Testes: API 69 OK; instalador 20 OK (novo: VERSAO.txt 0.2.5g e 0.2.7); e2e 256 OK / 0 FALHA.

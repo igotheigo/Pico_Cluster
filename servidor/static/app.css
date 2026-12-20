@@ -518,6 +518,9 @@ html.padnav .switch input:focus { outline-offset: 4px; }
 .chips.static .chip.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
 
 /* ---------- compatibilidade ---------- */
+.off-btn .bi { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.off-btn[aria-pressed=true] { color: #30d158; }
+html[data-theme="branco"] .off-btn[aria-pressed=true], html[data-theme="candy"] .off-btn[aria-pressed=true], html[data-theme="1996"] .off-btn[aria-pressed=true] { color: #1a7f37; }
 .obadge { position: absolute; top: 14px; right: 14px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #34c759; }
 .obadge svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .badge ~ .obadge { top: 46px; }

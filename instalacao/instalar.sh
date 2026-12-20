@@ -80,6 +80,9 @@ if [ -z "$BIN" ]; then echo "ERRO: pico8 e pico8.dat nao encontrados no zip."; t
 mkdir -p "$TMP/pico8"
 cp -p "$(dirname "$BIN")"/* "$TMP/pico8"/
 chmod 755 "$TMP/pico8/pico8"
+# versao do PICO-8 tirada do nome do zip (pico-8_0.2.5g_amd64.zip -> 0.2.5g): aparece no nome do emulador no PicoCluster
+VER=$(basename "$ZIP" | sed -n 's/^pico-8_\([0-9][0-9a-z.]*\)_amd64\.zip$/\1/p')
+if [ -n "$VER" ]; then echo "$VER" > "$TMP/pico8/VERSAO.txt"; echo "Versao do PICO-8: $VER"; fi
 cat > "$TMP/src/docker-compose.yml" <<COMPOSE
 # PicoCluster - gerado pelo instalador. Porta so no IP do Tailscale.
 services:

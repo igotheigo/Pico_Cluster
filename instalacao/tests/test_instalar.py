@@ -179,12 +179,14 @@ def test_same_version_but_unhealthy_is_not_nothing_to_do(env):
 def test_picks_newest_zip_and_clears_export_cache(env):
     tmp, _ = env
     run(env)
+    assert (tmp / "pc" / "pico8" / "VERSAO.txt").read_text().strip() == "0.2.5g"   # versao tirada do nome do zip
     ex = tmp / "pc" / "data" / "exports" / "abc"; ex.mkdir(parents=True); (ex / "game.html").write_text("velho")
     with zipfile.ZipFile(tmp / "media" / "pico-8_0.2.7_amd64.zip", "w") as z:
         z.writestr("pico-8/pico8", "#!/bin/sh\n# 0.2.7\n"); z.writestr("pico-8/pico8.dat", "dat 0.2.7")
     out = run(env)
     assert "pico-8_0.2.7_amd64.zip" in out and "cache de jogos exportados limpo" in out, out
     assert "0.2.7" in (tmp / "pc" / "pico8" / "pico8.dat").read_text()
+    assert (tmp / "pc" / "pico8" / "VERSAO.txt").read_text().strip() == "0.2.7" and "Versao do PICO-8: 0.2.7" in out
     assert not (tmp / "pc" / "data" / "exports").exists()
 
 
