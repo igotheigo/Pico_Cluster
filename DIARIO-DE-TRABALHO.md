@@ -607,3 +607,13 @@ o que fez, como, problemas, próximo passo) e faça commit.
   pausa no nativo, touch como mouse, remapear com controle real).
 - Testes: e2e 223 OK / 0 FALHA (novos: Retro8 abre, ~60 qps, controle, som 44100, menu pausa sem save states, save do jogo
   continua do FAKE-08 para o Retro8, .p8.png pxa/:c:/texto nos 2 nucleos); API 112; instalador 20. Bloco f055735 (22 arquivos).
+
+### 2026-12-20 09:20 - Menu Home: Controles no mesmo lugar do menu - FEITO (bloco 605e44e)
+- Igor: Home e Filtro abrem na lateral, mas Controles abria no meio (deitado) e confundia.
+- Agora o menu NUNCA muda de lugar entre as telas: deitado = lateral direita; em pe = folha de baixo. Em Controles o painel
+  so afina (1 coluna, 380 px, mesma borda direita) e quem se move sao os botoes: o jogo some (esta pausado) e os controles
+  de verdade vao para a area livre - em pe a faixa sobe para cima da folha; deitado o A/B/Start chega perto do painel
+  (e tudo encolhe se nao couber). Mudam ao vivo com Tamanho, Opacidade, Estilo, Direcional, Turbo e Inverter. Tocar neles
+  na previa nao faz nada. Modos "top" e "mid" removidos. Turbo "Desligado" virou "Nao" (cabe numa linha deitado).
+- Medido sem rolar: iPhone SE, iPhone, deitado 844x390, tablet. e2e 225 OK / 0 FALHA (novos: Controles em pe e deitado no
+  mesmo lugar, botoes a vista, voltar mantem a lateral). Teste do assistente de botoes com ate 3 tentativas por aperto.

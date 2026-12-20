@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=f055735f974c5c8c4326bde48d1c27bf851f4753
+REV=605e44e44bced06a57b6bc52578d71753cf316ac
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
@@ -39,8 +39,8 @@ d6e45afc5d9e530de0a824fd9013e5dfee1c2c2153e7e0d059186c0c77fed894  app.py
 cc6a940676088b826663d9d3f49ea69eb7b30b9424f2a5eaf18601b3fc9f64bf  bbs.py
 4720edf617cf57e9f32c338840c93408566e40188e60dd242187067e31c711d2  cartinfo.py
 b9b4d56308f91387a86f28d4cac4369c1425423aa7383bcc1f6bfa7308dd9871  requirements.txt
-9fda0d59beb927ae004b0cba182fff75305248ee7617a536b6f4598018c26b86  static/app.css
-9f38d8825b4ae8b1ed071f7379d63de9cfdb41eeb05a48d17b6af38556fc543e  static/app.js
+fc6f6d333c81807bdd01e94220480203306115c6b24ecdb9bab74111ad291ef0  static/app.css
+bf5a2a21d2e3a0495240faf1cc5b136fc6507028fd6cad896fee67a16903b4d2  static/app.js
 b3564bc6ba9493d483ac7290c2d0114fb68b7c9c0dc73e8ee100427d64f77b9c  static/awake.mp4
 5f02a2686bf765a25a2f1107c9171b288cb92a3d5a11c2b8eadee610f48015e0  static/awake.webm
 ad0a79c3bb184f1dfdb1f776da05532aa3b7188151a77815fc19294a7fca8b7d  static/corehost.js
