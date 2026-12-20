@@ -651,7 +651,7 @@ def test_compat_levels_reset_and_validation(env):
     g = gid(c)
     assert c.put("/api/games/%s/compat" % g, json={"level": "perfeito"}, headers=H).get_json()["compat"]["nativo"]["level"] == "perfeito"
     assert c.put("/api/games/%s/compat" % g, json={"level": "otimo"}, headers=H).status_code == 400
-    assert c.put("/api/games/%s/compat" % g, json={"level": "perfeito", "core": "fake08"}, headers=H).status_code == 400
+    assert c.put("/api/games/%s/compat" % g, json={"level": "perfeito", "core": "mame"}, headers=H).status_code == 400
     assert c.put("/api/games/%s/compat" % g, json={"level": "x", "note": "y" * 500}, headers=H).status_code == 400
     c.put("/api/games/%s/compat" % g, json={"level": "nao_funciona", "note": "z" * 500}, headers=H)
     assert len([x for x in c.get("/api/games").get_json()["games"] if x["id"] == g][0]["compat"]["nativo"]["note"]) == 200

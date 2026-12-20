@@ -30,7 +30,7 @@ import cartinfo
 
 HERE = Path(__file__).resolve().parent
 COMPAT_LEVELS = ("nao_funciona", "falhas", "perfeito")   # "nao testado" = sem registro
-CORES = ("nativo",)                                         # emuladores alternativos entram aqui depois
+CORES = ("nativo", "fake08")                                # emuladores (avaliacao de compatibilidade e por emulador)
 STATUSES = ("jogando", "concluido", "quero_jogar")
 THEMES = ("branco", "preto", "picocluster", "candy", "sun")
 USER_RE = re.compile(r"^[a-z0-9_.-]{3,32}$")
@@ -1378,6 +1378,39 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
         html = inject + html if "<head" not in html.lower() else re.sub(r"(<head[^>]*>)", lambda m: m.group(1) + inject, html, count=1, flags=re.I)
         return Response(html, mimetype="text/html", headers={"Cache-Control": "no-store"})
 
+    # ---------------- emuladores alternativos (FAKE-08...): frame proprio com o nucleo em WebAssembly ----------------
+    CORE_JS = {"fake08": "fake08.js"}
+
+    @app.get("/frame/core.html")
+    def frame_core():
+        """Mesmo papel do /frame/game.html, mas com um nucleo de codigo aberto (static/cores) e o corehost.js.
+        Caminho fixo para todos os jogos (o IndexedDB dos saves e o mesmo)."""
+        need_user()
+        gid, core = request.args.get("g", ""), request.args.get("core", "")
+        game_row(gid)
+        if core not in CORE_JS:
+            abort(404, "Emulador desconhecido.")
+        html = ("<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\">"
+                "<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}"
+                "#canvas{display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;image-rendering:crisp-edges}"
+                ".pc-err{position:fixed;inset:0;display:grid;place-items:center;padding:1rem;text-align:center;color:#fff;font:600 15px system-ui}</style>"
+                "</head><body><canvas id=\"canvas\" width=\"128\" height=\"128\"></canvas>"
+                "<script>window.pico8_buttons=[0,0,0,0,0,0,0,0];window.pico8_mouse=[0,0,0];</script>"
+                "<script src=\"/static/cores/" + CORE_JS[core] + "\"></script><script src=\"/static/corehost.js\"></script></body></html>")
+        return Response(html, mimetype="text/html", headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/games/<gid>/cart")
+    def game_cart(gid):
+        """O cartucho em si (para os nucleos alternativos, que rodam o cartucho direto, sem exportar)."""
+        need_user()
+        r = game_row(gid)
+        f = Path(app.config["CARTS"]) / r["relpath"]
+        if not f.is_file():
+            abort(404, "Arquivo do cartucho sumiu da pasta.")
+        resp = send_file(f, mimetype="application/octet-stream", max_age=0)
+        resp.headers["X-Cart-Name"] = re.sub(r"[^A-Za-z0-9._-]", "_", f.name)[:80]
+        return resp
+
     @app.get("/frame/game.js")
     def frame_js():
         need_user()
@@ -1486,6 +1519,8 @@ CREATE TABLE IF NOT EXISTS collection_games(collection_id INTEGER NOT NULL, game
 
     @app.get("/static/<path:name>")
     def static_files(name):
+        if name.endswith(".wasm"):   # o navegador so compila WebAssembly em streaming com o tipo certo
+            return send_from_directory(HERE / "static", name, max_age=0, mimetype="application/wasm")
         return send_from_directory(HERE / "static", name, max_age=0)
 
     @app.get("/healthz")
