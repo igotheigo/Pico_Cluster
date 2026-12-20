@@ -1,4 +1,4 @@
-/* PicoCluster - filtros de imagem (WebGL): CRT e Suave (Scale2x/EPX duas vezes = 4x).
+/* PicoCluster - filtros de imagem (WebGL): CRT, Suave (Scale2x/EPX duas vezes = 4x), LCD de portatil e Game Boy verde.
    Le o #canvas do jogo (iframe da mesma origem) a cada quadro e desenha por cima.
    Visual segue PICOCLUSTER_CHECKLIST.md (filtros CRT e suavizacao) e APPLE.md. */
 (function () {
@@ -36,6 +36,57 @@
     '  gl_FragColor = vec4(c, 1.0);',
     '}'].join('\n');
 
+  // LCD de portatil, passo 1 (128x128): rastro = mistura com o quadro anterior (a tela de cristal liquido demora a trocar)
+  var FS_GHOST = [
+    'precision mediump float; varying vec2 uv; uniform sampler2D t; uniform sampler2D prev; uniform float keep;',
+    'void main(){ vec3 c = texture2D(t, (floor(uv * 128.0) + 0.5) / 128.0).rgb; vec3 p = texture2D(prev, uv).rgb;',
+    '  gl_FragColor = vec4(mix(c, p, keep), 1.0); }'].join('\n');
+  // LCD de portatil, passo 2 (tela): grade fina escura entre os pixels, cores um pouco "lavadas" e quentes como tela com luz de fundo
+  var FS_LCD = [
+    'precision mediump float; varying vec2 uv; uniform sampler2D t; uniform float grid;',
+    'void main(){',
+    '  vec3 c = texture2D(t, (floor(uv * 128.0) + 0.5) / 128.0).rgb;',
+    '  vec2 f = fract(uv * 128.0); float g = step(grid, f.x) * step(grid, f.y) * step(f.x, 1.0 - grid * 0.35) * step(f.y, 1.0 - grid * 0.35);',
+    '  c = c * 0.9 + vec3(0.05, 0.045, 0.035);',
+    '  c *= mix(0.58, 1.0, g);',
+    '  gl_FragColor = vec4(c, 1.0);',
+    '}'].join('\n');
+  // Game Boy verde: cada cor do PICO-8 (16 normais + 16 secretas) vira um de 8 tons de verde. A cor mais proxima da tabela decide.
+  var FS_GB = [
+    'precision mediump float; varying vec2 uv; uniform sampler2D t; uniform vec3 pal[32]; uniform vec3 outc[32]; uniform float grid;',
+    'void main(){',
+    '  vec3 c = texture2D(t, (floor(uv * 128.0) + 0.5) / 128.0).rgb; vec3 r = outc[0]; float best = 9.0;',
+    '  for (int i = 0; i < 32; i++) { vec3 d = c - pal[i]; float e = dot(d, d); if (e < best) { best = e; r = outc[i]; } }',
+    '  vec2 f = fract(uv * 128.0); float g = step(grid, f.x) * step(grid, f.y);',
+    '  r *= mix(0.9, 1.0, g);',
+    '  gl_FragColor = vec4(r, 1.0);',
+    '}'].join('\n');
+  /* Por que 8 tons e nao 4 (conversa com o Igor): com 4 tons, 4 cores do PICO-8 cairiam em cada tom e muita coisa sumiria
+     (vermelho, verde-escuro, marrom e lilas ficariam iguais). Com 8, cada tom recebe exatamente 2 cores, as duas de brilho mais
+     parecido (L* do CIELAB): preto+azul-escuro, roxo+cinza, marrom+verde-escuro, lilas+vermelho, rosa+azul, laranja+cinza-claro,
+     verde+pessego, amarelo+branco. As 16 cores secretas vao para o tom de brilho mais proximo. */
+  var P8 = ['000000', '1d2b53', '7e2553', '008751', 'ab5236', '5f574f', 'c2c3c7', 'fff1e8', 'ff004d', 'ffa300', 'ffec27', '00e436', '29adff', '83769c', 'ff77a8', 'ffccaa',
+            '291814', '111d35', '422136', '125359', '742f29', '49333b', 'a28879', 'f3ef7d', 'be1250', 'ff6c24', 'a8e72e', '00b543', '065ab5', '754665', 'ff6e59', 'ff9d81'];
+  var GB = ['0f380f', '1f4d1f', '306230', '4e7a25', '6d931a', '8bac0f', 'aac457', 'cadc9f'];
+  var GB_TONE = { 0: 0, 1: 0, 2: 1, 5: 1, 4: 2, 3: 2, 13: 3, 8: 3, 14: 4, 12: 4, 9: 5, 6: 5, 11: 6, 15: 6, 10: 7, 7: 7 };
+  function hex3(h) { return [parseInt(h.slice(0, 2), 16) / 255, parseInt(h.slice(2, 4), 16) / 255, parseInt(h.slice(4, 6), 16) / 255]; }
+  function lstar(h) {
+    var c = hex3(h).map(function (v) { return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    var y = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    return y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y;
+  }
+  function gbTables() {
+    var toneL = [0, 0, 0, 0, 0, 0, 0, 0], cnt = [0, 0, 0, 0, 0, 0, 0, 0], pal = [], out = [], tone = [];
+    for (var i = 0; i < 16; i++) { toneL[GB_TONE[i]] += lstar(P8[i]); cnt[GB_TONE[i]]++; }
+    toneL = toneL.map(function (v, k) { return v / cnt[k]; });
+    P8.forEach(function (h, i) {
+      var k = GB_TONE[i];
+      if (k === undefined) { var l = lstar(h); k = 0; toneL.forEach(function (v, j) { if (Math.abs(v - l) < Math.abs(toneL[k] - l)) k = j; }); }
+      tone.push(k); pal = pal.concat(hex3(h)); out = out.concat(hex3(GB[k]));
+    });
+    return { pal: new Float32Array(pal), out: new Float32Array(out), tone: tone };
+  }
+
   var F = { mode: 'none', gl: null, cv: null, raf: 0, prog: {}, tex: null, fbo: null, fboTex: null, frames: 0, warned: false, probe: null, onFail: null };
 
   function compile(gl, vs, fs) {
@@ -56,6 +107,9 @@
     if (!gl) return false;
     F.gl = gl; F.cv = cv;
     F.prog.epx = compile(gl, VS, FS_EPX); F.prog.crt = compile(gl, VS, FS_CRT);
+    F.prog.ghost = compile(gl, VS, FS_GHOST); F.prog.lcd = compile(gl, VS, FS_LCD); F.prog.gb = compile(gl, VS, FS_GB);
+    var tb = gbTables(); gl.useProgram(F.prog.gb);
+    gl.uniform3fv(gl.getUniformLocation(F.prog.gb, 'pal'), tb.pal); gl.uniform3fv(gl.getUniformLocation(F.prog.gb, 'outc'), tb.out);
     var b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
@@ -64,7 +118,16 @@
     F.fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, F.fbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, F.fboTex, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    F.acc = [0, 1].map(function () {     // duas imagens 128x128 que se revezam (rastro do LCD)
+      var tx = mkTex(gl); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 128, 128, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      var fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tx, 0);
+      return { tex: tx, fb: fb };
+    });
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); F.accI = 0;
     return true;
+  }
+  function gridSize() {      // grade de ~1 px de tela, qualquer que seja o tamanho do jogo na tela
+    var cell = F.cv.width / 128; return Math.min(0.3, Math.max(0.06, 1 / cell));
   }
   function source() {
     var P = window.PicoPlayer, f = P && P.frame;
@@ -97,6 +160,24 @@
         gl.bindTexture(gl.TEXTURE_2D, F.fboTex);
         gl.uniform1f(gl.getUniformLocation(F.prog.epx, 'n'), 256.0);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      } else if (F.mode === 'lcd') {
+        var a = F.acc[F.accI], b = F.acc[1 - F.accI];
+        gl.useProgram(F.prog.ghost);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, a.fb); gl.viewport(0, 0, 128, 128);
+        gl.uniform1i(gl.getUniformLocation(F.prog.ghost, 't'), 0); gl.uniform1i(gl.getUniformLocation(F.prog.ghost, 'prev'), 1);
+        gl.uniform1f(gl.getUniformLocation(F.prog.ghost, 'keep'), F.frames < 2 ? 0.0 : 0.42);
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, b.tex); gl.activeTexture(gl.TEXTURE0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, F.cv.width, F.cv.height);
+        gl.useProgram(F.prog.lcd); gl.bindTexture(gl.TEXTURE_2D, a.tex);
+        gl.uniform1f(gl.getUniformLocation(F.prog.lcd, 'grid'), gridSize());
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        F.accI = 1 - F.accI;
+      } else if (F.mode === 'gb') {
+        gl.useProgram(F.prog.gb);
+        gl.viewport(0, 0, F.cv.width, F.cv.height);
+        gl.uniform1f(gl.getUniformLocation(F.prog.gb, 'grid'), gridSize() * 0.8);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       } else {
         gl.useProgram(F.prog.crt);
         gl.viewport(0, 0, F.cv.width, F.cv.height);
@@ -115,7 +196,7 @@
     if (F.mode === 'smooth') { F.cv.width = F.cv.height = 512; }
     else { var r = F.cv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2); var s = Math.round(Math.min(1536, Math.max(256, r.width * d))); F.cv.width = F.cv.height = s; }
   }
-  /** mode: 'none' | 'crt' | 'smooth' */
+  /** mode: 'none' | 'crt' | 'smooth' | 'lcd' | 'gb' */
   function set(mode, cv, onFail) {
     F.onFail = onFail || F.onFail;
     cancelAnimationFrame(F.raf); F.raf = 0; F.frames = 0; F.blanks = 0;
@@ -131,5 +212,5 @@
     return F.mode;
   }
   addEventListener('resize', function () { if (F.mode !== 'none') size(); });
-  window.PicoFilters = { set: set, mode: function () { return F.mode; } };
+  window.PicoFilters = { set: set, mode: function () { return F.mode; }, gbTones: function () { return gbTables().tone; }, GB: GB };
 })();

@@ -748,7 +748,7 @@
       '<div class="li"><span>Mostrar controles</span>' + seg('ctl', [['auto', 'Automático'], ['on', 'Ligado'], ['off', 'Desligado']], d.ctl) + '</div>' +
       '<div class="li"><span>Direcional</span>' + seg('stick', [['dpad', 'D-pad'], ['analog', 'Analógico']], d.stick) + '</div>' +
       '<div class="li"><div><span>Botões turbo</span><div class="small">Aᵗ e Bᵗ apertam sozinhos ~10 vezes por segundo enquanto você segura.</div></div>' + seg('turbo', [['off', 'Desligado'], ['add', 'A, B + turbo'], ['only', 'Só turbo']], d.turbo) + '</div>' +
-      '<div class="li"><div><span>Filtro de imagem</span><div class="small">CRT imita TV antiga; Suave arredonda os pixels.</div></div>' + seg('filter', [['none', 'Nenhum'], ['crt', 'CRT'], ['smooth', 'Suave']], d.filter) + '</div>' +
+      '<div class="li"><div><span>Filtro de imagem</span><div class="small">CRT imita TV antiga; Suave arredonda os pixels; LCD imita tela de portátil (grade e rastro); Game Boy pinta em 8 tons de verde.</div></div>' + seg('filter', [['none', 'Nenhum'], ['crt', 'CRT'], ['smooth', 'Suave'], ['lcd', 'LCD'], ['gb', 'Game Boy']], d.filter) + '</div>' +
       '<div class="li"><span>Estilo</span>' + seg('style', [['transparente', 'Vidro transparente'], ['translucido', 'Vidro translúcido']], d.style) + '</div>' +
       '<div class="li"><span>Tamanho</span><input type="range" min="0.7" max="1.5" step="0.05" value="' + d.scale + '" data-range="scale" aria-label="Tamanho dos controles"></div>' +
       '<div class="li"><span>Opacidade</span><input type="range" min="0.3" max="1" step="0.05" value="' + d.opacity + '" data-range="opacity" aria-label="Opacidade dos controles"></div>' +
@@ -858,7 +858,7 @@
     $('#m-ctl').innerHTML = mk([['auto', 'Auto'], ['on', 'Ligado'], ['off', 'Desligado']], d.ctl);
     $('#m-style').innerHTML = mk([['transparente', 'Transparente'], ['translucido', 'Translúcido']], d.style);
     $('#m-stick').innerHTML = mk([['dpad', 'D-pad'], ['analog', 'Analógico']], d.stick);
-    $('#m-filter').innerHTML = mk([['none', 'Nenhum'], ['crt', 'CRT'], ['smooth', 'Suave']], d.filter);
+    $('#m-filter').innerHTML = mk([['none', 'Nenhum'], ['crt', 'CRT'], ['smooth', 'Suave'], ['lcd', 'LCD'], ['gb', 'Game Boy']], d.filter);
     $('#m-turbo').innerHTML = mk([['off', 'Desligado'], ['add', 'A, B + turbo'], ['only', 'Só turbo']], d.turbo);
     $('#m-scale').value = d.scale; $('#m-op').value = d.opacity; rangeFill($('#m-scale')); rangeFill($('#m-op')); $('#m-swap').checked = d.swap; $('#m-hap').checked = d.haptic; $('#m-awake').checked = d.awake; $('#m-mouse').checked = window.PicoPlayer.mouseOn();
   }

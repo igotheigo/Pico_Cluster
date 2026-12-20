@@ -111,9 +111,10 @@ input[type=text], input[type=password], input[type=search], select, textarea {
 textarea { min-height: 84px; resize: vertical; }
 input::placeholder, textarea::placeholder { color: var(--text3); }
 input:focus, select:focus, textarea:focus { border-color: var(--accent); }
-.seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--fill); gap: 2px; }
+.seg { display: inline-flex; max-width: 100%; padding: 3px; border-radius: 999px; background: var(--fill); gap: 2px; }
 .seg button { border: 0; background: transparent; min-height: 34px; padding: 0 .95rem; border-radius: 999px; font-weight: 600; font-size: .9rem; cursor: pointer; color: var(--text2); transition: background .25s var(--spring), color .2s; }
 .seg button[aria-pressed=true] { background: var(--glass-strong); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+@media (max-width: 480px) { .seg button { padding: 0 .55rem; line-height: 1.15; } }   /* Filtro tem 5 opcoes: cabe na largura do celular */
 .switch { display: inline-flex; align-items: center; gap: .6rem; cursor: pointer; }
 .switch input { appearance: none; width: 51px; height: 31px; border-radius: 999px; background: var(--fill); position: relative; transition: background .3s var(--spring); flex: none; margin: 0; cursor: pointer; border: 0; min-height: 0; padding: 0; }
 .switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.35); transition: transform .3s var(--spring); }

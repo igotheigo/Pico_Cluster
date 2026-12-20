@@ -227,6 +227,37 @@ try:
             for (let i = 0; i < d.length; i += 4) if (d[i] > 200) white++; return {white, w: c.width}; }""")
         check(sm["w"] == 512 and sm["white"] > 80 * 16 * 1.3, "filtro Suave (Scale4x) arredonda a diagonal: mais pixels que a ampliacao simples (%s vs %d)" % (sm, 80 * 16))
         page.screenshot(path=str(SHOTS / "23-filtro-suave.png"))
+        # Game Boy verde: as 16 cores do PICO-8 em faixas -> cada faixa vira o tom certo; 8 tons diferentes no total
+        fr[0].evaluate("""() => { const c = document.getElementById('canvas').getContext('2d');
+            ['#000000','#1d2b53','#7e2553','#008751','#ab5236','#5f574f','#c2c3c7','#fff1e8','#ff004d','#ffa300','#ffec27','#00e436','#29adff','#83769c','#ff77a8','#ffccaa']
+              .forEach((h, i) => { c.fillStyle = h; c.fillRect(i * 8, 0, 8, 128); }); }""")
+        page.click("[data-pl=home]"); page.wait_for_timeout(300); page.click("#m-filter [data-v=gb]"); page.click("[data-pl=resume]"); page.wait_for_timeout(700)
+        gb = page.evaluate("""() => { const c = document.querySelector('canvas.fx'), W = c.width, t = document.createElement('canvas'); t.width = W; t.height = W;
+            const x = t.getContext('2d'); x.drawImage(c, 0, 0); const cell = W / 128, out = [];
+            for (let i = 0; i < 16; i++) { const d = x.getImageData(Math.floor((i * 8 + 4.5) * cell), Math.floor(64.5 * cell), 1, 1).data; out.push([d[0], d[1], d[2]]); }
+            const tones = PicoFilters.gbTones(), GB = PicoFilters.GB.map(h => [0, 2, 4].map(k => parseInt(h.substr(k, 2), 16)));
+            const ok = out.every((px, i) => px.every((v, k) => Math.abs(v - GB[tones[i]][k]) <= 3));
+            return {ok, distintos: new Set(out.map(String)).size, out}; }""")
+        check(gb["ok"] and gb["distintos"] == 8, "filtro Game Boy: cada cor do PICO-8 vira o tom de verde certo, 8 tons (%s)" % {k: gb[k] for k in ("ok", "distintos")})
+        page.screenshot(path=str(SHOTS / "23-filtro-gameboy.png"))
+        # LCD: grade fina entre os pixels e rastro quando algo se mexe
+        fr[0].evaluate("""() => { const c = document.getElementById('canvas').getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, 128, 128);
+            c.fillStyle = '#fff'; c.fillRect(8, 40, 40, 40); }""")
+        page.click("[data-pl=home]"); page.wait_for_timeout(300); page.click("#m-filter [data-v=lcd]"); page.click("[data-pl=resume]"); page.wait_for_timeout(700)
+        lcd = page.evaluate("""() => { const c = document.querySelector('canvas.fx'), W = c.width, t = document.createElement('canvas'); t.width = W; t.height = W;
+            const x = t.getContext('2d'); x.drawImage(c, 0, 0); const cell = W / 128;
+            const mid = x.getImageData(Math.floor(20.5 * cell), Math.floor(60.5 * cell), 1, 1).data[0], edge = x.getImageData(Math.floor(20 * cell), Math.floor(60.5 * cell), 1, 1).data[0];
+            return {mid, edge, cell}; }""")
+        check(lcd["mid"] > 200 and lcd["edge"] < lcd["mid"] * 0.75, "filtro LCD: grade escura entre os pixels (%s)" % lcd)
+        page.screenshot(path=str(SHOTS / "23-filtro-lcd.png"))
+        ghost = page.evaluate("""() => new Promise(res => {
+            const g = document.querySelector('iframe').contentDocument.getElementById('canvas').getContext('2d');
+            g.fillStyle = '#000'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#fff'; g.fillRect(80, 40, 40, 40);   // o quadrado "pulou" para a direita
+            const c = document.querySelector('canvas.fx'), cell = c.width / 128, t = document.createElement('canvas'); t.width = c.width; t.height = c.width;
+            const x = t.getContext('2d'), seen = []; let n = 0;
+            (function tick() { x.drawImage(c, 0, 0); seen.push(x.getImageData(Math.floor(20.5 * cell), Math.floor(60.5 * cell), 1, 1).data[0]);
+              if (++n < 14) requestAnimationFrame(tick); else res(seen); })(); })""")
+        check(any(25 < v < 200 for v in ghost) and ghost[-1] < 25, "filtro LCD: rastro que some sozinho (%s)" % ghost)
         fr[0].evaluate("window.__freeze = false")
         page.click("[data-pl=home]"); page.wait_for_timeout(300); page.click("#m-filter [data-v=none]"); page.click("[data-pl=resume]"); page.wait_for_timeout(300)
         check(page.evaluate("getComputedStyle(document.querySelector('canvas.fx')).display") == "none", "filtro Nenhum tira a camada")
