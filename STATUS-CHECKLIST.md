@@ -41,7 +41,7 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Toque como mouse / teclado virtual | FEITO | toque=clique, arrastar=segura, segurar=direito; teclado do aparelho manda teclas ao jogo; confirmar escala 0-127 com jogo real |
 | Reduzir transparencia/movimento, pausar efeitos no jogo | FEITO | |
 | Status "Quero jogar" e notas por jogo | FEITO | |
-| Modo offline (PWA) | FEITO (falta o Igor testar) | app instalavel; jogos "Disponivel offline"; save e tempo sobem quando a conexao volta; conflito pergunta |
+| Modo offline (PWA) | FEITO (Igor testou 20/12: abre sem internet e troca emulador) | app instalavel; jogos "Disponivel offline"; save e tempo sobem quando a conexao volta; conflito pergunta |
 
 ## Outras solicitacoes
 | Item | Status | Observacao |
@@ -71,3 +71,4 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 
 | Temas extras Candy e Sun (pedido do Igor 21:05) | FEITO | cenas animadas no #scene; Branco corrigido para o modo escuro forcado do celular |
 | Outros emuladores com save state | PARCIAL | FAKE-08 FEITO (escolha por jogo, 4 espacos + automatico, continuar de onde parou); Retro8 entrou SEM save state (o nucleo nao tem); Open8 adiado |
+| Temas Aurora e 1996 (pedido do Igor 20/12) | FEITO | Aurora: luz animada na horizontal; 1996: cinza com relevo, sem vidro; falta o Igor opinar |

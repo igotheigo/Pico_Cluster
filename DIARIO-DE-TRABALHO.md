@@ -743,3 +743,4 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - servidor: THEMES ganhou "aurora" e "1996"; pytest aceita os dois.
 - e2e 253 OK / 0 FALHA (novos: Aurora animando, ondas mais rapidas que a luz, sem emenda; 1996 cinza sem vidro e parado).
 - Bloco cd1bbeb: instalador 20 OK; tarball conferido (TODOS OK). PROXIMO: Igor testar os dois temas (Ajustes > Aparencia).
+- 12:35 Igor: troca de emulador sem internet funcionou. Status do modo offline: testado.
