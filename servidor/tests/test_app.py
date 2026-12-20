@@ -297,6 +297,8 @@ def test_prefs(env):
     assert c.put("/api/me/prefs", json={"theme": "picocluster", "library_size": "G", "reduce_motion": True}, headers=H).status_code == 200
     assert c.get("/api/me/prefs").get_json()["theme"] == "picocluster"
     assert c.put("/api/me/prefs", json={"theme": "rosa"}, headers=H).status_code == 400
+    for t in ("aurora", "1996"):   # temas novos
+        assert c.put("/api/me/prefs", json={"theme": t}, headers=H).status_code == 200 and c.get("/api/me/prefs").get_json()["theme"] == t
 
 
 def test_admin_status_and_clear_cache(env):

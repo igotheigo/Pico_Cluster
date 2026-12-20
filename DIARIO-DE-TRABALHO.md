@@ -726,3 +726,19 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - Bloco 5d4114c (29 arquivos): instalador 20 OK; tarball conferido (TODOS OK).
 - PROXIMO: Igor rodar o bloco, abrir o app 1x com internet (regrava o jogo para os 3 emuladores), modo aviao, trocar o
   emulador e jogar.
+
+### 2026-12-20 12:15 - Temas novos: Aurora e 1996 (pedido do Igor, com imagens de referencia)
+- Aurora (cartaz com faixas de luz em fundo preto, "bem igual", se mexendo na horizontal):
+  - #scene: luz (laranja, rosa, roxo, azul, ciano) desenhada UMA vez em ~1/4 do tamanho, desfocada, numa tira que se repete
+    (periodo P = 1,8 x largura); ondas pretas nitidas em outra tira. Cada quadro so copia as duas tiras deslocadas: luz
+    0,3 px/quadro, ondas 0,55 px/quadro (profundidade). 3 estrelinhas de 4 pontas piscando de leve. Reduzir movimento: parado.
+  - Emenda: a tira de luz e feita com 3 periodos (fica a do meio) e e opaca (a sobra de 1 px entre copias acendia uma
+    linha). Teste no e2e: __scene.seek() poe a emenda num lugar conhecido; maior salto 4 (com a falha: 162).
+  - Vidro escuro; titulos finos com serifa em maiusculas e espacados (como o cartaz); botao principal com o degrade.
+- 1996 (estilo do computador de mesa antigo da imagem): sem vidro de proposito; cinza #c0c0c0 com relevo, faixa azul de
+  titulo, area de trabalho verde-azulada, barra de tarefas embaixo, caixinhas de marcar, campos brancos afundados, aviso
+  amarelo (toast), barras de rolagem da epoca. A pagina vira uma janela (o titulo da pagina vira a faixa azul); a folha do
+  jogo = janela "Propriedades do jogo"; menu Home do jogo = janela "Menu". Botao afunda na hora (APPLE.md: resposta no
+  toque). Controles de toque do jogo nao mudam. Sem logotipos nem nomes de marca.
+- servidor: THEMES ganhou "aurora" e "1996"; pytest aceita os dois.
+- e2e 253 OK / 0 FALHA (novos: Aurora animando, ondas mais rapidas que a luz, sem emenda; 1996 cinza sem vidro e parado).

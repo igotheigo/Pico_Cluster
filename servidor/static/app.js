@@ -5,7 +5,7 @@
   var $$ = function (s, e) { return Array.prototype.slice.call((e || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var S = { user: null, prefs: {}, games: [], colls: [], filt: {}, qs: {}, setup: false, signup: false, mode: 'login', lobby: null, sheetId: null };
-  var THEMES = [['branco', 'Branco'], ['preto', 'Preto'], ['picocluster', 'PicoCluster'], ['candy', 'Candy'], ['sun', 'Sun']];
+  var THEMES = [['branco', 'Branco'], ['preto', 'Preto'], ['picocluster', 'PicoCluster'], ['candy', 'Candy'], ['sun', 'Sun'], ['aurora', 'Aurora'], ['1996', '1996']];
   var ICONS = {
     lobby: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/>',
     biblioteca: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
@@ -38,7 +38,7 @@
     h.dataset.theme = p.theme || 'preto';
     h.classList.toggle('rt', !!p.reduce_transparency);
     h.classList.toggle('rm', !!p.reduce_motion);
-    var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = { branco: '#eef1f7', preto: '#000000', picocluster: '#03040a', candy: '#ffe6f0', sun: '#120a2a' }[h.dataset.theme] || '#000';
+    var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = { branco: '#eef1f7', preto: '#000000', picocluster: '#03040a', candy: '#ffe6f0', sun: '#120a2a', aurora: '#000000', '1996': '#008080' }[h.dataset.theme] || '#000';
     try { localStorage.setItem('pc.prefs', JSON.stringify(p)); } catch (e) { /* ok */ }
     stars.sync(); scene.sync();
   }
@@ -205,23 +205,94 @@
       });
       cx.globalAlpha = 1;
     }
+    /* ---- Aurora: faixas de luz (laranja, rosa, roxo, azul, ciano) cortadas por ondas pretas, correndo na horizontal ----
+       A luz e desenhada UMA vez, pequena e desfocada, numa tira que se repete (periodo P); as ondas pretas, nitidas, em outra
+       tira. A cada quadro so as duas tiras sao copiadas deslocadas, em velocidades diferentes (profundidade). */
+    var AUR1 = ['#ff8a3d', '#ffb07a', '#ff5fa2', '#b05cff', '#6a5cff', '#2f8cff', '#2fd2ff', '#8a5cff', '#ff6f91', '#ff8a3d'];
+    var AUR2 = ['#36e0ff', '#2f8cff', '#7a5cff', '#c15cff', '#ff6fa8', '#5b6cff', '#36e0ff'];
+    var aur = null;
+    function strip(n, pal) { // gradiente que fecha em si mesmo (a ultima cor = a primeira): vira um padrao que se repete sem emenda
+      var c = document.createElement('canvas'); c.width = n; c.height = 1; var g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, n, 0);
+      pal.forEach(function (col, i) { gr.addColorStop(i / (pal.length - 1), col); }); g.fillStyle = gr; g.fillRect(0, 0, n, 1); return c;
+    }
+    function waveY(x, P, base, parts) { var y = base; parts.forEach(function (q) { y += q[0] * Math.sin(6.2832 * q[1] * x / P + q[2]); }); return y; }
+    function seedAurora() {
+      var P = Math.ceil(Math.max(w, 640) * 1.8), H = h, k = Math.min(1, 480 / Math.max(w, h)) * .5;   // luz em ~1/4 do tamanho (fica macia ao ampliar)
+      var gw = Math.max(64, Math.ceil(P * k)), gh = Math.max(48, Math.ceil(H * k)), sx = gw / P, sy = gh / H;
+      // desenha 3 periodos lado a lado e fica com o do meio: o desfoque nas pontas nao deixa emenda ao repetir
+      var wide = document.createElement('canvas'); wide.width = gw * 3; wide.height = gh;
+      var g = wide.getContext('2d'), blur = 'filter' in g; g.translate(gw, 0);
+      function ribbon(pal, top, bot, alpha, bl) {   // faixa entre duas ondas, pintada com o gradiente que se repete
+        g.save(); g.globalAlpha = alpha; if (blur) g.filter = 'blur(' + Math.round(bl * sy) + 'px)';
+        g.fillStyle = g.createPattern(strip(gw, pal), 'repeat');
+        g.beginPath();
+        for (var x = -gw; x <= gw * 2; x += 2) g.lineTo(x, waveY(x / sx, P, top[0], top[1]) * sy);
+        for (x = gw * 2; x >= -gw; x -= 2) g.lineTo(x, waveY(x / sx, P, bot[0], bot[1]) * sy);
+        g.closePath(); g.fill(); g.restore();
+      }
+      function crest(line, width, alpha, bl) {     // brilho mais claro na crista (onde a luz "bate")
+        g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = alpha; if (blur) g.filter = 'blur(' + Math.round(bl * sy) + 'px)';
+        g.strokeStyle = '#fff4ec'; g.lineWidth = width * sy; g.beginPath();
+        for (var x = -gw; x <= gw * 2; x += 2) g.lineTo(x, waveY(x / sx, P, line[0], line[1]) * sy);
+        g.stroke(); g.restore();
+      }
+      var A = [[H * .07, 1, .4], [H * .03, 2, 1.3]], B = [[H * .05, 1, 2.2], [H * .025, 3, .3]];
+      ribbon(AUR1, [H * .2, B], [H * .6, A], .95, H * .06);                 // faixa de cima: grande, laranja/rosa/roxo/azul
+      crest([H * .47, A], H * .06, .22, H * .05);
+      ribbon(AUR2, [H * .6, A], [H * .84, B], .95, H * .05);                // faixa de baixo: ciano/azul/roxo
+      crest([H * .66, A], H * .04, .18, H * .04);
+      var glow = document.createElement('canvas'); glow.width = gw; glow.height = gh;
+      var gg = glow.getContext('2d'); gg.fillStyle = '#000'; gg.fillRect(0, 0, gw, gh); gg.drawImage(wide, -gw, 0);   // opaca: a emenda de 1 px entre as copias nao acende
+      // ondas pretas nitidas: uma faixa atravessando o meio e o chao embaixo
+      var front = document.createElement('canvas'); front.width = Math.ceil(P * dpr); front.height = Math.ceil(H * dpr);
+      var f = front.getContext('2d'); f.scale(dpr, dpr); f.fillStyle = '#000';
+      var T = [[H * .06, 1, 1.1], [H * .022, 2, 2.6]], U = [[H * .045, 1, 2.0], [H * .02, 3, .7]], L = [[H * .05, 1, 3.4], [H * .02, 2, .2]];
+      f.beginPath();
+      for (var x = 0; x <= P; x += 3) f.lineTo(x, waveY(x, P, H * .53, T));
+      for (x = P; x >= 0; x -= 3) f.lineTo(x, waveY(x, P, H * .63, U));
+      f.closePath(); f.fill();
+      f.beginPath(); f.moveTo(0, H);
+      for (x = 0; x <= P; x += 3) f.lineTo(x, waveY(x, P, H * .85, L));
+      f.lineTo(P, H); f.closePath(); f.fill();
+      aur = { P: P, glow: glow, front: front, xg: Math.random() * P, xf: Math.random() * P, t: 0,
+        stars: [[.86, .5, 9], [.12, .79, 8], [.62, .17, 6]].map(function (q) { return { x: q[0] * w, y: q[1] * h, r: Math.max(5, q[2] * Math.min(w, h) / 420) }; }) };
+      items = [aur];
+    }
+    function sparkle(x, y, r, a) {   // estrelinha de 4 pontas, como a do cartaz
+      cx.save(); cx.globalAlpha = a; cx.translate(x, y); cx.fillStyle = '#fff'; cx.shadowColor = 'rgba(255,255,255,.9)'; cx.shadowBlur = r * 1.6;
+      cx.beginPath(); cx.moveTo(0, -r * 1.6);
+      cx.quadraticCurveTo(r * .18, -r * .18, r * 1.6, 0); cx.quadraticCurveTo(r * .18, r * .18, 0, r * 1.6);
+      cx.quadraticCurveTo(-r * .18, r * .18, -r * 1.6, 0); cx.quadraticCurveTo(-r * .18, -r * .18, 0, -r * 1.6);
+      cx.fill(); cx.restore();
+    }
+    function drawAurora(dt, moving) {
+      var A = aur, P = A.P, x;
+      if (moving) { A.xg = (A.xg + .3 * dt) % P; A.xf = (A.xf + .55 * dt) % P; A.t += dt; }
+      cx.fillStyle = '#000'; cx.fillRect(0, 0, w, h);
+      cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high';
+      for (x = A.xg - P; x < w; x += P) cx.drawImage(A.glow, x, 0, P + 1, h);   // luz (mais lenta, ao fundo)
+      for (x = A.xf - P; x < w; x += P) cx.drawImage(A.front, x, 0, P + 1, h);  // ondas pretas (mais rapidas, na frente)
+      A.stars.forEach(function (q, i) { sparkle(q.x, q.y, q.r, moving ? .65 + .35 * Math.sin(A.t * .02 + i * 2.1) : .9); });
+    }
+    function draw(dt, moving) { (kind === 'candy' ? drawCandy : kind === 'sun' ? drawSun : drawAurora)(dt, moving); }
     function frame(t) {
       var dt = last ? Math.min(3, (t - last) / 16.67) : 1; last = t;
-      (kind === 'candy' ? drawCandy : drawSun)(dt, true);
+      draw(dt, true);
       raf = requestAnimationFrame(frame);
     }
     function sync() {
       var el = document.documentElement, k = el.dataset.theme;
       cancelAnimationFrame(raf); raf = 0; last = 0;
-      if ((k !== 'candy' && k !== 'sun') || el.classList.contains('playing') || document.visibilityState !== 'visible') return;
-      if (k !== kind || !items.length || cv.width !== Math.round(innerWidth * Math.min(window.devicePixelRatio || 1, 2))) { kind = k; size(); if (k === 'candy') seedCandy(); else seedSun(); }
-      if (el.classList.contains('rm')) (k === 'candy' ? drawCandy : drawSun)(0, false);
+      if ((k !== 'candy' && k !== 'sun' && k !== 'aurora') || el.classList.contains('playing') || document.visibilityState !== 'visible') return;
+      if (k !== kind || !items.length || cv.width !== Math.round(innerWidth * Math.min(window.devicePixelRatio || 1, 2))) { kind = k; size(); if (k === 'candy') seedCandy(); else if (k === 'sun') seedSun(); else seedAurora(); }
+      if (el.classList.contains('rm')) draw(0, false);
       else raf = requestAnimationFrame(frame);
     }
     addEventListener('resize', function () { items = []; sync(); });
     document.addEventListener('visibilitychange', sync);
     return { sync: sync, state: function () { return { tema: kind, animando: !!raf, itens: items.length, sol: sun && kind === 'sun' ? [sun.x, sun.y, sun.r] : null }; },
-             pos: function () { return items.map(function (q) { return [q.x, q.y, q.cw || q.s, q.ch || q.s]; }); } };
+             seek: function (x) { if (aur && kind === 'aurora') { aur.xg = aur.xf = x; draw(0, false); } },   // testes: poe a emenda num lugar conhecido
+             pos: function () { return kind === 'aurora' && aur ? [[aur.xg, 0, aur.P, h], [aur.xf, 0, aur.P, h]] : items.map(function (q) { return [q.x, q.y, q.cw || q.s, q.ch || q.s]; }); } };
   })();
   window.__scene = scene;
   window.addEventListener('pc-games', function () { if (window.onpcgames) window.onpcgames(); });

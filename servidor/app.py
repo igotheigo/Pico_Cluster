@@ -32,7 +32,7 @@ HERE = Path(__file__).resolve().parent
 COMPAT_LEVELS = ("nao_funciona", "falhas", "perfeito")   # "nao testado" = sem registro
 CORES = ("nativo", "fake08", "retro8")                              # emuladores (avaliacao de compatibilidade e por emulador)
 STATUSES = ("jogando", "concluido", "quero_jogar")
-THEMES = ("branco", "preto", "picocluster", "candy", "sun")
+THEMES = ("branco", "preto", "picocluster", "candy", "sun", "aurora", "1996")
 USER_RE = re.compile(r"^[a-z0-9_.-]{3,32}$")
 MAX_SAVE_BYTES = 4 * 1024 * 1024
 KEEP_BACKUPS = 5

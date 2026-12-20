@@ -404,12 +404,12 @@ try:
         check("Sofa" in page.inner_text("#page") and "galera" not in page.inner_text("#page"), "renomear colecao")
         page.click("[data-coldel]"); page.click("#cf-ok"); page.wait_for_timeout(500)
         check("Nenhuma coleção ainda" in page.inner_text("#page"), "apagar colecao (com confirmacao)")
-        for t in ("branco", "picocluster", "candy", "sun", "preto"):
-            page.click("[data-pick=%s]" % t); page.wait_for_timeout(700)
+        for t in ("branco", "picocluster", "candy", "sun", "aurora", "1996", "preto"):
+            page.click("[data-pick='%s']" % t); page.wait_for_timeout(700)
             check(page.evaluate("document.documentElement.dataset.theme") == t, "tema %s aplicado" % t)
             page.screenshot(path=str(SHOTS / ("08-ajustes-%s.png" % t)))
-        for t in ("branco", "picocluster", "candy", "sun"):
-            page.click("[data-pick=%s]" % t); page.wait_for_timeout(600)
+        for t in ("branco", "picocluster", "candy", "sun", "aurora", "1996"):
+            page.click("[data-pick='%s']" % t); page.wait_for_timeout(600)
             page.goto(URL + "/#/biblioteca"); page.wait_for_selector(".grid .card"); page.wait_for_timeout(500)
             page.screenshot(path=str(SHOTS / ("09-biblioteca-%s.png" % t)))
             page.goto(URL + "/#/ajustes"); page.wait_for_selector("#themes")
@@ -443,6 +443,23 @@ try:
             mvS = page.evaluate("""() => new Promise(r => { const a = window.__scene.pos(); setTimeout(() => { const b = window.__scene.pos();
                 r(a.filter((p, i) => Math.hypot(b[i][0] - p[0], b[i][1] - p[1]) > 4).length / a.length); }, 1000); })""")
             check(mvS == 1, "tema %s: tudo se move (%s)" % (t, mvS))
+        # Aurora: faixas de luz e ondas pretas correndo na horizontal (sem emenda); 1996: cinza com relevo, sem vidro
+        page.click("[data-pick=aurora]"); page.wait_for_timeout(900)
+        st = page.evaluate("window.__scene.state()"); n = page.evaluate(litS)
+        check(st["tema"] == "aurora" and st["animando"] and n > 20000, "tema Aurora: cena desenhada e animando (%s, %d px)" % (st, n))
+        mvA = page.evaluate("""() => new Promise(r => { const a = window.__scene.pos(); setTimeout(() => { const b = window.__scene.pos();
+            r(a.map((p, i) => ((b[i][0] - p[0]) + p[2]) % p[2])); }, 1000); })""")
+        check(all(4 < d < 200 for d in mvA) and mvA[1] > mvA[0], "tema Aurora: luz e ondas andam na horizontal, ondas mais rapidas (%s px/s)" % mvA)
+        seam = page.evaluate("""() => { window.__scene.seek(300.5); const c = document.getElementById('scene'), x = c.getContext('2d'), W = c.width, H = c.height, d = x.getImageData(0, Math.round(H * .3), W, 1).data;
+            let worst = 0; for (let i = 2; i < W - 2; i++) { const v = k => d[k * 4] + d[k * 4 + 1] + d[k * 4 + 2];
+              worst = Math.max(worst, Math.abs(2 * v(i) - v(i - 2) - v(i + 2))); } return worst; }""")
+        check(seam < 60, "tema Aurora: sem linha de emenda na luz (maior salto %s)" % seam)
+        page.screenshot(path=str(SHOTS / "16-aurora.png"))
+        page.click("[data-pick='1996']"); page.wait_for_timeout(500)
+        w95 = page.evaluate("() => { const g = getComputedStyle(document.querySelector('.glass')); return [g.backgroundColor, g.backdropFilter, getComputedStyle(document.body).backgroundColor, window.__scene.state().animando]; }")
+        check(w95[0] == "rgb(192, 192, 192)" and w95[1] in ("none", "") and w95[2] == "rgb(0, 128, 128)" and not w95[3], "tema 1996: cinza com relevo, sem vidro, fundo verde-azulado e nada animando (%s)" % w95)
+        page.screenshot(path=str(SHOTS / "17-1996.png"))
+        page.click("[data-pick=sun]"); page.wait_for_timeout(900)
         sun = page.evaluate("window.__scene.state().sol")
         cross = page.evaluate("""() => { const s = window.__scene.state().sol; return window.__scene.pos().filter(c => c[1] < s[1] + s[2] && c[1] + c[3] > s[1] - s[2]).length; }""")
         check(sun and cross >= 2, "tema Sun: nuvens na altura do sol (vao passar na frente dele) (%s nuvens)" % cross)

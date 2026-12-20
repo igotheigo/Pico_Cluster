@@ -669,3 +669,132 @@ input[type=range]:focus-visible { outline: 3px solid color-mix(in srgb, var(--ac
   padding: 10px 12px; border-radius: 20px; max-width: calc(100% - 24px); animation: rise .45s var(--spring) both; color: var(--text); }
 #player .resume img { width: 44px; height: 44px; border-radius: 8px; image-rendering: pixelated; flex: none; }
 @media (orientation: portrait) and (max-width: 520px) { #player .resume { flex-wrap: wrap; justify-content: center; text-align: center; } }
+
+/* ================= Tema Aurora: faixas de luz em fundo preto (desenhadas no #scene), titulos finos e espacados ================= */
+html[data-theme="aurora"] {
+  --bg1: #000; --bg2: #000; --text: #f6f4ff; --text2: rgba(236,232,255,.72); --text3: rgba(236,232,255,.42);
+  --glass: rgba(10,8,20,.42); --glass-strong: rgba(10,8,22,.86); --glass-line: rgba(255,255,255,.16);
+  --edge: rgba(255,255,255,.1); --shadow: 0 14px 50px rgba(0,0,0,.6); --accent: #8b7bff; --accent-text: #fff;
+  --fill: rgba(255,255,255,.12); --scrim: rgba(0,0,0,.55); color-scheme: dark;
+  --aur: linear-gradient(100deg, #ff9a4a, #ff5fa2 34%, #9b5cff 64%, #36c8ff);
+}
+html[data-theme="aurora"] body { background: #000; }
+html[data-theme="aurora"] #scene { opacity: 1; }
+html[data-theme="aurora"] h1 { font-family: "Cormorant Garamond", "Didot", "Bodoni 72", "Playfair Display", Georgia, "Noto Serif", serif;
+  font-weight: 300; letter-spacing: .06em; text-transform: uppercase; }
+html[data-theme="aurora"] .btn.primary, html[data-theme="aurora"] .chip[aria-pressed=true] { background: var(--aur); color: #fff; text-shadow: 0 1px 6px rgba(40,0,60,.35); }
+html[data-theme="aurora"] .eyebrow { letter-spacing: .18em; }
+html[data-theme="aurora"] #page h1, html[data-theme="aurora"] #page h2 { text-shadow: 0 1px 16px rgba(0,0,0,.6); }
+.sw-aurora i { background: #000 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 44' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='a'%3E%3Cstop offset='0' stop-color='%23ff8a3d'/%3E%3Cstop offset='.35' stop-color='%23ff5fa2'/%3E%3Cstop offset='.65' stop-color='%239b5cff'/%3E%3Cstop offset='1' stop-color='%232fd2ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 6C20 2 40 16 80 8V38H0z' fill='url(%23a)'/%3E%3Cpath d='M0 26C22 16 46 30 80 18V28C50 38 24 26 0 34z'/%3E%3Cpath d='M0 40C30 34 50 44 80 38V44H0z'/%3E%3C/svg%3E") center / 100% 100%; }
+
+/* ================= Tema 1996: computador de mesa dos anos 90 (cinza com relevo, faixa azul de titulo, area de trabalho verde-azulada) =================
+   Sem vidro de proposito (pedido do Igor). O que continua do APPLE.md: resposta no toque (botao afunda na hora), as mesmas
+   telas/gestos e "Reduzir movimento". Os controles de toque do jogo e o menu Home mantem o formato (so ganham o cinza). */
+html[data-theme="1996"] {
+  --bg1: #008080; --bg2: #008080; --text: #000; --text2: #222; --text3: #6b6b6b;
+  --glass: #c0c0c0; --glass-strong: #c0c0c0; --glass-line: transparent; --edge: #808080; --shadow: none;
+  --accent: #000080; --accent-text: #fff; --fill: #c0c0c0; --scrim: rgba(0,0,0,.25); color-scheme: light;
+  --font: "MS Sans Serif", "Microsoft Sans Serif", Tahoma, Verdana, "Segoe UI", Arial, sans-serif;
+  --w-out: inset -1px -1px #0a0a0a, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px #dfdfdf;
+  --w-in: inset -1px -1px #fff, inset 1px 1px #0a0a0a, inset -2px -2px #dfdfdf, inset 2px 2px #808080;
+  --w-field: inset -1px -1px #fff, inset 1px 1px #808080, inset -2px -2px #dfdfdf, inset 2px 2px #0a0a0a;
+  --w-title: linear-gradient(90deg, #000080, #1084d0);
+}
+html[data-theme="1996"] body { background: #008080; letter-spacing: 0; -webkit-font-smoothing: none; }
+html[data-theme="1996"] :is(#app, .modal, #toast, #mplayer) :is(*, *::before, *::after), html[data-theme="1996"] :is(.modal, #toast, #mplayer) { border-radius: 0 !important; }
+html[data-theme="1996"] h1, html[data-theme="1996"] h2, html[data-theme="1996"] h3 { letter-spacing: 0; font-weight: 700; }
+html[data-theme="1996"] :is(.glass, .glass-thick) { background: #c0c0c0; backdrop-filter: none; -webkit-backdrop-filter: none; border: 0; box-shadow: var(--w-out); color: #000; }
+html[data-theme="1996"] :focus-visible { outline: 1px dotted #000 !important; outline-offset: -4px !important; }
+/* botoes: relevo para fora; pressionado afunda NA HORA (sem animacao) */
+html[data-theme="1996"] :is(.btn, .chip, .seg button, .tab) { background: #c0c0c0; color: #000; border: 0; box-shadow: var(--w-out); font-weight: 400; transition: none; transform: none !important; }
+html[data-theme="1996"] :is(.btn, .chip, .seg button, .tab):active:not([disabled]),
+html[data-theme="1996"] :is(.chip, .seg button, .btn)[aria-pressed=true], html[data-theme="1996"] .tab[aria-current=page] {
+  box-shadow: var(--w-in); background: #c0c0c0 linear-gradient(45deg, #dfdfdf 25%, transparent 25% 75%, #dfdfdf 75%) 0 0 / 2px 2px; color: #000; padding-top: 1px; }
+html[data-theme="1996"] :is(.btn, .chip, .seg button, .tab):active:not([disabled]) { background: #c0c0c0; }
+html[data-theme="1996"] .btn.primary { box-shadow: 0 0 0 1px #000, var(--w-out); font-weight: 700; }
+html[data-theme="1996"] .btn.primary:active { box-shadow: 0 0 0 1px #000, var(--w-in); }
+html[data-theme="1996"] .btn.danger { color: #800000; font-weight: 700; }
+html[data-theme="1996"] .btn.ghost { box-shadow: none; background: transparent; }
+html[data-theme="1996"] .btn[disabled] { opacity: 1; color: #808080; text-shadow: 1px 1px #fff; }
+html[data-theme="1996"] .chip.add { border: 0; }
+html[data-theme="1996"] .chip span { opacity: 1; color: #000080; }
+html[data-theme="1996"] .chip-sep { background: #808080; box-shadow: 1px 0 #fff; }
+html[data-theme="1996"] .seg { background: transparent; padding: 0; gap: 4px; flex-wrap: wrap; }
+html[data-theme="1996"] .seg button[aria-pressed=true] { font-weight: 700; }
+/* campos brancos afundados */
+html[data-theme="1996"] :is(input[type=text], input[type=password], input[type=search], select, textarea) { background: #fff; color: #000; border: 0; box-shadow: var(--w-field); }
+html[data-theme="1996"] input::placeholder, html[data-theme="1996"] textarea::placeholder { color: #808080; }
+html[data-theme="1996"] .field label { color: #000; font-weight: 400; }
+/* liga/desliga vira caixinha de marcar */
+html[data-theme="1996"] .switch input { width: 22px; height: 22px; background: #fff; box-shadow: var(--w-field); }
+html[data-theme="1996"] .switch input::after { display: none; }
+html[data-theme="1996"] .switch input:checked { background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'%3E%3Cpath d='M6 0h1v2H6v1H5v1H4v1H3v1H2V5H1V4H0V2h1v1h1v1h1V3h1V2h1V1h1z'/%3E%3C/svg%3E") center / 12px 12px no-repeat; }
+/* barra de tarefas */
+html[data-theme="1996"] .nav { width: 100%; left: 0; transform: none; top: auto; bottom: 0; padding: 4px 4px calc(var(--safe-b) + 4px); box-shadow: inset 0 1px #dfdfdf, inset 0 2px #fff; background: #c0c0c0; }
+html[data-theme="1996"] .nav .brand { box-shadow: var(--w-out); padding: 3px 10px 3px 5px; min-height: 40px; margin-right: 10px; font-weight: 700; }
+html[data-theme="1996"] .nav .brand .logo-mark { width: 24px; height: 24px; padding: 4px; }
+html[data-theme="1996"] .tabs { flex: 1; gap: 4px; }
+html[data-theme="1996"] .tab { flex: 1; max-width: 170px; justify-content: flex-start; display: inline-flex; align-items: center; gap: 6px; font-size: .9rem; }
+html[data-theme="1996"] .tab .ti { display: block; width: 18px; height: 18px; stroke-width: 2; }
+html[data-theme="1996"] .tab[aria-current=page] { font-weight: 700; }
+html[data-theme="1996"] .page { padding-top: calc(var(--safe-t) + 14px); padding-bottom: calc(var(--safe-b) + 84px); }
+@media (max-width: 760px) {
+  html[data-theme="1996"] .nav { padding: 3px 3px calc(var(--safe-b) + 3px); }
+  html[data-theme="1996"] .tabs { gap: 2px; }
+  html[data-theme="1996"] .tab { flex-direction: column; justify-content: center; gap: 1px; font-size: .66rem; min-height: 50px; padding: 3px 1px; }
+  html[data-theme="1996"] .page { padding-left: 8px; padding-right: 8px; }
+}
+/* a pagina e uma janela: faixa azul de titulo em cima */
+html[data-theme="1996"] #page { background: #c0c0c0; box-shadow: var(--w-out), 2px 2px 0 rgba(0,0,0,.35); padding-left: 16px; padding-right: 16px; margin-top: calc(var(--safe-t) + 10px);
+  padding-top: 0; min-height: calc(100svh - var(--safe-t) - 90px); }
+@media (max-width: 760px) { html[data-theme="1996"] #page { margin: calc(var(--safe-t) + 8px) 6px 0; padding-left: 10px; padding-right: 10px; } }
+html[data-theme="1996"] #page > .page-head:first-child { margin: 0 -13px; padding: 4px 8px; background: var(--w-title); color: #fff; position: relative; top: 3px; align-items: center; }
+@media (max-width: 760px) { html[data-theme="1996"] #page > .page-head:first-child { margin: 0 -7px; } }
+html[data-theme="1996"] #page > .page-head:first-child h1 { font: 700 1rem/1.3 var(--font); color: #fff; letter-spacing: 0; text-transform: none; }
+html[data-theme="1996"] #page > .page-head:first-child .eyebrow { display: none; }
+html[data-theme="1996"] #page > .page-head:first-child::after { content: "\00d7"; margin-left: auto; width: 20px; height: 18px; display: grid; place-items: center; background: #c0c0c0;
+  color: #000; box-shadow: var(--w-out); font: 700 15px/1 var(--font); }
+html[data-theme="1996"] #page > .page-head:first-child + * { margin-top: 1.1rem; }
+html[data-theme="1996"] .eyebrow { color: #000; letter-spacing: .02em; font-weight: 700; text-transform: none; font-size: .82rem; }
+html[data-theme="1996"] .muted, html[data-theme="1996"] .small, html[data-theme="1996"] .tile span, html[data-theme="1996"] .card .a { color: #333; }
+/* cartoes de jogo: icones com relevo; capa num quadro afundado */
+html[data-theme="1996"] .card { box-shadow: var(--w-out); transition: none; }
+html[data-theme="1996"] .card:hover { transform: none; } html[data-theme="1996"] .card:active { box-shadow: var(--w-in); transform: none; }
+html[data-theme="1996"] .cover { box-shadow: var(--w-field); padding: 2px; background: #000; }
+html[data-theme="1996"] :is(.badge, .cbadge, .obadge, .card .rank) { background: #c0c0c0; box-shadow: var(--w-out); backdrop-filter: none; -webkit-backdrop-filter: none; color: #000; }
+html[data-theme="1996"] .obadge { color: #008000; } html[data-theme="1996"] .badge { color: #000080; }
+html[data-theme="1996"] .row-scroll > .glass { box-shadow: var(--w-out); }
+html[data-theme="1996"] .list .li + .li { border-top: 1px solid #808080; box-shadow: inset 0 1px #fff; }
+/* folha do jogo e janelas de aviso = janelas com faixa azul */
+html[data-theme="1996"] .sheet { padding-top: 3px; }
+html[data-theme="1996"] .sheet .grab { width: auto; height: 22px; margin: 0 -19px 12px; background: var(--w-title); display: flex; align-items: center; padding: 0 6px; visibility: visible; }
+html[data-theme="1996"] .sheet .grab::before { content: "Propriedades do jogo"; color: #fff; font: 700 .9rem/1 var(--font); }
+html[data-theme="1996"] .modal .box { padding-top: 3px; }
+html[data-theme="1996"] .modal .box > h2:first-child { margin: 0 -21px 14px; padding: 4px 8px; background: var(--w-title); color: #fff; font: 700 1rem/1.3 var(--font); }
+html[data-theme="1996"] .modal .box, html[data-theme="1996"] .sheet { animation: none; }
+html[data-theme="1996"] .scrim { background: transparent; }
+html[data-theme="1996"] #toast { background: #ffffe1; color: #000; border: 1px solid #000; box-shadow: 2px 2px 0 rgba(0,0,0,.3); backdrop-filter: none; -webkit-backdrop-filter: none; font-family: var(--font); }
+html[data-theme="1996"] .login-card { padding-top: 3px; }
+html[data-theme="1996"] .login-card .logo { margin: 0 -1.45rem 1.2rem; padding: 4px 8px; background: var(--w-title); color: #fff; }
+html[data-theme="1996"] .login-card .logo h1 { font: 700 1rem/1.3 var(--font) !important; color: #fff; }
+html[data-theme="1996"] .login-card .logo .logo-mark { width: 22px; height: 22px; padding: 4px; }
+html[data-theme="1996"] #mplayer { background: #c0c0c0; box-shadow: var(--w-out); backdrop-filter: none; -webkit-backdrop-filter: none; color: #000; }
+/* barras de rolagem da epoca */
+html[data-theme="1996"] ::-webkit-scrollbar { width: 16px; height: 16px; background: #dfdfdf linear-gradient(45deg, #c0c0c0 25%, transparent 25% 75%, #c0c0c0 75%) 0 0 / 2px 2px; }
+html[data-theme="1996"] ::-webkit-scrollbar-thumb { background: #c0c0c0; box-shadow: var(--w-out); }
+/* menu Home do jogo: janela cinza (os controles de toque ficam como estao) */
+html[data-theme="1996"] #player .homemenu { border-radius: 0; box-shadow: var(--w-out); border: 0; padding-top: 3px; }
+html[data-theme="1996"] #player .homemenu :is(*, *::before) { border-radius: 0; }
+html[data-theme="1996"] #player .homemenu .hm-grab { margin: 0 -13px 10px; height: 22px; background: var(--w-title); place-items: center start; padding: 0 6px; }
+html[data-theme="1996"] #player .homemenu .hm-grab::before { content: "Menu"; width: auto; height: auto; background: none; color: #fff; font: 700 .9rem/1 var(--font); }
+html[data-theme="1996"] #player .homemenu :is(.hm-go, .hm-ic, .hm-tile, .hm-pill, .hm-th, .seg button, .btn, .hm-x) { background: #c0c0c0; border: 0; box-shadow: var(--w-out); color: #000 !important; transition: none; }
+html[data-theme="1996"] #player .homemenu .hm-go { box-shadow: 0 0 0 1px #000, var(--w-out); }
+html[data-theme="1996"] #player .homemenu :is(.hm-go, .hm-tile, .hm-pill, .seg button, .btn, .hm-x):active:not(:disabled),
+html[data-theme="1996"] #player .homemenu .hm-acts button:active .hm-ic,
+html[data-theme="1996"] #player .homemenu :is(.hm-tile, .seg button)[aria-pressed=true], html[data-theme="1996"] #player .homemenu .hm-acts button[aria-pressed=true] .hm-ic {
+  box-shadow: var(--w-in); background: #c0c0c0 linear-gradient(45deg, #dfdfdf 25%, transparent 25% 75%, #dfdfdf 75%) 0 0 / 2px 2px; transform: none; }
+html[data-theme="1996"] #player .homemenu .hm-exit .hm-ic { color: #800000; }
+html[data-theme="1996"] #player .homemenu :is(.hm-link, .hm-back) { color: #000080 !important; }
+html[data-theme="1996"] #player .homemenu .hm-slot[aria-pressed=true] .hm-th { box-shadow: 0 0 0 2px #000080; }
+html[data-theme="1996"] #mplayer { bottom: calc(var(--safe-b) + 64px); }
+.sw-1996 i { background: linear-gradient(#000080, #1084d0) 6px 6px / calc(100% - 12px) 8px no-repeat, linear-gradient(#c0c0c0, #c0c0c0) 4px 4px / calc(100% - 8px) calc(100% - 8px) no-repeat, #008080; }
