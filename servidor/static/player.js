@@ -168,10 +168,11 @@
     el.classList.toggle('pad-analog', d.stick === 'analog');
     var show = d.ctl === 'on' || (d.ctl === 'auto' && !P.padActive && (('ontouchstart' in window) || navigator.maxTouchPoints > 0));
     document.documentElement.classList.toggle('nopad', !show);
-    var A = el.querySelector('.btnab.A'), B = el.querySelector('.btnab.B');
-    if (A && B) { A.textContent = d.swap ? 'B' : 'A'; B.textContent = d.swap ? 'A' : 'B'; }
+    // rotulos do PICO-8: o botao da direita manda O (bolinha) e o da esquerda X; com "Inverter O e X" trocam
+    var G = window.PICO_GLYPH, A = el.querySelector('.btnab.A'), B = el.querySelector('.btnab.B');
+    if (G && A && B) { A.innerHTML = d.swap ? G.x : G.o; B.innerHTML = d.swap ? G.o : G.x; A.setAttribute('aria-label', d.swap ? 'Botão X' : 'Botão O'); B.setAttribute('aria-label', d.swap ? 'Botão O' : 'Botão X'); }
     var At = el.querySelector('.btnab.At'), Bt = el.querySelector('.btnab.Bt');
-    if (At && Bt) { At.textContent = (d.swap ? 'B' : 'A') + '\u1d57'; Bt.textContent = (d.swap ? 'A' : 'B') + '\u1d57'; }
+    if (G && At && Bt) { At.innerHTML = (d.swap ? G.x : G.o) + '<sup>t</sup>'; Bt.innerHTML = (d.swap ? G.o : G.x) + '<sup>t</sup>'; }
     el.classList.toggle('turbo-add', d.turbo === 'add');
     el.classList.toggle('turbo-only', d.turbo === 'only');
     saveDev(d);
@@ -185,7 +186,7 @@
     var w = win(); if (!w || !w.pico8_buttons) return;
     var d = P.dev, bits = 0;
     bits |= P.pad.dir;
-    // A (vermelho) e B (azul) -> O e X do PICO-8; "inverter A<->B" resolve a falta de padrao entre jogos
+    // botao da direita (vermelho) = O, da esquerda (azul) = X, como no PICO-8; "Inverter O e X" troca
     if (P.pad.a) bits |= d.swap ? BTN.X : BTN.O;
     if (P.pad.b) bits |= d.swap ? BTN.O : BTN.X;
     // turbo: enquanto segura, liga e desliga sozinho (~10 vezes por segundo)
@@ -323,7 +324,7 @@
       function up() { b.classList.remove('on'); P.pad[key] = false; if (key.length === 2) turboStop(); writeButtons(); }
       b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
     });
-    // Start (como o da PlayStation): botao de verdade perto de A e B, para a mao direita. Antes era o "pausar" do canto da tela,
+    // Start (como o da PlayStation): botao de verdade perto de O e X, para a mao direita. Antes era o "pausar" do canto da tela,
     // mas alguns jogos precisam dele para passar do menu (pedido do Igor).
     var sb = root.querySelector('.btnst');
     sb.addEventListener('pointerdown', function (e) { e.preventDefault(); sb.setPointerCapture(e.pointerId); sb.classList.add('on'); buzz(); P.pad.st = true; writeButtons(); });

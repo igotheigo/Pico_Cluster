@@ -875,12 +875,12 @@
       '<section><h2 style="margin-bottom:.2rem">Controles na tela <span class="small">(só neste aparelho)</span></h2><p class="muted" style="margin:0 0 .8rem">Cada aparelho guarda o próprio estilo, tamanho e opacidade.</p><div class="list glass">' +
       '<div class="li"><span>Mostrar controles</span>' + seg('ctl', [['auto', 'Automático'], ['on', 'Ligado'], ['off', 'Desligado']], d.ctl) + '</div>' +
       '<div class="li"><span>Direcional</span>' + seg('stick', [['dpad', 'D-pad'], ['analog', 'Analógico']], d.stick) + '</div>' +
-      '<div class="li"><div><span>Botões turbo</span><div class="small">Aᵗ e Bᵗ apertam sozinhos ~10 vezes por segundo enquanto você segura.</div></div>' + seg('turbo', [['off', 'Desligado'], ['add', 'A, B + turbo'], ['only', 'Só turbo']], d.turbo) + '</div>' +
+      '<div class="li"><div><span>Botões turbo</span><div class="small">Oᵗ e Xᵗ apertam sozinhos ~10 vezes por segundo enquanto você segura.</div></div>' + seg('turbo', [['off', 'Desligado'], ['add', 'O, X + turbo'], ['only', 'Só turbo']], d.turbo) + '</div>' +
       '<div class="li"><div><span>Filtro de imagem</span><div class="small">Muda o visual do jogo: TV, só as linhas da TV, TV antiga com cor borrada e chuvisco, pixels arredondados (Suave HD capricha mais e pesa mais no celular), tela de portátil, Game Boy verde ou brilho nas partes claras.</div></div>' + seg('filter', [['none', 'Nenhum'], ['crt', 'CRT'], ['lines', 'Só linhas'], ['ntsc', 'TV antiga'], ['smooth', 'Suave'], ['xbr', 'Suave HD'], ['lcd', 'LCD'], ['gb', 'Game Boy'], ['bloom', 'Brilho']], d.filter) + '</div>' +
       '<div class="li"><span>Estilo</span>' + seg('style', [['transparente', 'Vidro transparente'], ['translucido', 'Vidro translúcido']], d.style) + '</div>' +
       '<div class="li"><span>Tamanho</span><input type="range" min="0.7" max="1.5" step="0.05" value="' + d.scale + '" data-range="scale" aria-label="Tamanho dos controles"></div>' +
       '<div class="li"><span>Opacidade</span><input type="range" min="0.3" max="1" step="0.05" value="' + d.opacity + '" data-range="opacity" aria-label="Opacidade dos controles"></div>' +
-      '<div class="li"><span>Inverter A e B</span><label class="switch"><input type="checkbox" data-chk="swap"' + (d.swap ? ' checked' : '') + ' aria-label="Inverter A e B"></label></div>' +
+      '<div class="li"><div><span>Inverter O e X</span><div class="small">Troca os dois botões de lugar na tela.</div></div><label class="switch"><input type="checkbox" data-chk="swap"' + (d.swap ? ' checked' : '') + ' aria-label="Inverter O e X"></label></div>' +
       '<div class="li"><span>Vibração ao tocar</span><label class="switch"><input type="checkbox" data-chk="haptic"' + (d.haptic ? ' checked' : '') + ' aria-label="Vibração ao tocar"></label></div>' +
       '<div class="li"><div><span>Força da vibração</span><div class="small">Alguns celulares não sentem toques muito curtos.</div></div>' + seg('hapticMs', [['15', 'Leve'], ['30', 'Média'], ['60', 'Forte']], d.hapticMs) + '</div>' +
       '<div class="li"><div><span>Testar vibração</span><div class="small" id="hapt-res" role="status">Toque para o celular vibrar 3 vezes.</div></div><button class="btn" data-haptest>Testar</button></div>' +
@@ -897,6 +897,9 @@
   }
 
   /* ---------- controles fisicos: lista em Ajustes, assistente para configurar botoes, jogadores ---------- */
+  /* botoes do PICO-8 sao O (bolinha) e X, nao A e B: desenhados em SVG para ficarem iguais em qualquer aparelho */
+  var PICO_GLYPH = window.PICO_GLYPH = { o: '<svg class="pg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.2"/></svg>',
+    x: '<svg class="pg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 6.6l10.8 10.8M17.4 6.6L6.6 17.4"/></svg>' };
   var PAD_STEPS = [['up', 'Cima', '▲'], ['down', 'Baixo', '▼'], ['left', 'Esquerda', '◀'], ['right', 'Direita', '▶'],
     ['o', 'Botão 🅾️ (O do PICO-8; confirma nos menus)', 'O'], ['x', 'Botão ❎ (X do PICO-8; volta nos menus)', 'X'],
     ['ot', 'Turbo 🅾️ (aperta sozinho; LT no padrão)', 'Oᵗ', 1], ['xt', 'Turbo ❎ (aperta sozinho; RT no padrão)', 'Xᵗ', 1],
@@ -1055,9 +1058,9 @@
       '<div class="pad"><div class="ctl dpad" aria-label="Direcional"><div class="dp-core"><svg viewBox="0 0 100 100"><path class="dp-shape" stroke-linejoin="round" d="M35 4h30a3 3 0 0 1 3 3v28h28a3 3 0 0 1 3 3v24a3 3 0 0 1-3 3H68v28a3 3 0 0 1-3 3H35a3 3 0 0 1-3-3V65H4a3 3 0 0 1-3-3V38a3 3 0 0 1 3-3h28V7a3 3 0 0 1 3-3z"/></svg>' +
       '<span class="dp-arrow u">▲</span><span class="dp-arrow d">▼</span><span class="dp-arrow l">◀</span><span class="dp-arrow r">▶</span></div></div>' +
       '<div class="ctl stick" aria-label="Analógico"><div class="st-base"><i class="tk u"></i><i class="tk d"></i><i class="tk l"></i><i class="tk r"></i></div><div class="st-knob"></div></div>' +
-      '<div class="ctl abs"><div class="btnab B" role="button" aria-label="Botão B">B</div><div class="btnab A" role="button" aria-label="Botão A">A</div>' +
+      '<div class="ctl abs"><div class="btnab B" role="button" aria-label="Botão X">' + PICO_GLYPH.x + '</div><div class="btnab A" role="button" aria-label="Botão O">' + PICO_GLYPH.o + '</div>' +
       '<div class="btnst" role="button" aria-label="Start (menu do PICO-8; alguns jogos usam para começar)"><span class="st-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="st-cap">START</span></div>' +
-      '<div class="btnab Bt" role="button" aria-label="Botão B turbo">Bᵗ</div><div class="btnab At" role="button" aria-label="Botão A turbo">Aᵗ</div></div></div>' +
+      '<div class="btnab Bt" role="button" aria-label="Botão X turbo">' + PICO_GLYPH.x + '<sup>t</sup></div><div class="btnab At" role="button" aria-label="Botão O turbo">' + PICO_GLYPH.o + '<sup>t</sup></div></div></div>' +
       '<div class="hm-scrim" data-pl="resume" aria-hidden="true"></div>' +
       '<div class="homemenu glass glass-thick" role="dialog" aria-modal="true" aria-label="Menu Home" data-mode="bottom"><div class="hm-grab" aria-hidden="true"></div>' +
       '<section class="hm-main"><div class="hm-a"><div class="hm-head"><div class="hm-cover" aria-hidden="true"></div><div class="hm-ti"><b id="hm-title"></b><span id="hm-sub"></span></div>' +
@@ -1165,10 +1168,10 @@
       hmRow('Mostrar', hmSeg('ctl', 'm-ctl', [['auto', 'Auto'], ['on', 'Ligado'], ['off', 'Desligado']], d.ctl)) +
       hmRow('Estilo', hmSeg('style', 'm-style', [['transparente', 'Transparente'], ['translucido', 'Translúcido']], d.style)) +
       hmRow('Direcional', hmSeg('stick', 'm-stick', [['dpad', 'Cruz'], ['analog', 'Analógico']], d.stick)) +
-      hmRow('Turbo', hmSeg('turbo', 'm-turbo', [['off', 'Não'], ['add', 'A, B + turbo'], ['only', 'Só turbo']], d.turbo)) +
+      hmRow('Turbo', hmSeg('turbo', 'm-turbo', [['off', 'Não'], ['add', 'O, X + turbo'], ['only', 'Só turbo']], d.turbo)) +
       hmRow('Tamanho', '<input type="range" min="0.7" max="1.5" step="0.05" data-range="scale" id="m-scale" value="' + d.scale + '">', 'm-scale') +
       hmRow('Opacidade', '<input type="range" min="0.3" max="1" step="0.05" data-range="opacity" id="m-op" value="' + d.opacity + '">', 'm-op') +
-      '<div class="hm-sw2">' + hmSwitch('Inverter A e B', 'swap', 'm-swap', d.swap) + hmSwitch('Vibração', 'haptic', 'm-hap', d.haptic) + '</div></div>';
+      '<div class="hm-sw2">' + hmSwitch('Inverter O e X', 'swap', 'm-swap', d.swap) + hmSwitch('Vibração', 'haptic', 'm-hap', d.haptic) + '</div></div>';
     if (pg === 'states') return '<div class="hm-slist">' + ['1', '2', '3', '4', 'auto'].map(function (k) {
       var it = HM.slots[k];
       return '<div class="hm-srow">' + slotThumb(k, it) + '<div class="t"><b>' + SLOT_NAMES[k] + '</b><span>' + slotDate(it) + '</span></div>' +

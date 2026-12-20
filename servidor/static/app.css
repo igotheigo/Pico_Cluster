@@ -470,6 +470,12 @@ html.rt .st-base { backdrop-filter: none; }
 
 /* ---------- botoes turbo (checklist: At verde, Bt amarelo, mesmo padrao de vidro) ---------- */
 .btnab.At, .btnab.Bt { display: none; font-size: calc(28px * var(--s)); }
+.btnab .pg { width: calc(34px * var(--s)); height: calc(34px * var(--s)); fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; pointer-events: none; }
+.st-transparente .btnab .pg { filter: drop-shadow(0 0 4px currentColor) drop-shadow(0 0 1px currentColor); }
+.st-translucido .btnab .pg { filter: drop-shadow(0 0 5px rgba(255,255,255,.9)); }
+.btnab.At .pg, .btnab.Bt .pg { width: calc(28px * var(--s)); height: calc(28px * var(--s)); }
+.btnab sup { font-size: calc(15px * var(--s)); font-weight: 800; margin-left: calc(-2px * var(--s)); align-self: start; margin-top: calc(14px * var(--s)); pointer-events: none; }
+.btnab:has(sup) { grid-auto-flow: column; align-items: center; justify-content: center; }
 #player.turbo-add .abs { height: calc(236px * var(--s)); }
 #player.turbo-add .btnab.A { top: calc(86px * var(--s)); }
 #player.turbo-add .btnab.B { bottom: 0; }

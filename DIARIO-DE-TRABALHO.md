@@ -760,3 +760,10 @@ o que fez, como, problemas, próximo passo) e faça commit.
   Guardado = "✓ Offline" (verde); tocar de novo apaga a copia. Data e tamanho no title e no aviso ao terminar.
 - Testes: API 69 OK; instalador 20 OK (novo: VERSAO.txt 0.2.5g e 0.2.7); e2e 256 OK / 0 FALHA.
 - Bloco 5c33966: instalador 20 OK; tarball conferido (TODOS OK). PROXIMO: Igor rodar e conferir o nome 'PICO-8 0.2.5g' e o botao Offline.
+
+### 2026-12-20 13:15 - Igor: o PICO-8 usa bolinha (O) e X, nao A e B (o RomM tinha confundido)
+- Botoes de toque agora mostram os simbolos do PICO-8 em SVG (bolinha e X, com o brilho do estilo): direita (vermelho) = O,
+  esquerda (azul) = X; turbo = Oᵗ e Xᵗ. O que cada botao manda ao jogo NAO mudou (direita ja mandava O, bit 16).
+- Textos: "Inverter O e X" (troca os dois de lugar), "O, X + turbo", "Oᵗ e Xᵗ". O assistente de remapear ja usava 🅾️/❎.
+  "A escolhe, B volta" na navegacao com controle fisico ficou (sao os botoes do controle de verdade).
+- e2e 256 OK / 0 FALHA; API 69 OK. Prova visual dos 2 estilos, invertido e turbo (botoes_shots.py).
