@@ -457,3 +457,14 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - Ajustes e menu Home: opcoes LCD e Game Boy. Controle segmentado mais compacto no celular (5 opcoes cabem).
 - e2e: as 16 cores viram o tom certo e sao 8 tons diferentes; LCD tem grade (borda 141 x meio 242) e rastro (242, 109, 53, 30 ... 13).
 - Se algum jogo ficar confuso no Game Boy (duas cores importantes no mesmo tom), da para fazer uma variante de 16 tons.
+
+### 2026-12-19 22:01 - Filtros Brilho (bloom) e So linhas - FEITO (bloco 0082a5d)
+- So linhas (FS_LINES): so as linhas horizontais do CRT (uma por linha do PICO-8), sem curvatura, mascara RGB nem vinheta.
+- Brilho (bloom), 4 passos: (1) em 64x64 so o que e claro passa (claridade entre 0,45 e 0,85 com transicao suave); (2 e 3)
+  desfoque gaussiano horizontal e vertical em texturas com filtro linear; (4) na tela, o jogo nitido + o brilho somado em "screen"
+  (nunca passa do branco), forca 1,15.
+- Ajustes/menu Home: Filtro agora tem 7 opcoes (Nenhum, CRT, So linhas, Suave, LCD, Game Boy, Brilho) em grade de botoes (nao cabia
+  numa fila no celular); descricao encurtada.
+- e2e: Brilho = halo que diminui com a distancia (765 dentro, 339 a 3 px, 180 a 7 px, 0 longe); So linhas = linha escura entre linhas
+  e cantos claros (sem curvatura). Instalador fixado em 0082a5d.
+- Ainda nas ideias: Suave HD (xBR) e CRT arcade/NTSC.
