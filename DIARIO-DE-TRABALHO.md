@@ -931,3 +931,4 @@ apagar os cartuchos ruins.
   testes do minimo ligam o minimo. API 130 OK; mutacao das 25 novas todas pegas; e2e 313 OK / 0 FALHA (parte nova
   "grande": 271 jogos, Mostrar mais, Admin pequenos em 5 temas, celular e PC); retrato: 115 telas sem Admin identicas,
   Admin so ganhou a secao nova (conferida em preto/branco/1996, 1280 e 390 px).
+- Bloco b27471f: instalador 22 OK; tarball do GitHub conferido (61 arquivos, TODOS OK).

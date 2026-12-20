@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=d6fbe27638ef364179d12cecaeb0e80a728e70d4
+REV=b27471f48de5650963acb75f76bc41842b379528
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
@@ -40,25 +40,26 @@ tar -xzf "$TMP/src.tgz" -C "$TMP/src" --strip-components=2 --wildcards '*/servid
   '*/servidor/Dockerfile' '*/servidor/pc/*' '*/servidor/static/*' 2>/dev/null
 cat > "$TMP/manifest" <<'MANIFESTO'
 4f1999d10c82393ca51c3be447864f77faa17fe06b56ffc898aa0869a338ba14  Dockerfile
-2caff8196583c3ce6b3c1230d7db56ab7e2e462c1cb3e150bec432492b7fdea0  app.py
+8fd4a1d17c64d1757bbbbb883a310e7cab1fb6449b4e4732281bb2dd7652c48e  app.py
 cc6a940676088b826663d9d3f49ea69eb7b30b9424f2a5eaf18601b3fc9f64bf  bbs.py
-09272d6c372e306ba40feb097b3f90ba1667d928003a943783a0d0af304dcaef  cartinfo.py
+86f4c9c8b1554a4d7f462afd715bb864267f5e66e0a3b6a47a57f15ec4ca2440  cartinfo.py
 f0b8db947580d2f57e196f6b7983c567085964aa67f7aeeed0dfa5670e686582  pc/__init__.py
-a9a5f2b35eaf099697445e8a62b2ea4877edcca7de333bbdcc4f0e2a337d40b0  pc/admin.py
-9fbebeb77b424dde25b634173f6b4b7d37f324416ef1165ac69b3f2b140b7f69  pc/banco.py
-3b85fa53503c1a5ef2c868e9b50caf21ac0f035b2fca2d128ad15b1ce927afdc  pc/biblioteca.py
-d35bbe81ee59da44b03c9b20484e286de23d1e45112a7a517138ed1aef09b371  pc/comum.py
+ae58c69c5e390761bd86c0743e465a0e50edfdfd2dbfab31467d239f8f471ece  pc/admin.py
+afdf9da93b1e419b80ab36dad4eff3dc60fe1a52ea03bc0932f949f288d7e3ae  pc/banco.py
+9d288027653b7546e8468612e0e490ebebfca85461a0e4872887f8fda41d5b97  pc/biblioteca.py
+03fe9ee23dc110d147d365c248b03a099414303c66d1b06be725785421f87ced  pc/comum.py
 f7000d73bbdf80c47247e3b61f30efc9a36e80d0032f1b7294745f31d36b3e5b  pc/contas.py
-d34bbc6d0841a3a52370760cc9fe4199f059b009823b3ac330ee78280b27c94e  pc/inicio.py
+187b9e04173f446b594984ffbe75d75baa6d6804f749c845ac991007b8103f18  pc/inicio.py
 91ecb6a22dc229528ab140e5e849f24f181f5016351abfe637226a18c0f634bf  pc/jogar.py
-a5a182b06132f9cb66c597b136b9463f08981a418b9f6a4458a0bae76ca9f1f8  pc/jogos.py
-1846d6092b898e1f8b1f93bfe4508175645d331dc59a944e498ca1670193e112  pc/loja.py
+8a97e09649ec9305120c12eb60b18e8cd4d021a15294e9234a788ab818a0b0e4  pc/jogos.py
+0dba9ba1f6b4c6a68c6ef2a63aa4e5b0dde19855a081fb694b94431c736aaa92  pc/loja.py
+7e03b3dce008c16fafff9a9ecb9016b687550929593fcd1d95db9d7d96f67703  pc/pequenos.py
 d6cab580581bcd67cb3c65bc100fb4587b364bcbf879757ba37062aa76a2c43d  pc/pico8.py
 c9fc74c45430c014aca5f510be89501c3d125a6542b53ecd02b287bbd6576cb1  pc/saves.py
 c391d5db196a50e81b6ce7a9fdeba333ef3a9f44e61611abe7490c96f17ca591  requirements.txt
-169107665a248cce0359511d7152357ec665188affb7e743aebcc465bbda5315  static/app/admin.js
+bde271885171616e923ea225fe7ed051084a26466222a48ad7a37bd6ae032fd9  static/app/admin.js
 4785fe55ebcbd0241aaa08addcbb70406feb42aab0f7f1e98168c70f96ddec58  static/app/ajustes.js
-8b6b4b56f42d4e31f084ecbf8febbc07afc668d0abbdcf523817f74efc776b18  static/app/biblioteca.js
+0f2a02619fffb56dba9e75410c12e5a703ee0fb3af2d0eb3e9927b8ed78af790  static/app/biblioteca.js
 b3897595c66765d2bcacf685b4b6e4fce1551e56094bac1ec4cc013bdd9f2a40  static/app/casca.js
 cc47b52882bfa6e5d8ef2d7506fc4c031079708196dc930d00fedf215c2e3dcf  static/app/cenas.js
 d01dbefcae7b51f4c670511de64d72f7306145b423bb478a6b5ba0351fefc311  static/app/cliques.js
@@ -67,7 +68,7 @@ d01dbefcae7b51f4c670511de64d72f7306145b423bb478a6b5ba0351fefc311  static/app/cli
 5fd45316268f0323f2491f3106c7a0827deae5fd845ef9a567ff22da328afadb  static/app/loja.js
 27d55637a2bca9d16d9eb68fb05e82b89fc8134dc4faee7437ad5192f9306559  static/app/menu-home.js
 11ddbc1fdaa66522d1f49fb7039e4bf272c43cea382d71ecdbdbb1698ff1a25c  static/app/modo-tv.js
-9b817b119497f7b9fae3749187e7169ce68fd1d11635bcc1db5093021d71943a  static/app/nucleo.js
+a6dd41791f6c10ed532c5af088f1b062f99934cc810bfaf08674c5adad41b6eb  static/app/nucleo.js
 b3564bc6ba9493d483ac7290c2d0114fb68b7c9c0dc73e8ee100427d64f77b9c  static/awake.mp4
 5f02a2686bf765a25a2f1107c9171b288cb92a3d5a11c2b8eadee610f48015e0  static/awake.webm
 fa447b8a718c31b066396c74c3617deb0b08d79af3387ecb5da85089fff8b419  static/corehost.js
@@ -79,9 +80,9 @@ ff71680c968203f2ab7c2abf3bcb2f951e12019d358a1a4cc281b8001cfc7188  static/cores/B
 6293b41cf31c75a0de1f68e731aee69ef6a4c71922ff3fde47d2a285e9b0b73b  static/cores/fake08.wasm
 335a272d64d8bf9e9f06eb85538f040a8ffe4b1d5c83d881e8efd5eccaf30df4  static/cores/retro8.js
 833ec99a369e10a77e586c7b067199d4e5007df396501851bfc6be804e8b184e  static/cores/retro8.wasm
-87a9d714bbe2029080422b7bb38681710576c3d24120adb02e81d971bd7f3db7  static/css/ajustes.css
+a9573b20a748d9dcb497a6c0982f54bd094f70a176d1285bebfa50e5a924cd1a  static/css/ajustes.css
 ef104c278eb03f51b6afef12df89fd67bc04ca563043caaa93a0f704162f5ce4  static/css/base.css
-d1f06940068c15d128bbef7ca3944c16bae341585bfd0ba918b3c414061f276a  static/css/biblioteca.css
+d150b4def8fa1ec84c91e96fd98adaf59db55970c85d3f0280c0d3e55e99c729  static/css/biblioteca.css
 2a6c386cd701f8922916e895f127893e75219b6e1b5f92c86b723b8627a97599  static/css/jogador.css
 12182e027f9ff513a566496f26c0d18f604a855d9018a75d5d9513c094577337  static/css/jogo.css
 1475bb8c608d6ec5ef780b5f1999cd5f0d247a0a34a71e3fff791be77c8acd71  static/css/loja.css
