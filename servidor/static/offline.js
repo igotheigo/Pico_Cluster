@@ -40,9 +40,20 @@
         });
       })).then(function () {
         var l = load(KEY); l[g.id] = { core: c, at: Date.now(), size: size, title: g.title }; store(KEY, l); O.onChange();
-        return size;
+        return O.saveLists().then(function () { return size; });
       });
     }).catch(function (e) { return caches.delete(cacheName(g.id)).then(function () { throw e; }); });
+  };
+  /* conta e listas para o app abrir sem internet. Guardadas direto aqui (nao depende do service worker ja estar no
+     controle da pagina: na 1a abertura depois de uma atualizacao ele ainda nao esta, e o app nao abria sem internet). */
+  var LISTAS = ['/api/state', '/api/games', '/api/collections', '/api/lobby'];
+  O.saveLists = function () {
+    if (!O.supported()) return Promise.resolve();
+    return caches.open('pc-api-v1').then(function (c) {
+      return Promise.all(LISTAS.map(function (u) {
+        return fetch(u, { credentials: 'same-origin', headers: { 'X-PC': '1' } }).then(function (r) { if (r.ok) return c.put(u, r); }).catch(function () {});
+      }));
+    }).catch(function () {});
   };
   O.remove = function (gid) {
     var l = load(KEY); delete l[gid]; store(KEY, l); O.onChange();
@@ -117,6 +128,7 @@
   addEventListener('online', function () { O.flush(); O.onChange(); });
   addEventListener('offline', function () { O.onChange(); });
   setInterval(function () { if (O.pendingCount()) O.flush(); }, 60000);
-  O.init = function (api, toast, onChange, user) { if (user) { KEY = 'pc.offline.' + user; QKEY = 'pc.pendentes.' + user; } O.api = api; O.toast = toast; O.onChange = onChange || function () {}; setTimeout(O.flush, 1500); };
+  O.init = function (api, toast, onChange, user) { if (user) { KEY = 'pc.offline.' + user; QKEY = 'pc.pendentes.' + user; } O.api = api; O.toast = toast; O.onChange = onChange || function () {};
+    setTimeout(function () { O.flush(); if (O.online() && Object.keys(load(KEY)).length) O.saveLists(); }, 1500); };
   window.PicoOffline = O;
 })();

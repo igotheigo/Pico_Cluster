@@ -1401,7 +1401,11 @@
       applyPrefs();
       window.PicoMusic.setEnabled(!!S.user && S.prefs.music !== false);
       if (!S.user) return renderAuth();
-      return loadGames().then(function () { if (!location.hash || location.hash === '#/') history.replaceState(null, '', '#/lobby'); onRoute(); });
+      return loadGames().then(function () {
+        var O = window.PicoOffline, semRede = !O.online() && Object.keys(O.list()).length;   // sem internet: abre direto nos jogos guardados
+        if (!location.hash || location.hash === '#/' || (semRede && location.hash === '#/lobby')) history.replaceState(null, '', semRede ? '#/biblioteca' : '#/lobby');
+        onRoute();
+      });
     }).catch(function (e) {
       var rede = !navigator.onLine || e instanceof TypeError;   // fetch sem rede da TypeError ("Failed to fetch")
       $('#app').innerHTML = '<div class="center-wrap"><div class="login-card glass glass-thick"><h2>Sem conexão com o PicoCluster</h2><p class="muted">' +

@@ -698,3 +698,14 @@ o que fez, como, problemas, próximo passo) e faça commit.
 - Bloco 76b6433 (29 arquivos): testes do instalador 20 OK; tarball do GitHub conferido com o manifesto (TODOS OK).
 - PROXIMO: Igor rodar o bloco e testar no celular (https): ligar "Disponivel offline" em 1 jogo, modo aviao, abrir o app,
   jogar, desligar o modo aviao e ver se o save/tempo subiram.
+
+### 2026-12-20 11:47 - Igor: modo aviao + app instalado = tela "Sem conexao", nao passa
+- CAUSA: a conta (/api/state) so era guardada quando passava pelo service worker, e na 1a abertura depois do bloco o
+  service worker novo ainda nao controlava a pagina (o app chama /api/state logo ao abrir). Ninguem tinha guardado a conta.
+  O e2e nao pegou porque recarregava a pagina com internet antes do teste.
+- CORRECAO: offline.js guarda direto (Cache Storage pc-api-v1) /api/state, /api/games, /api/collections e /api/lobby ao
+  ligar "Disponivel offline" e a cada abertura com internet se houver jogo guardado. Sem internet o app abre direto na
+  Biblioteca (filtro "Neste aparelho"), mesmo pelo atalho do app (#/lobby).
+- e2e agora apaga a copia da conta antes de ligar a chave (como no celular) e abre pelo #/lobby; e testa o caso
+  "abriu uma vez com internet com jogos ja marcados".
+- e2e 242 OK / 0 FALHA.

@@ -1052,6 +1052,7 @@ try:
         def cdata_de(sv):
             cd = [f for f in (sv.get("files") or []) if f["path"].endswith("pc_teste_nucleo.p8d.txt")]
             return int(_b64.b64decode(cd[0]["b64"])[:4], 16) if cd else -1
+        po.evaluate("() => caches.delete('pc-api-v1')")   # como no celular do Igor: nada da conta guardado ainda (1a abertura apos atualizar)
         gid_n = abre_jogo(po, "Teste Do Nucleo")
         po.click("[data-coreseg] [data-core=fake08]"); po.wait_for_timeout(600)
         check(po.locator("#sheet [data-offline]").count() == 1 and "Guarda este jogo" in po.inner_text("#sh-off"), "tela do jogo: chave Disponivel offline")
@@ -1062,7 +1063,7 @@ try:
         check(("pc-jogo-" + gid_n) in ks and ("pc-jogo-" + gid_c) in ks, "os dois jogos guardados no aparelho (%s)" % ks)
         n_antes = cdata_de(api_get(po, "/api/games/%s/save" % gid_n))
         seg_antes = [g for g in api_get(po, "/api/games")["games"] if g["id"] == gid_n][0]["seconds"]
-        co.set_offline(True); po.goto(URL + "/#/biblioteca"); po.reload(); po.wait_for_selector(".grid .card", timeout=15000); po.wait_for_timeout(400)
+        co.set_offline(True); po.goto(URL + "/#/lobby"); po.reload(); po.wait_for_selector(".grid .card", timeout=15000); po.wait_for_timeout(400)
         nomes = po.locator(".grid .card .t").all_inner_texts()
         check(sorted(nomes) == ["Celeste Classic", "Teste Do Nucleo"] and po.locator("[data-filt=off][aria-pressed=true]").count() == 1,
               "sem internet o app abre direto nos jogos guardados (%s)" % nomes)
@@ -1089,8 +1090,11 @@ try:
         seg_dep = [g for g in api_get(po, "/api/games")["games"] if g["id"] == gid_n][0]["seconds"]
         check(not pend.get("saves") and not pend.get("play") and n_dep == n_antes + 1 and seg_dep >= seg_antes + 4,
               "conexao de volta: save e tempo de jogo sobem sozinhos (n %s->%s, %s->%s s, fila %s)" % (n_antes, n_dep, seg_antes, seg_dep, pend))
+        # app aberto com internet (jogos ja marcados, nada guardado da conta) -> guarda sozinho; sem internet abre de novo
+        po.evaluate("() => caches.delete('pc-api-v1')"); po.goto(URL + "/#/lobby"); po.reload(); po.wait_for_selector(".nav"); po.wait_for_timeout(3500)
         # conflito: outro aparelho salva enquanto este joga sem internet -> pergunta qual manter
-        co.set_offline(True); po.goto(URL + "/#/biblioteca"); po.reload(); po.wait_for_selector(".grid .card", timeout=15000)
+        co.set_offline(True); po.goto(URL + "/#/lobby"); po.reload(); po.wait_for_selector(".grid .card", timeout=15000)
+        check(po.evaluate("location.hash") == "#/biblioteca", "app aberto uma vez com internet guarda a conta sozinho; sem internet abre nos jogos guardados")
         abre_jogo(po, "Teste Do Nucleo"); po.click("#sheet [data-play]")
         espera_nucleo(po); po.wait_for_timeout(2000); menu_open(po); po.click("[data-pl=exit]"); po.wait_for_timeout(2000)
         c2 = br.new_context(); p2 = c2.new_page(); login(p2, "igor", "segredo1")
