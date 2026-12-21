@@ -29,6 +29,12 @@
   /* Com milhares de cartuchos, desenhar todos de uma vez trava o celular: mostra 100 por vez e, no fim da lista,
      "Mostrar mais" acrescenta os proximos 100 (pedido do Igor). Filtro, busca e contagens continuam valendo para todos. */
   var PAGE = 100;
+  var DICE = '<svg class="dice" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.3"/><circle cx="15" cy="15" r="1.3"/><circle cx="15" cy="9" r="1.3"/><circle cx="9" cy="15" r="1.3"/><circle cx="12" cy="12" r="1.3"/></svg>';
+  function sortear(list, n) {   // n jogos ao acaso, sem repetir (Fisher-Yates parcial)
+    var a = list.map(function (g) { return g.id; }), k = Math.min(n, a.length);
+    for (var i = 0; i < k; i++) { var j = i + Math.floor(Math.random() * (a.length - i)), t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a.slice(0, k);
+  }
   function moreHtml(shown, total) {
     if (total <= shown) return '';
     var next = Math.min(PAGE, total - shown);
@@ -40,7 +46,8 @@
     var title = { all: 'Jogos', search: 'Busca', fav: 'Favoritos' }[mode];
     page.innerHTML = '<div class="page-head"><h1>' + title + '</h1></div><div class="toolbar"><input class="grow" type="search" id="q" placeholder="Buscar por nome ou autor" value="' + esc(S.qs[mode] || '') + '" aria-label="Buscar"><div class="seg" role="group" aria-label="Tamanho da galeria">' +
       ['P', 'M', 'G'].map(function (k) { return '<button data-size="' + k + '" aria-pressed="' + (k === size) + '" aria-label="Tamanho ' + k + '">' + k + '</button>'; }).join('') + '</div>' +
-      (S.user.is_admin && mode === 'all' ? '<button class="btn primary" data-upload="1">+ Adicionar cartuchos</button>' : '') + '</div><div class="chips" id="chips" role="group" aria-label="Filtros"></div><div id="gal"></div>' +
+      (S.user.is_admin && mode === 'all' ? '<button class="btn primary" data-upload="1">+ Adicionar cartuchos</button>' : '') +
+      (mode === 'search' ? '<button class="btn glass surp-btn" data-surp="1" aria-pressed="' + !!S.surp + '">' + DICE + 'Me surpreenda</button>' : '') + '</div><div class="chips" id="chips" role="group" aria-label="Filtros"></div><div id="gal"></div>' +
       (mode === 'search' && S.user.can_store ? '<div id="loja"></div>' : '');
     var loja = mode === 'search' && S.user.can_store ? PC.lojaBox(page.querySelector('#loja')) : null;
     var q = $('#q'); if (mode === 'search') q.focus({ preventScroll: true });
@@ -55,6 +62,19 @@
           (!f || (inCol ? inCol[g.id] : f === 'off' ? window.PicoOffline.isOn(g.id) : f === 'top' ? !!g.top : f.indexOf('cmp:') === 0 ? PC.bestCompat(g).level === f.slice(4) : g.tags.indexOf(f.slice(4)) >= 0));
       });
       if (f === 'top') list.sort(function (a, b) { return a.top - b.top; });   // na ordem do ranking da Lexaloffle
+      var sb = page.querySelector('[data-surp]'); if (sb) sb.setAttribute('aria-pressed', !!S.surp);
+      if (mode === 'search' && S.surp) {   // "Me surpreenda": 100 sorteados (do filtro escolhido, se tiver)
+        if (loja) loja.show(null);
+        if (S.surp.f !== f || S.surp.novo) S.surp = { f: f, ids: sortear(list, PAGE) };
+        var byId = {}; list.forEach(function (g) { byId[g.id] = g; });
+        var sl = S.surp.ids.map(function (id) { return byId[id]; }).filter(Boolean), curS = (S.prefs && S.prefs.library_size) || 'M';
+        shownList = sl; shownTop = false;
+        $('#gal').innerHTML = '<div class="surp-head"><p class="small muted" aria-live="polite">' + (sl.length === 1 ? '1 jogo sorteado' : sl.length + ' jogos sorteados') + (f ? ' deste filtro' : ' da biblioteca') + '</p>' +
+          '<div class="actions"><button class="btn sm" data-surp="1">' + DICE + 'Sortear de novo</button><button class="btn sm ghost" data-surpoff="1">Fechar</button></div></div>' +
+          (sl.length ? '<div class="grid" data-size="' + curS + '">' + sl.map(function (g) { return card(g); }).join('') + '</div>' : emptyMsg('Nenhum jogo neste filtro.'));
+        $$('.seg [data-size]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.size === curS); });
+        return;
+      }
       if (loja) loja.show(f ? null : term);
       if (mode === 'search' && !term && !f) { $('#gal').innerHTML = loja ? '' : emptyMsg('Digite o nome de um jogo ou escolha um filtro.'); return; }
       if (loja && term && !f && !list.length) { $('#gal').innerHTML = '<p class="muted small lib-none">Nada com esse nome na sua biblioteca.</p>'; return; }
@@ -98,7 +118,15 @@
       if (b) { S.filt[mode] = S.filt[mode] === b.dataset.filt ? '' : b.dataset.filt; draw(); return; }
       if (e.target.closest('[data-newcoll]')) newCollection().then(function (r) { if (r) { S.filt[mode] = 'col:' + r.id; draw(); } });
     };
-    q.oninput = function () { S.qs[mode] = q.value; draw(); };
+    q.oninput = function () { S.qs[mode] = q.value; if (q.value.trim()) S.surp = null; draw(); };
+    if (mode === 'search') page.addEventListener('click', function (e) {
+      if (e.target.closest('[data-surp]')) {
+        S.surp = { f: null, novo: true }; S.qs[mode] = ''; q.value = ''; draw();
+        var dice = e.target.closest('[data-surp]').querySelector('.dice'); if (dice) { dice.classList.remove('roll'); void dice.offsetWidth; dice.classList.add('roll'); }
+        return;
+      }
+      if (e.target.closest('[data-surpoff]')) { S.surp = null; draw(); var b = page.querySelector('.toolbar [data-surp]'); if (b) b.focus({ preventScroll: true }); }
+    });
     window.onpcgames = function () { if (page.isConnected && S.games.length) draw(); };
     page.querySelector('.seg').onclick = function (e) { var b = e.target.closest('[data-size]'); if (b) { S.prefs.library_size = b.dataset.size; savePref('library_size', b.dataset.size); draw(); } };
     if (S.games.length) draw(); else { $('#gal').innerHTML = '<div class="muted">Carregando…</div>'; loadGames().then(draw).catch(function (e) { $('#gal').innerHTML = emptyMsg(esc(e.message)); }); }

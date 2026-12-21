@@ -132,7 +132,7 @@
     if (sh) { if (now) { sh.remove(); } else { sh.classList.remove('on'); setTimeout(function () { sh.remove(); }, 450); } }
     if (sc) { if (now) sc.remove(); else { sc.classList.remove('on'); setTimeout(function () { sc.remove(); }, 400); } }
   }
-  function dismissSheet() { var back = (route().name === 'jogo') ? '#/biblioteca' : null; closeSheet(false); if (back) { history.replaceState(null, '', back); onRoute(); } }
+  function dismissSheet() { var back = (route().name === 'jogo') ? (S.backTo || '#/biblioteca') : null; closeSheet(false); if (back) { history.replaceState(null, '', back); onRoute(); } }
   /* arrastar para baixo: acompanha o dedo 1:1, usa a velocidade para projetar o ponto de parada (APPLE.md, secoes 2, 5, 6) */
   function attachDrag(sh) {
     var grab = $('.grab', sh), y0 = 0, dy = 0, hist = [], drag = false;

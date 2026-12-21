@@ -17,6 +17,7 @@
     if (window.PicoPlayer.on) window.PicoPlayer.stop(false);
     if (r.name === 'jogo') { if (!$('.nav')) renderShell('biblioteca'); return PC.openSheet(r.arg); }
     PC.closeSheet(true);
+    S.backTo = '#/' + r.name;   // fechar a ficha de um jogo volta para a aba de onde ela foi aberta (Busca, Favoritos, Lobby...)
     renderShell(r.name);
   }
 

@@ -943,3 +943,14 @@ apagar os cartuchos ruins.
   mesma da do bloco anterior: quem ainda nao rodou b27471f rele uma vez so).
 - Testes: cartinfo (7 sim, 11 nao), API 131 OK, e2e 317 OK / 0 FALHA (filtro com 3 jogos na parte "grande").
 - Bloco 1b03ce2: instalador 22 OK; tarball conferido (TODOS OK).
+
+### 2026-12-20 21:05 - Busca: botao "Me surpreenda" (100 cartuchos ao acaso)
+- Botao de vidro com dado na barra da Busca (so nessa aba). Sorteia 100 jogos diferentes da biblioteca (Fisher-Yates, no
+  aparelho: a lista ja esta carregada, sem ida ao servidor), embaralhados; limpa o texto da busca e tira a Loja da frente.
+- Com um filtro escolhido (ex.: Varios cartuchos, Melhores, uma colecao) sorteia so dele; trocar o filtro sorteia de novo.
+  "Sortear de novo" e "Fechar" em cima da grade; digitar na busca sai do sorteio. Dado gira ao sortear (some com
+  Reduzir movimento). O sorteio fica ao abrir e fechar a ficha de um jogo.
+- Achado: fechar a ficha de um jogo aberta da Busca, Favoritos ou Lobby levava sempre para a aba Jogos. Agora volta para a
+  aba de onde foi aberta (S.backTo).
+- Testes: e2e 339 OK / 0 FALHA (parte "grande": sorteio, filtro, fechar, 5 temas, celular/PC, 44 px); retrato: so as 14
+  telas de Busca mudaram (o botao novo), as outras 115 iguais. Conferido em preto, branco 390 px e 1996.
