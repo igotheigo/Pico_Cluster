@@ -64,6 +64,7 @@
       if (S.user) { S.prefs = S.user.prefs || {}; window.PicoOffline.init(api, toast, function () {}, S.user.username); }
       applyPrefs();
       window.PicoMusic.setEnabled(!!S.user && S.prefs.music !== false);
+      window.PicoMusic.setRepeat(S.prefs.music_repeat === undefined ? 2 : S.prefs.music_repeat);
       if (!S.user) return renderAuth();
       return loadGames().then(function () {
         peekUpd();
@@ -86,6 +87,7 @@
   var pl = document.createElement('div'); pl.id = 'player'; pl.innerHTML = playerHtml(); document.body.appendChild(pl);
   window.PicoPlayer.init(api, toast); window.PicoPlayer.wire(); window.PicoPlayer.applyDev();
   window.PicoMusic.init(api, $('#mplayer'));
+  window.PicoMusic.onOpen(function (g) { if (S.user && !window.PicoPlayer.on) PC.go('#/jogo/' + g.id); });   // tocar no nome da musica abre o jogo
   applyPrefs();
   boot();
   navStart();

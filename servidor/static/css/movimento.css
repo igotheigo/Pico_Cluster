@@ -6,3 +6,4 @@
   #player .stagewrap { transition: none; }
 }
 html.rm *, html.rm *::before, html.rm *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+html.rm .mp-t .mp-in { display: inline; }

@@ -1012,3 +1012,21 @@ Pedidos do Igor (parte 2 = musicas, depois).
 - Observado no teste: sair de um jogo e abrir outro no mesmo instante (por endereco) pode fazer o 2o voltar para a ficha;
   pela tela, com toques, nao acontece. Fica anotado.
 - Bloco df9a877: instalador 22 OK; tarball conferido (TODOS OK).
+
+### 2026-12-20 23:20 - Parte 2 de 2: musicas
+- **Todas as musicas do cartucho** (Igor: "so a mais longa cortou muitas musicas boas"): cartinfo.songs() devolve todas
+  que servem (>= 10 s, ou loop >= 6 s), sem repetir o trecho que e so pedaco de outra (ex.: o loop depois da introducao).
+  Nos 14 reais: Celeste 5, Forlorn Shores 8, Advent 6 (antes 1 cada). /api/games/<id>/audio manda "songs" (e "song" =
+  a mais longa, para app antigo ainda aberto). O aparelho sorteia uma que nao tocou ha pouco.
+- **Sorteio**: o aparelho guarda as ultimas 40 musicas (pc.musicHist) e manda os ultimos 20 jogos; o servidor evita todos;
+  se todos tocaram ha pouco, libera o que tocou ha mais tempo (o atual nunca). Assim nao repete em seguida e gira por todos.
+- **Repetir cada musica** (Ajustes > Musica, da conta, pref music_repeat): 1x, 2x (padrao), 3x, 5x, Sem parar. Conta pelo
+  relogio do audio (para junto quando o jogo pausa a musica); no fim das voltas some em 1,5 s e troca sozinha. Musica que
+  nao repete troca ao acabar, como antes. A opcao "Musica dos cartuchos no fundo" foi para a mesma secao.
+- **Pilula**: centralizada; no celular vai para o topo (a barra de abas e embaixo) e o titulo da tela desce para nao ficar
+  embaixo dela; largura maxima 330 px; nome comprido vai e volta devagar dentro dela (~30 px/s, pausa nas pontas, pontas
+  esfumadas); Reduzir movimento = parado com reticencias. Tocar no nome abre a ficha do jogo.
+- Testes: cartinfo 43 OK (3 musicas + jingle fora + trecho repetido), API 133 OK (sorteio, preferencia), mutacao das 5
+  novas pegas, e2e parte nova "musica" (pilula topo/centro em 4 temas, PC embaixo/centro, letreiro anda, reduzir
+  movimento, tocar abre o jogo, 1x/2x/sem parar, troca sozinha, sem repetir em seguida, Ajustes cabe no celular): total
+  448 OK / 0 FALHA.

@@ -82,14 +82,29 @@
   }
 
   /* ---------- mini-player ---------- */
-  var M = { ctx: null, gain: null, src: null, game: null, started: false, muted: false, api: null, el: null, enabled: true, busy: false };
+  var M = { ctx: null, gain: null, src: null, game: null, started: false, muted: false, api: null, el: null, enabled: true, busy: false,
+            repeat: 2, hist: [], target: Infinity, t0: 0, timer: 0, onOpen: null };
   try { M.muted = localStorage.getItem('pc.musicMuted') === '1'; } catch (e) { /* ok */ }
+  try { M.hist = JSON.parse(localStorage.getItem('pc.musicHist') || '[]').slice(-40); } catch (e) { M.hist = []; }
+  /* historico: as ultimas musicas tocadas neste aparelho ("jogo:padrao"), para o sorteio nao repetir as mesmas */
+  function lembra(id, st) {
+    var k = id + ':' + st; M.hist = M.hist.filter(function (x) { return x !== k; }).concat([k]).slice(-40);
+    try { localStorage.setItem('pc.musicHist', JSON.stringify(M.hist)); } catch (e) { /* ok */ }
+  }
+  function jogosRecentes() {   // ultimos jogos tocados, do mais recente para o mais antigo, sem repetir (ate 20)
+    var out = []; for (var i = M.hist.length - 1; i >= 0 && out.length < 20; i--) { var g = M.hist[i].split(':')[0]; if (out.indexOf(g) < 0) out.push(g); }
+    return out;
+  }
   function esc(s) { return String(s || '').replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function ui() {
     if (!M.el) return;
     M.el.hidden = !M.enabled || !M.game;
     M.el.classList.toggle('muted', M.muted);
-    M.el.querySelector('.mp-t').innerHTML = M.game ? '<b>' + esc(M.game.title) + '</b>' + (M.game.author ? '<span> · ' + esc(M.game.author) + '</span>' : '') : '';
+    document.documentElement.classList.toggle('mp-vis', !M.el.hidden);
+    var t = M.el.querySelector('.mp-t');
+    t.innerHTML = M.game ? '<span class="mp-in"><b>' + esc(M.game.title) + '</b>' + (M.game.author ? '<span> · ' + esc(M.game.author) + '</span>' : '') + '</span>' : '';
+    var op = M.el.querySelector('[data-mp=open]'); if (op && M.game) op.setAttribute('aria-label', 'Tocando ' + M.game.title + '. Abrir o jogo');
+    letreiro();
     var mb = M.el.querySelector('[data-mp=mute]');
     mb.textContent = M.muted ? '🔇' : '🔊'; mb.setAttribute('aria-label', M.muted ? 'Ligar a música' : 'Silenciar a música');
   }
@@ -98,13 +113,41 @@
     var now = M.ctx.currentTime, g = M.gain.gain;
     g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(v, now + sec);
   }
-  function stopSrc() { if (M.src) { try { M.src.onended = null; M.src.stop(); } catch (e) { /* ok */ } M.src = null; } }
+  /* nome comprido: passa devagar dentro da pilula (vai e volta, com pausa nas pontas); Reduzir movimento = reticencias */
+  function letreiro() {
+    var t = M.el && M.el.querySelector('.mp-t'), inn = t && t.querySelector('.mp-in'); if (!inn) return;
+    t.classList.remove('scroll'); inn.style.removeProperty('--d');
+    requestAnimationFrame(function () {
+      var over = inn.scrollWidth - t.clientWidth;
+      if (over > 4) { t.classList.add('scroll'); inn.style.setProperty('--d', (-over - 6) + 'px'); inn.style.setProperty('--t', Math.max(5, over / 30 + 3).toFixed(1) + 's'); }
+    });
+  }
+  /* quantas voltas a musica que repete toca antes de trocar sozinha (pedido do Igor; 0 = sem parar) */
+  function vigia() {
+    clearInterval(M.timer); M.timer = 0;
+    if (!isFinite(M.target)) return;
+    M.timer = setInterval(function () {   // tempo do audio (para junto quando o jogo pausa a musica)
+      if (!M.ctx || !M.src || M.busy) return;
+      if (M.ctx.currentTime - M.t0 >= M.target - 1.6) { clearInterval(M.timer); M.timer = 0; fadeTo(0, 1.5); setTimeout(function () { next(); }, 1500); }
+    }, 400);
+  }
+  function alvo(r) {
+    if (r.loopStart < 0) return Infinity;                      // sem repeticao: troca no fim (onended)
+    if (!M.repeat) return Infinity;
+    var full = r.data.length / SR, volta = (r.data.length - r.loopStart) / SR;
+    return full + (M.repeat - 1) * volta;
+  }
+  function stopSrc() { clearInterval(M.timer); M.timer = 0; if (M.src) { try { M.src.onended = null; M.src.stop(); } catch (e) { /* ok */ } M.src = null; } }
   function playGame(pick) {
     if (!pick) { M.game = null; ui(); return Promise.resolve(); }
     M.busy = true;
     return M.api('/api/games/' + pick.id + '/audio').then(function (A) {
-      if (!A.song) throw new Error('sem musica longa');   // o servidor escolhe a musica mais longa do cartucho
-      var st = A.song.start;
+      // todas as musicas do cartucho (antes so a mais longa): sorteia uma que nao tocou ha pouco
+      var lista = (A.songs && A.songs.length ? A.songs : A.song ? [A.song] : []);
+      if (!lista.length) throw new Error('sem musica');
+      var novas = lista.filter(function (s) { return M.hist.indexOf(pick.id + ':' + s.start) < 0; });
+      var esc2 = (novas.length ? novas : lista)[Math.floor(Math.random() * (novas.length || lista.length))];
+      var st = esc2.start;
       var r = render(A, st, 180);
       var buf = M.ctx.createBuffer(1, r.data.length, SR); buf.copyToChannel(r.data, 0);
       stopSrc();
@@ -112,13 +155,15 @@
       if (r.loopStart >= 0) { s.loop = true; s.loopStart = r.loopStart / SR; s.loopEnd = r.data.length / SR; }
       else s.onended = function () { next(); };
       s.connect(M.gain); s.start();
-      M.src = s; M.game = pick; M.busy = false; M.tries = 0; ui();
+      M.src = s; M.game = pick; M.song = st; M.busy = false; M.tries = 0; ui();
+      M.t0 = M.ctx.currentTime; M.r = { loopStart: r.loopStart, len: r.data.length }; M.target = alvo(r); vigia(); lembra(pick.id, st);
       M.gain.gain.setValueAtTime(0, M.ctx.currentTime);
       if (!M.muted && !M.paused) fadeTo(0.5, 2.5);   // entra suave
     }).catch(function () { M.busy = false; M.tries = (M.tries || 0) + 1; if (M.tries < 6) return next(pick.id); M.tries = 0; });
   }
   function next(avoid) {
-    var q = '/api/music/pick' + ((avoid || (M.game && M.game.id)) ? '?not=' + encodeURIComponent(avoid || M.game.id) : '');
+    var ev = [avoid || (M.game && M.game.id)].concat(jogosRecentes()).filter(function (x, i, a) { return x && a.indexOf(x) === i; });   // o atual primeiro
+    var q = '/api/music/pick' + (ev.length ? '?not=' + encodeURIComponent(ev.join(',')) : '');
     return M.api(q).then(function (r) {
       if (!r.game && M.game) return playGame(M.game);   // so ha uma musica na biblioteca: repete a mesma
       return playGame(r.game);
@@ -146,7 +191,15 @@
           if (!M.started) start(); else fadeTo(M.muted ? 0 : 0.5, 0.4); ui();
         }
         if (b.dataset.mp === 'next' && !M.busy) { if (!M.started) start(); else next(); }
+        if (b.dataset.mp === 'open' && M.game && M.onOpen) M.onOpen(M.game);   // tocar no nome abre a ficha do jogo
       });
+      addEventListener('resize', letreiro);
+    },
+    onOpen: function (fn) { M.onOpen = fn; },
+    _pular: function () { if (M.ctx && isFinite(M.target)) M.t0 = M.ctx.currentTime - M.target + 2; },   // testes: chega perto do fim das voltas
+    setRepeat: function (n) {
+      M.repeat = n === 0 ? 0 : (n || 2);
+      if (M.src && M.r) { M.target = alvo({ loopStart: M.r.loopStart, data: { length: M.r.len } }); vigia(); }
     },
     setEnabled: function (on) {
       M.enabled = !!on; ui();
@@ -155,6 +208,7 @@
     },
     pause: function () { M.paused = true; if (M.started) { fadeTo(0, 0.25); setTimeout(function () { if (M.paused && M.ctx) M.ctx.suspend(); }, 300); } if (M.el) M.el.hidden = true; },
     resume: function () { M.paused = false; ui(); if (M.started && M.enabled && M.ctx) { M.ctx.resume(); if (!M.muted) fadeTo(0.5, 1.5); } },
-    state: function () { return { started: M.started, muted: M.muted, game: M.game, ctx: M.ctx && M.ctx.state, gain: M.gain && M.gain.gain.value, loop: !!(M.src && M.src.loop), dur: M.src && M.src.buffer ? M.src.buffer.duration : 0 }; }
+    state: function () { return { started: M.started, muted: M.muted, game: M.game, ctx: M.ctx && M.ctx.state, gain: M.gain && M.gain.gain.value, loop: !!(M.src && M.src.loop), dur: M.src && M.src.buffer ? M.src.buffer.duration : 0,
+                                   song: M.song, repeat: M.repeat, target: M.target, played: M.ctx && M.src ? M.ctx.currentTime - M.t0 : 0, hist: M.hist.slice() }; }
   };
 })();

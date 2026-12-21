@@ -82,6 +82,12 @@ MUTS = [
     ('and "gzip" in request.headers.get("Accept-Encoding", "")', ''),
     ('        if cur is not None and cur["data"] == raw:\n            # mesmo', '        if False:\n            # mesmo'),
     ('"UPDATE games SET title=?, author=?, tags=?, tokens=?, meta_v=? WHERE id=?"', '"UPDATE games SET title=?, author=?, tags=?, meta_v=? WHERE id=? AND ?>-9"'),
+    # musica: todas do cartucho, sorteio que evita as recentes, repeticao
+    ('            if j["music_repeat"] not in (0, 1, 2, 3, 5):', '            if False:'),
+    ('            prefs["music_repeat"] = j["music_repeat"]', '            pass'),
+    ('        rows = [r for r in todos if r["id"] not in evitar]', '        rows = list(todos)'),
+    ('        while not rows and k > 1:', '        while not rows and k > 0:'),
+    ('                a["songs"] = cartinfo.songs(a)', '                a["songs"] = []'),
 ]
 # python tests/mutar_app.py 50  -> so da 50a em diante;  python tests/mutar_app.py 1:3  -> so a 1a e a 2a
 _ini, _, _fim = (sys.argv[1] if len(sys.argv) > 1 else "0").partition(":")

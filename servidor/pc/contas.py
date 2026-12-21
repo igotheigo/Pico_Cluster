@@ -189,6 +189,10 @@ def registrar(ctx):
             if j["library_size"] not in ("P", "M", "G"):
                 abort(400, "Tamanho invalido.")
             prefs["library_size"] = j["library_size"]
+        if "music_repeat" in j:   # quantas voltas cada musica que repete toca antes de trocar (0 = sem parar)
+            if j["music_repeat"] not in (0, 1, 2, 3, 5):
+                abort(400, "Repeticao invalida.")
+            prefs["music_repeat"] = j["music_repeat"]
         for k in ("reduce_transparency", "reduce_motion", "music"):
             if k in j:
                 prefs[k] = bool(j[k])

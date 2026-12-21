@@ -12,8 +12,14 @@
     page.innerHTML = '<div class="page-head"><div><div class="eyebrow">' + esc(S.user.username) + '</div><h1>Ajustes</h1></div></div>' +
       '<section><h2 style="margin-bottom:.8rem">Aparência <span class="small">(da sua conta)</span></h2><div class="swatches" id="themes">' + THEMES.map(function (t) { return '<button class="swatch sw-' + t[0] + '" data-pick="' + t[0] + '" aria-pressed="' + ((p.theme || 'preto') === t[0]) + '"><i></i>' + t[1] + '</button>'; }).join('') + '</div>' +
       '<div class="list glass" style="margin-top:14px"><div class="li"><span>Reduzir transparência</span><label class="switch"><input type="checkbox" id="rt"' + (p.reduce_transparency ? ' checked' : '') + ' aria-label="Reduzir transparência"></label></div>' +
-      '<div class="li"><div><span>Música dos cartuchos no fundo</span><div class="small">Toca uma música de um jogo da biblioteca; começa no primeiro toque.</div></div><label class="switch"><input type="checkbox" id="mus"' + (p.music === false ? '' : ' checked') + ' aria-label="Música dos cartuchos no fundo"></label></div>' +
       '<div class="li"><span>Reduzir movimento (pausa as estrelas e animações)</span><label class="switch"><input type="checkbox" id="rm"' + (p.reduce_motion ? ' checked' : '') + ' aria-label="Reduzir movimento"></label></div></div></section>' +
+      '<section><h2 style="margin-bottom:.8rem">Música <span class="small">(da sua conta)</span></h2><div class="list glass">' +
+      '<div class="li"><div><span>Música dos cartuchos no fundo</span><div class="small">Toca músicas dos jogos da biblioteca; começa no primeiro toque. Tocar no nome da música abre o jogo.</div></div><label class="switch"><input type="checkbox" id="mus"' + (p.music === false ? '' : ' checked') + ' aria-label="Música dos cartuchos no fundo"></label></div>' +
+      '<div class="li"><div><span>Repetir cada música</span><div class="small">Quantas vezes a música toca antes de trocar sozinha. Música que não repete troca quando acaba.</div></div>' +
+      '<div class="seg" id="mrep" role="group" aria-label="Repetir cada música">' + [[1, '1×'], [2, '2×'], [3, '3×'], [5, '5×'], [0, 'Sem parar']].map(function (o) {
+        var cur = p.music_repeat === undefined ? 2 : p.music_repeat;
+        return '<button data-mrep="' + o[0] + '" aria-pressed="' + (cur === o[0]) + '">' + o[1] + '</button>';
+      }).join('') + '</div></div></div></section>' +
       '<section><h2 style="margin-bottom:.2rem">Controles na tela <span class="small">(só neste aparelho)</span></h2><p class="muted" style="margin:0 0 .8rem">Cada aparelho guarda o próprio estilo, tamanho e opacidade.</p><div class="list glass">' +
       '<div class="li"><span>Mostrar controles</span>' + seg('ctl', [['auto', 'Automático'], ['on', 'Ligado'], ['off', 'Desligado']], d.ctl) + '</div>' +
       '<div class="li"><span>Direcional</span>' + seg('stick', [['dpad', 'D-pad'], ['analog', 'Analógico']], d.stick) + '</div>' +

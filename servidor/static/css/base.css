@@ -138,11 +138,22 @@ html.padnav .swatch:focus, html.padnav .tab:focus { transform: scale(1.06); }
 html.padnav .switch input:focus { outline-offset: 4px; }
 
 /* ---------- mini-player da musica dos cartuchos ---------- */
-.mplayer { position: fixed; z-index: 30; right: calc(var(--safe-r) + 16px); bottom: calc(var(--safe-b) + 16px); display: flex; align-items: center; gap: .55rem;
-  max-width: min(360px, calc(100% - 32px)); padding: 6px 6px 6px 14px; border-radius: 999px; animation: rise .6s var(--spring) both; }
+.mplayer { position: fixed; z-index: 30; left: 0; right: 0; margin: 0 auto; width: fit-content; bottom: calc(var(--safe-b) + 16px); display: flex; align-items: center; gap: .45rem;
+  max-width: min(330px, calc(100% - 32px)); padding: 5px 5px 5px 6px; border-radius: 999px; animation: rise .6s var(--spring) both; }
+/* pilula centralizada (pedido do Igor); no celular vai para o topo, longe da barra de abas que fica embaixo */
 .mplayer[hidden] { display: none; }
+.mp-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: .55rem; min-height: 36px; padding: 0 4px 0 9px; border: 0; border-radius: 999px; background: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer; transition: transform 110ms var(--spring), background .2s; }
+.mp-open:active { transform: scale(.97); background: var(--fill); }
 .mp-t { min-width: 0; flex: 1; font-size: .82rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mp-t span { color: var(--text2); }
+.mp-t .mp-in { display: inline-block; }
+.mp-t .mp-in > span { color: var(--text2); }
+/* nome comprido: vai e volta devagar dentro da pilula, com as pontas esfumadas */
+.mp-t.scroll { text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 10px), transparent); mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 10px), transparent); }
+.mp-t.scroll .mp-in { padding: 0 10px; animation: mpscroll var(--t, 8s) ease-in-out infinite alternate; }
+@keyframes mpscroll { 0%, 14% { transform: translateX(0); } 86%, 100% { transform: translateX(var(--d, 0)); } }
+html.rm .mp-t.scroll .mp-in { animation: none; }
+html.rm .mp-t.scroll { text-overflow: ellipsis; -webkit-mask-image: none; mask-image: none; }
 .mp-b { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--fill); cursor: pointer; font-size: .95rem; display: grid; place-items: center; transition: transform 110ms var(--spring); }
 .mp-b:active { transform: scale(.92); }
 .mp-eq { display: flex; align-items: flex-end; gap: 2px; height: 14px; flex: none; }
@@ -152,7 +163,10 @@ html.padnav .switch input:focus { outline-offset: 4px; }
 @keyframes eq { 0%, 100% { height: 30%; } 50% { height: 100%; } }
 html.rm .mp-eq i { animation: none; height: 60%; }
 html.playing .mplayer { display: none; }
-@media (max-width: 760px) { .mplayer { bottom: calc(var(--safe-b) + 84px); right: 12px; } }
+@media (max-width: 760px) {
+  .mplayer { top: calc(var(--safe-t) + 10px); bottom: auto; }
+  html.mp-vis .page { padding-top: calc(var(--safe-t) + 70px); }   /* o titulo da tela nao fica embaixo da pilula */
+}
 
 /* controle deslizante proprio (estilo iOS): trilho fino com a parte cheia na cor de destaque e bolinha branca.
    Nao depende do tema do sistema (antes ficava escuro no tema Branco com o celular no modo escuro). --p vem do app.js */

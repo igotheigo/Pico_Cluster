@@ -803,6 +803,10 @@ def test_sha_migration(tmp_path):
 SONG = "pico-8 cartridge\n__lua__\n-- cancao\n__sfx__\n00100000" + "21350" * 32 + "\n__music__\n01 00414243\n02 00414243\n"   # loop de 8,5 s
 JINGLE = "pico-8 cartridge\n__lua__\n-- jingle\n__sfx__\n00100000" + "21350" * 32 + "\n__music__\n04 00414243\n"           # 4 s e para
 
+# cartucho com 2 musicas: 0-1 (loop de 8,5 s) e 3-5 (loop de 12,7 s); o padrao 2 e vazio
+DUAS = ("pico-8 cartridge\nversion 42\n__lua__\n-- duas musicas %d\n-- by teste\n__sfx__\n00100000" + "1e350" * 32 +
+        "\n__music__\n01 00414243\n02 00414243\n00 41424344\n01 00414243\n00 00414243\n02 00414243\n")
+
 
 def test_music_tag_audio_api_and_pick(env):
     app, c, tmp = env
@@ -1422,3 +1426,26 @@ def test_lista_grande_vai_comprimida(peq):
     r2 = c.get("/api/games")
     assert "Content-Encoding" not in r2.headers and len(r2.get_json()["games"]) == 154
     assert "Content-Encoding" not in c.get("/api/state", headers={"Accept-Encoding": "gzip"}).headers   # pequeno: nao comprime
+
+
+def test_musica_todas_do_cartucho_sorteio_e_repeticao(env):
+    """Pedido do Igor: todas as musicas do cartucho entram; o sorteio evita os jogos tocados ha pouco; repetir 1x..5x/sem parar."""
+    app, c, tmp = env
+    setup_admin(c)
+    for i in range(3):
+        (tmp / "carts" / ("duas%d.p8" % i)).write_text(DUAS % i)
+    c.post("/api/admin/scan", headers=H)
+    gs = {x["id"] for x in c.get("/api/games").get_json()["games"] if x["title"].startswith("Duas Musicas")}
+    assert len(gs) == 3
+    a = c.get("/api/games/%s/audio" % sorted(gs)[0]).get_json()
+    assert [s["start"] for s in a["songs"]] == [3, 0] and a["song"]["start"] == 3
+    a, b, d = sorted(gs)
+    for _ in range(20):    # o atual e os recentes ficam de fora enquanto houver outro
+        assert c.get("/api/music/pick?not=%s,%s" % (a, b)).get_json()["game"]["id"] == d
+    got = {c.get("/api/music/pick?not=%s,%s,%s" % (a, b, d)).get_json()["game"]["id"] for _ in range(20)}
+    assert got == {d}                                  # todos recentes: volta o que tocou ha mais tempo (o ultimo da lista)
+    assert c.get("/api/music/pick?not=%s" % a).get_json()["game"]["id"] in (b, d)
+    assert c.put("/api/me/prefs", json={"music_repeat": 3}, headers=H).get_json()["music_repeat"] == 3
+    assert c.put("/api/me/prefs", json={"music_repeat": 0}, headers=H).get_json()["music_repeat"] == 0
+    for bad in (4, -1, "2", 99):
+        assert c.put("/api/me/prefs", json={"music_repeat": bad}, headers=H).status_code == 400

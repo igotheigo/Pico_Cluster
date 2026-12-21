@@ -500,9 +500,10 @@ def _pattern_len(audio, pat):
     return first
 
 
-def song_from(audio, start):
-    """(segundos de uma passada, repete?) tocando a partir do padrao `start`, seguindo as marcas de loop e parada."""
-    music, i, total, seen = audio["music"], start, 0, set()
+def song_from(audio, start, pats=None):
+    """(segundos de uma passada, repete?) tocando a partir do padrao `start`, seguindo as marcas de loop e parada.
+    pats: se vier um set, recebe os padroes que a musica toca."""
+    music, i, total, seen = audio["music"], start, 0, (pats if pats is not None else set())
     while 0 <= i < 64:
         pat = music[i]
         if _silent(audio, pat):
@@ -526,6 +527,33 @@ def song_from(audio, start):
             continue
         i += 1
     return total / RATE, False
+
+
+def songs(audio):
+    """TODAS as musicas do cartucho que servem para o mini-player (pedido do Igor: so a mais longa cortava muitas boas).
+    Lista de {'start', 'seconds', 'loops'}, da mais longa para a mais curta. Uma "musica" que e so um pedaco de outra
+    (ex.: o trecho que repete depois da introducao) nao entra de novo."""
+    music = audio["music"]
+    starts = []
+    for i in range(64):
+        if _silent(audio, music[i]):
+            continue
+        if i == 0 or music[i]["flags"] & 1 or _silent(audio, music[i - 1]) or music[i - 1]["flags"] & 4:
+            starts.append(i)
+    cands = []
+    for st in starts:
+        pats = set()
+        sec, loops = song_from(audio, st, pats)
+        if sec >= MIN_SONG or (loops and sec >= MIN_LOOP):
+            cands.append((sec, st, loops, pats))
+    cands.sort(key=lambda c: (-c[0], c[1]))
+    out, kept = [], []
+    for sec, st, loops, pats in cands:
+        if any(pats <= k for k in kept):
+            continue
+        kept.append(pats)
+        out.append({"start": st, "seconds": round(sec, 2), "loops": loops})
+    return out
 
 
 def best_song(audio):

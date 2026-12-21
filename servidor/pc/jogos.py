@@ -28,7 +28,8 @@ def registrar(ctx):
         if key not in audio_cache:
             try:
                 a = cartinfo.read_audio(Path(app.config["CARTS"]) / r["relpath"])
-                a["song"] = cartinfo.best_song(a)   # qual musica tocar (a mais longa); None = nenhuma serve
+                a["song"] = cartinfo.best_song(a)   # a mais longa (aparelhos com a versao antiga do app usam esta)
+                a["songs"] = cartinfo.songs(a)      # todas as que servem: o mini-player sorteia entre elas
                 audio_cache[key] = a
             except Exception:
                 abort(404, "Nao consegui ler o som deste cartucho.")
@@ -41,9 +42,14 @@ def registrar(ctx):
     @app.get("/api/music/pick")
     def music_pick():
         u = need_user()
-        avoid = request.args.get("not", "")
-        rows = [r for r in ctx.visiveis(db().execute("SELECT id, title, author, tags, tokens FROM games WHERE present=1").fetchall(), u["id"])
-                if "musica" in (r["tags"] or "").split(",") and r["id"] != avoid]
+        evitar = [x for x in request.args.get("not", "").split(",") if x][:40]   # o atual e os ultimos tocados (o aparelho manda)
+        todos = [r for r in ctx.visiveis(db().execute("SELECT id, title, author, tags, tokens FROM games WHERE present=1").fetchall(), u["id"])
+                 if "musica" in (r["tags"] or "").split(",")]
+        rows = [r for r in todos if r["id"] not in evitar]
+        k = len(evitar)
+        while not rows and k > 1:   # todos tocaram ha pouco: libera o que tocou ha mais tempo (o atual, evitar[0], nunca)
+            k -= 1
+            rows = [r for r in todos if r["id"] not in evitar[:k]]
         if not rows:
             return jsonify({"game": None})
         r = random.choice(rows)

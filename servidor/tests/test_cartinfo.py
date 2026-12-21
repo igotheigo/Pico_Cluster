@@ -341,3 +341,24 @@ def test_varios_cartuchos():
         assert "multi" in cartinfo.detect_tags(s), s
     for s in nao:
         assert not cartinfo.varios_cartuchos(s), s
+
+
+def test_todas_as_musicas_do_cartucho():
+    """Pedido do Igor: nao so a mais longa. Menu (3 padroes que param), fase (4 em loop) e chefe (loop de 2) = 3 musicas;
+    o trecho que repete depois da introducao da fase nao conta de novo; jingle curto fica de fora."""
+    V = [-1, -1, -1]
+    a = _audio({0: (16, 0, 0)}, [
+        (0, [0] + V), (0, [0] + V), (4, [0] + V),                     # 0-2: menu, para (12,7 s)
+        (0, V + [-1]),                                                # 3: vazio
+        (0, [0] + V), (1, [0] + V), (0, [0] + V), (2, [0] + V),       # 4-7: fase: introducao + loop 5-7
+        (0, V + [-1]),                                                # 8: vazio
+        (1, [0] + V), (2, [0] + V),                                   # 9-10: chefe, loop de 2 (8,5 s)
+        (0, V + [-1]),
+        (4, [0] + V),                                                 # 12: jingle de 4 s que para
+    ])
+    ss = cartinfo.songs(a)
+    assert [s["start"] for s in ss] == [4, 0, 9]
+    assert ss[0]["loops"] and not ss[1]["loops"] and ss[2]["loops"]
+    assert abs(ss[0]["seconds"] - 4 * PAT) < 0.05 and abs(ss[1]["seconds"] - 3 * PAT) < 0.05
+    assert cartinfo.best_song(a)["start"] == 4                        # a mais longa continua igual (aparelho com app antigo)
+    assert cartinfo.songs(_audio({0: (16, 0, 0)}, [(4, [0] + V)])) == []

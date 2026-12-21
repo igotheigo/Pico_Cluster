@@ -12,9 +12,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-PARTES = ["principal", "controles", "contas_tv", "loja", "nucleos", "offline", "grande"]   # mesma lista do e2e_base (sem importa-lo: ele sobe servidor)
+PARTES = ["principal", "controles", "contas_tv", "loja", "nucleos", "offline", "grande", "musica"]   # mesma lista do e2e_base (sem importa-lo: ele sobe servidor)
 # as mais demoradas primeiro, para a fila andar melhor com 2 de cada vez
-ORDEM = ["principal", "nucleos", "offline", "controles", "grande", "contas_tv", "loja"]
+ORDEM = ["principal", "grande", "nucleos", "offline", "controles", "musica", "contas_tv", "loja"]
 
 
 def main(argv):

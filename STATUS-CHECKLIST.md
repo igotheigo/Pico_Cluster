@@ -30,7 +30,7 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Item | Status | Observacao |
 |---|---|---|
 | Outros emuladores (Retro8, Fake-08, Open8) e troca facil | FEITO | FAKE-08 e Retro8 na ficha do jogo (por jogo, por conta); Open8 adiado: ainda sem som e sem save do jogo (20/12) |
-| Leitor de musicas dos cartuchos no lobby | FEITO | sintetizador proprio (8 ondas, efeitos, loop); mini-player de vidro; comeca no 1o toque; pausa no jogo |
+| Leitor de musicas dos cartuchos no lobby | FEITO | sintetizador proprio (8 ondas, efeitos, loop); mini-player de vidro; comeca no 1o toque; pausa no jogo; 20/12: todas as musicas de cada cartucho, sorteio evita as recentes, Repetir 1x-5x/sem parar (Ajustes > Musica), pilula centralizada (celular: no topo), nome longo passa, tocar abre o jogo |
 | Botoes turbo | FEITO | Aᵗ verde, Bᵗ amarelo; desligado / A, B + turbo / so turbo (com aviso); ~10 Hz |
 | Filtros CRT / suavizacao | FEITO | WebGL: CRT (curvatura, scanlines, mascara RGB, vinheta) e Suave (Scale2x/EPX 2x = 4x) |
 | Save compativel entre nucleos | FEITO | save do jogo (cartdata) no formato do PICO-8. Nativo <-> FAKE-08: Igor confirmou com jogo real (20/12). FAKE-08 <-> Retro8: teste automatico (e2e nucleos); Igor nao conseguiu testar no Retro8 (poucos jogos rodam nele) |

@@ -24,7 +24,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import e2e_fixture  # noqa: E402
 
-PARTES = ["principal", "controles", "contas_tv", "loja", "nucleos", "offline", "grande"]   # ordem e porta de cada parte
+PARTES = ["principal", "controles", "contas_tv", "loja", "nucleos", "offline", "grande", "musica"]   # ordem e porta de cada parte
 PARTE = Path(sys.argv[0]).stem.replace("e2e_", "")
 ROOT = Path(__file__).resolve().parent.parent
 SHOTS = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(tempfile.mkdtemp())

@@ -28,7 +28,7 @@ sozinho no Docker (`COPY pc ./pc`) e no instalador (`servidor/pc/*`).
   `python tests/e2e.py [pasta] [--so offline,loja] [-j 2]` (todas: ~4 min; antes ~10) ou `python tests/e2e_<parte>.py` (uma so).
   Partes: `principal` (primeiro acesso, biblioteca, jogo, saves entre aparelhos, usuarios, colecoes, temas), `controles`
   (celular em pe/deitado), `contas_tv` (curador, Modo TV, toque como mouse, iPhone), `loja`, `nucleos` (FAKE-08, Retro8),
-  `offline`, `grande` (biblioteca com centenas de jogos: Mostrar mais; Admin > Cartuchos pequenos). O que todas usam (subir
+  `offline`, `grande` (biblioteca com centenas de jogos: Mostrar mais, Filtros, Me surpreenda, favoritar, filtro de imagem com jogo lento; Admin > Cartuchos pequenos), `musica` (todas as musicas do cartucho, sorteio, repetir, pilula). O que todas usam (subir
   servidor, login, criar admin/usuario pela API) fica em `e2e_base.py`. Os cartuchos de teste sao minusculos: os testes rodam
   com `PICO_MIN_TOKENS=0` (tests/conftest.py, e2e_base, retrato) e so os testes do minimo ligam o minimo.
 
