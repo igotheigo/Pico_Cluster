@@ -955,3 +955,12 @@ apagar os cartuchos ruins.
 - Testes: e2e 339 OK / 0 FALHA (parte "grande": sorteio, filtro, fechar, 5 temas, celular/PC, 44 px); retrato: so as 14
   telas de Busca mudaram (o botao novo), as outras 115 iguais. Conferido em preto, branco 390 px e 1996.
 - Bloco aa096f8: instalador 22 OK; tarball conferido (TODOS OK).
+
+### 2026-12-20 21:20 - Igor perdeu a senha da conta admin
+- A senha nao da para recuperar (o banco guarda so a impressao/hash). Bloco separado instalacao/senha/senha-bloco.txt
+  (gerado por make_senha.py a partir de nova_senha.py): dentro do conteiner, sorteia uma senha de 10 caracteres sem
+  letras confusas para o 1o admin (menor id), reativa se estiver inativo, confere que a senha nova entra (senao devolve a
+  antiga) e grava /data/desfazer-senha-<data>.py, que volta a senha antiga. Outras contas admin nao sao tocadas (avisa).
+  Nao reinicia nada nem mexe no servico.
+- Testado (teste_senha.py, pty, digitado e colado): entra com a nova, a outra admin intacta, desfazer volta a antiga,
+  conta inativa reativada, sem admin e conteiner parado nao mexem em nada: 23 OK.
