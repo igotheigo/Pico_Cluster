@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=aa096f84e21a79bef8f30f54a88589aa46cbbfb9
+REV=932a94259f75c75d9da5d8a7bb4677f1c3754165
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
@@ -59,16 +59,17 @@ c9fc74c45430c014aca5f510be89501c3d125a6542b53ecd02b287bbd6576cb1  pc/saves.py
 c391d5db196a50e81b6ce7a9fdeba333ef3a9f44e61611abe7490c96f17ca591  requirements.txt
 bde271885171616e923ea225fe7ed051084a26466222a48ad7a37bd6ae032fd9  static/app/admin.js
 4785fe55ebcbd0241aaa08addcbb70406feb42aab0f7f1e98168c70f96ddec58  static/app/ajustes.js
-6de95ddb825b7d3f4323fefe83949845c5011b0f344c93e4faae81e7de3d38da  static/app/biblioteca.js
-7e075a8678d7297465a08018d50fd818b03df58c9e2f4078adfca3b285850f30  static/app/casca.js
+010d3911e3c90258853f081e93e373c91efdfe78b4247845d7daf2df33fb7001  static/app/biblioteca.js
+f74fc243667950ccf7ed6addaa473c19a8e620a07bc1973b05a7289c3798ea36  static/app/casca.js
 cc47b52882bfa6e5d8ef2d7506fc4c031079708196dc930d00fedf215c2e3dcf  static/app/cenas.js
-d01dbefcae7b51f4c670511de64d72f7306145b423bb478a6b5ba0351fefc311  static/app/cliques.js
+cb3da1579d456e0fee2c02be8bd8c49e2f6c2a2354711dc0d55c949198eba459  static/app/cliques.js
+97b6ed3a8c4a4621125fe0ef732992c0ccf2f445c4bbb9dfe72368adfaea76cf  static/app/filtros.js
 3dd50ea8a9afc978c2d0bc17ec8d16b891b5fcff06ab2f5b150e87ce4853721f  static/app/inicio.js
 0ad1bb415f1466d7eb089442451335aa2c2835984aa88bfd0c31dc92ef96aa85  static/app/jogo.js
 5fd45316268f0323f2491f3106c7a0827deae5fd845ef9a567ff22da328afadb  static/app/loja.js
 27d55637a2bca9d16d9eb68fb05e82b89fc8134dc4faee7437ad5192f9306559  static/app/menu-home.js
-11ddbc1fdaa66522d1f49fb7039e4bf272c43cea382d71ecdbdbb1698ff1a25c  static/app/modo-tv.js
-8644ad9011574a8674c87ca6bd9cd9c2bd5cf77349e4fb2f8e93d51eac125822  static/app/nucleo.js
+925d9b44369fa425347ca6f84afed7ae47468642cc0d046336ca9dea767ce4ba  static/app/modo-tv.js
+1c9335c8ef0e033ddcea8940e0ceaa2188f8ad8e7cd92ab383e0f16d189de26f  static/app/nucleo.js
 b3564bc6ba9493d483ac7290c2d0114fb68b7c9c0dc73e8ee100427d64f77b9c  static/awake.mp4
 5f02a2686bf765a25a2f1107c9171b288cb92a3d5a11c2b8eadee610f48015e0  static/awake.webm
 fa447b8a718c31b066396c74c3617deb0b08d79af3387ecb5da85089fff8b419  static/corehost.js
@@ -82,24 +83,24 @@ ff71680c968203f2ab7c2abf3bcb2f951e12019d358a1a4cc281b8001cfc7188  static/cores/B
 833ec99a369e10a77e586c7b067199d4e5007df396501851bfc6be804e8b184e  static/cores/retro8.wasm
 a9573b20a748d9dcb497a6c0982f54bd094f70a176d1285bebfa50e5a924cd1a  static/css/ajustes.css
 ef104c278eb03f51b6afef12df89fd67bc04ca563043caaa93a0f704162f5ce4  static/css/base.css
-ba5fc11cd19c690dfd6e12d976a253436787d02034c31b6bfec3a9cdc7c1f28d  static/css/biblioteca.css
+beb3deeabf46fb0c1d88c61997089065b37a098b7602c057a4acbb644deac660  static/css/biblioteca.css
 2a6c386cd701f8922916e895f127893e75219b6e1b5f92c86b723b8627a97599  static/css/jogador.css
 12182e027f9ff513a566496f26c0d18f604a855d9018a75d5d9513c094577337  static/css/jogo.css
 1475bb8c608d6ec5ef780b5f1999cd5f0d247a0a34a71e3fff791be77c8acd71  static/css/loja.css
 a33709fae190760c99883fdf6d9241f1d8c6133efc9160596207d451f105680c  static/css/menu-home.css
 68d144f388c09b03c4039a9b268a68481ce995009b9c79a0fec64b9c0b452381  static/css/movimento.css
-28afbd44081cd6f7ab012141850f5982999423ee3918f2a2080e9673820f1417  static/css/temas.css
+d1356472630883844b3ee775eded1c2ae374ce9f17e32baf72513a6f71cc541f  static/css/temas.css
 db27a910622da6a4ce2154505e889368f8a22c51f48a0e41524e7b02baa16d83  static/filters.js
 b6ec416ba169516f793f2a15c46ecc069fb20c1a8ebeb5d142e96cff0d225b15  static/icons/apple-touch-icon.png
 2678eef81a7edf03dbe0ae6ee17b3e285b1bcf36cdbeab991076a669ff6ac8c9  static/icons/icon-192.png
 39238eff65bcc9dea76c37e17180d5ebc67768e729fa1dcb3e5fbcceaad7fd69  static/icons/icon-512.png
 1a203a58b046581e931df56d9d16a11da238496f4b9226cefed978fe8ff8ec87  static/icons/icon-maskable-512.png
-5d08e47e6a46c0b887bfe048aa78875c59a4b8a53cd0ce0f6f157cb1c7b4ed0e  static/index.html
+08e0f7ec1aa8874bb300658eee60496fefa0e41816e60243c74152c7c9d24b51  static/index.html
 64679e241b5a6b8a0b38ea3263a2e1e85dd011c400f1f3f70a5ee165bfdc32a5  static/manifest.webmanifest
 2e2329734b51e96d1473d654bc2cb1a475c67f95380f95254fac1cacecedc56e  static/music.js
 f865e969e6c2519f98c7b0655f9ad6faab20a111bb577c828990af9a3ddc7cf0  static/offline.js
 a7644c1b59da76f2439be331d53e11623867a69174778fe354672926234e5225  static/player.js
-462faec8de5de0ce98f9dd6dff297e099e077e69d7f8b212a2af67d55a718d3f  static/sw.js
+92489672ba31e9e5736b790f993b0323f443adb9144bf9fee33c8a14f0822a5f  static/sw.js
 MANIFESTO
 if (cd "$TMP/src" && sha256sum --quiet -c "$TMP/manifest" > "$TMP/chk" 2>&1); then :; else
   echo "ERRO: arquivos baixados nao conferem:"; head -5 "$TMP/chk"; echo "Nada foi alterado."; exit 1; fi

@@ -984,3 +984,4 @@ Pedido do Igor: Jogos e Busca eram quase a mesma tela; muitos filtros deixavam a
 - Testes: e2e 377+ OK / 0 FALHA (novos: menu em 5 temas e 3 formatos de tela, 44 px, dentro da tela, Esc, foco, tocar fora,
   Modo TV com controle, reduzir transparencia/movimento; Loja e selo na aba Loja; usuario sem Loja com 4 abas).
   Retrato: diferencas so na barra de abas (Loja no lugar de Busca), Jogos/Favoritos (barra nova) e Loja.
+- Bloco 932a942: instalador 22 OK; tarball conferido (TODOS OK).
