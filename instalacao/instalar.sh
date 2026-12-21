@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=530d31ef10ac2226c3e08129a82b844fb315cb3e
+REV=212b7384ab0b134511df251b92e16604e7c08c49
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
@@ -67,7 +67,7 @@ cc47b52882bfa6e5d8ef2d7506fc4c031079708196dc930d00fedf215c2e3dcf  static/app/cen
 9418f36528761bcd1bef0f69145d1daa8495be776ab1453c454636b9f45630b7  static/app/inicio.js
 d4ae683660c6702316665e34305d3af9d46c011747a08f8bb5ec0833c06dc6c0  static/app/jogo.js
 82e29715c82978f2869aaafea0151904685f11612e3dfd323f9ef3041e74acfa  static/app/loja.js
-27d55637a2bca9d16d9eb68fb05e82b89fc8134dc4faee7437ad5192f9306559  static/app/menu-home.js
+5ddc54f66092c473f0863a9661454c95077350794f2749a81ae592f134c8aceb  static/app/menu-home.js
 925d9b44369fa425347ca6f84afed7ae47468642cc0d046336ca9dea767ce4ba  static/app/modo-tv.js
 1c9335c8ef0e033ddcea8940e0ceaa2188f8ad8e7cd92ab383e0f16d189de26f  static/app/nucleo.js
 b3564bc6ba9493d483ac7290c2d0114fb68b7c9c0dc73e8ee100427d64f77b9c  static/awake.mp4
@@ -99,7 +99,7 @@ b6ec416ba169516f793f2a15c46ecc069fb20c1a8ebeb5d142e96cff0d225b15  static/icons/a
 64679e241b5a6b8a0b38ea3263a2e1e85dd011c400f1f3f70a5ee165bfdc32a5  static/manifest.webmanifest
 459de9689ccee0a8a4939f5def95c93212b7ed28b6766ad9d5744cf15e6a716e  static/music.js
 f865e969e6c2519f98c7b0655f9ad6faab20a111bb577c828990af9a3ddc7cf0  static/offline.js
-a7644c1b59da76f2439be331d53e11623867a69174778fe354672926234e5225  static/player.js
+3cb4685e5f58e558539fdbd8b12df8f39516ec287ae1abae42ae472d2342387c  static/player.js
 92489672ba31e9e5736b790f993b0323f443adb9144bf9fee33c8a14f0822a5f  static/sw.js
 MANIFESTO
 if (cd "$TMP/src" && sha256sum --quiet -c "$TMP/manifest" > "$TMP/chk" 2>&1); then :; else

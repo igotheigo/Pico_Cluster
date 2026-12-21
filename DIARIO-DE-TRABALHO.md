@@ -1041,3 +1041,4 @@ Pedidos do Igor (parte 2 = musicas, depois).
   Antes era o contrario (herdado do A/B). Trocado o padrao: botao da direita (vermelho) = X (bit 32), da esquerda (azul) =
   O (bit 16), turbos idem; "Inverter O e X" continua trocando. Controle fisico nao mudou.
 - Testes: controles com X/O nas duas posicoes e Inverter; e2e completo 0 FALHA.
+- Bloco 212b738 (1.8.1): instalador 22 OK; tarball conferido (TODOS OK).
