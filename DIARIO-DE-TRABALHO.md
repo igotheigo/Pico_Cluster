@@ -1011,3 +1011,4 @@ Pedidos do Igor (parte 2 = musicas, depois).
   erro do servidor volta; Loja "Ver jogo" abre a ficha. e2e 414 OK / 0 FALHA.
 - Observado no teste: sair de um jogo e abrir outro no mesmo instante (por endereco) pode fazer o 2o voltar para a ficha;
   pela tela, com toques, nao acontece. Fica anotado.
+- Bloco df9a877: instalador 22 OK; tarball conferido (TODOS OK).
