@@ -1030,3 +1030,4 @@ Pedidos do Igor (parte 2 = musicas, depois).
   novas pegas, e2e parte nova "musica" (pilula topo/centro em 4 temas, PC embaixo/centro, letreiro anda, reduzir
   movimento, tocar abre o jogo, 1x/2x/sem parar, troca sozinha, sem repetir em seguida, Ajustes cabe no celular): total
   448 OK / 0 FALHA.
+- Bloco 530d31e: instalador 22 OK; tarball conferido (TODOS OK).
