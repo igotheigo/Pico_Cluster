@@ -50,14 +50,19 @@ with navegador() as (pw, br):
     check(pt.locator("#sheet.on").count() == 1, "Modo TV: A abre o jogo focado")
     press(13); press(13); f_in = pt.evaluate("!!document.activeElement.closest('#sheet')")
     check(f_in, "Modo TV: com o detalhe aberto o foco fica dentro dele")
-    press(1); pt.wait_for_timeout(600)
+    def espera(js, ms=5000):   # com as 8 partes rodando juntas a maquina fica lenta: espera a condicao em vez de um tempo fixo
+        try:
+            pt.wait_for_function(js, timeout=ms); return True
+        except Exception:
+            return False
+    press(1); espera("!document.querySelector('#sheet')")
     check(pt.locator("#sheet").count() == 0, "Modo TV: B fecha o detalhe")
-    press(5); pt.wait_for_timeout(400)
+    press(5); espera("document.querySelector('#tabs [aria-current=page]').dataset.go === 'loja'")
     check(pt.evaluate("document.querySelector('#tabs [aria-current=page]').dataset.go") == "loja", "Modo TV: RB vai para a proxima aba")
-    press(4); pt.wait_for_timeout(400)
+    press(4); espera("document.querySelector('#tabs [aria-current=page]').dataset.go === 'biblioteca'")
     check(pt.evaluate("document.querySelector('#tabs [aria-current=page]').dataset.go") == "biblioteca", "Modo TV: LB volta uma aba")
     # menu de filtros so com o controle: A abre, o foco fica dentro, A entra no grupo, B volta um nivel e depois fecha
-    pt.evaluate("document.querySelector('[data-fopen]').focus()"); press(0); pt.wait_for_selector("#fm.on"); pt.wait_for_timeout(400)
+    pt.wait_for_selector("[data-fopen]"); pt.evaluate("document.querySelector('[data-fopen]').focus()"); press(0); pt.wait_for_selector("#fm.on"); pt.wait_for_timeout(400)
     check(pt.evaluate("!!document.activeElement.closest('#fm')"), "Modo TV: A abre os Filtros com o foco dentro do menu")
     for _ in range(8):
         if pt.evaluate("document.activeElement.dataset.fpg === 'tipo'"): break

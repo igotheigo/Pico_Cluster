@@ -1042,3 +1042,7 @@ Pedidos do Igor (parte 2 = musicas, depois).
   O (bit 16), turbos idem; "Inverter O e X" continua trocando. Controle fisico nao mudou.
 - Testes: controles com X/O nas duas posicoes e Inverter; e2e completo 0 FALHA.
 - Bloco 212b738 (1.8.1): instalador 22 OK; tarball conferido (TODOS OK).
+- Correcao do registro acima: a 1a rodada completa deu 2 FALHA no Modo TV (contas_tv) com as 8 partes juntas (maquina
+  lenta: B fechando a ficha e RB trocando de aba demoraram mais que o tempo fixo). Sozinha: 45 OK 4 vezes. O teste agora
+  espera a condicao (ate 5 s) em vez de um tempo fixo; duas rodadas completas seguidas: 454 OK / 0 FALHA. O app nao mudou:
+  o bloco continua o 212b738.
