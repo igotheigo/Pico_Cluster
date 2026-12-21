@@ -98,6 +98,41 @@ def login(page, u, p):
     page.wait_for_selector(".nav")
 
 
+# ---------- menu de filtros da biblioteca (filtros.js): abre, vai no grupo certo e escolhe ----------
+def abrir_filtros(p):
+    if not p.locator("#fm").count():
+        p.click("[data-fopen]"); p.wait_for_selector("#fm.on .fm-row"); p.wait_for_timeout(350)
+
+
+def filtro(p, f):
+    """f: '' (todos), 'top', 'off', 'tag:save', 'cmp:falhas', 'col:<id>' ou 'col:' (a 1a colecao)."""
+    abrir_filtros(p)
+    grupo = {"tag": "tipo", "cmp": "func", "col": "col"}.get(f.split(":")[0]) if ":" in f else None
+    if grupo:
+        p.click("#fm [data-fpg=%s]" % grupo); p.wait_for_timeout(350)
+    sel = "#fm [data-filt^='col:']" if f == "col:" else "#fm [data-filt='%s']" % f
+    p.locator(sel).first.click(); p.wait_for_selector("#fm", state="detached"); p.wait_for_timeout(200)
+
+
+def sem_filtro(p):
+    if p.locator("[data-filtoff]").count():
+        p.click("[data-filtoff]"); p.wait_for_timeout(200)
+
+
+def filtros_texto(p):
+    """Tudo o que o menu de filtros oferece (pagina principal e os grupos), como texto; fecha no fim."""
+    abrir_filtros(p)
+    txt = p.inner_text("#fm")
+    for g in [x.get_attribute("data-fpg") for x in p.locator("#fm [data-fpg]").all()]:
+        p.click("#fm [data-fpg=%s]" % g); p.wait_for_timeout(300); txt += "\n" + p.inner_text("#fm"); p.click("#fm [data-fback]"); p.wait_for_timeout(300)
+    p.click("#fm [data-fclose]"); p.wait_for_selector("#fm", state="detached")
+    return txt
+
+
+def tamanho(p, k):
+    abrir_filtros(p); p.click("#fm [data-size=%s]" % k); p.wait_for_timeout(200); p.click("#fm [data-fclose]"); p.wait_for_selector("#fm", state="detached")
+
+
 # ---------- preparar o servidor pela API (rapido), para as partes que nao testam o primeiro acesso ----------
 class Api:
     """Sessao HTTP com cookie (como um navegador logado), para preparar dados sem clicar."""

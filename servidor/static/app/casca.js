@@ -16,6 +16,9 @@
     if (r.name === 'jogar') { if (S.games.length) return PC.startPlay(r.arg); return; }
     if (window.PicoPlayer.on) window.PicoPlayer.stop(false);
     if (r.name === 'jogo') { if (!$('.nav')) renderShell('biblioteca'); return PC.openSheet(r.arg); }
+    if (r.name === 'busca' || (r.name === 'loja' && !S.user.can_store)) {   // a aba Busca virou Loja (a busca da biblioteca fica em Jogos)
+      history.replaceState(null, '', S.user.can_store ? '#/loja' : '#/biblioteca'); return onRoute();
+    }
     PC.closeSheet(true);
     S.backTo = '#/' + r.name;   // fechar a ficha de um jogo volta para a aba de onde ela foi aberta (Busca, Favoritos, Lobby...)
     renderShell(r.name);
@@ -49,23 +52,24 @@
 
   /* ---------- casca (navegacao de vidro) ---------- */
   function renderShell(view) {
-    var tabs = [['lobby', 'Lobby'], ['biblioteca', 'Jogos'], ['busca', 'Busca'], ['favoritos', 'Favoritos']];
+    /* Jogos = tudo que esta na biblioteca (busca, filtros, Me surpreenda); Loja = Lexaloffle (so quem tem a permissao) */
+    var tabs = [['lobby', 'Lobby'], ['biblioteca', 'Jogos']].concat(S.user.can_store ? [['loja', 'Loja']] : []).concat([['favoritos', 'Favoritos']]);
     if (S.user.is_admin) tabs.push(['admin', 'Admin']);
     tabs.push(['ajustes', 'Ajustes']);
     if (!$('.nav')) {
       $('#app').innerHTML = '<nav class="nav glass" aria-label="Principal"><div class="brand"><div class="logo-mark"><i></i><i></i><i></i><i></i></div>PicoCluster</div><div class="tabs" id="tabs"></div></nav><main class="page" id="page"></main><div id="layer"></div>';
     }
-    $('#tabs').innerHTML = tabs.map(function (t) { return '<button class="tab" data-go="' + t[0] + '"' + (t[0] === view ? ' aria-current="page"' : '') + '><svg class="ti" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[t[0]] + '</svg><span>' + t[1] + '</span>' + (t[0] === 'busca' && S.updCount ? updBadgeHtml() : '') + '</button>'; }).join('');
-    var page = $('#page'); page.dataset.view = view;
-    var fn = { lobby: PC.viewLobby, biblioteca: function (p) { PC.viewLibrary(p, 'all'); }, busca: function (p) { PC.viewLibrary(p, 'search'); }, favoritos: function (p) { PC.viewLibrary(p, 'fav'); }, admin: PC.viewAdmin, ajustes: PC.viewSettings }[view] || PC.viewLobby;
+    $('#tabs').innerHTML = tabs.map(function (t) { return '<button class="tab" data-go="' + t[0] + '"' + (t[0] === view ? ' aria-current="page"' : '') + '><svg class="ti" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[t[0]] + '</svg><span>' + t[1] + '</span>' + (t[0] === 'loja' && S.updCount ? updBadgeHtml() : '') + '</button>'; }).join('');
+    var page = $('#page'); page.dataset.view = view; page.onclick = null;   // cada aba poe o seu
+    var fn = { lobby: PC.viewLobby, biblioteca: function (p) { PC.viewLibrary(p, 'all'); }, loja: PC.viewStore, favoritos: function (p) { PC.viewLibrary(p, 'fav'); }, admin: PC.viewAdmin, ajustes: PC.viewSettings }[view] || PC.viewLobby;
     fn(page);
   }
 
-  /* selo na aba Busca: quantos jogos tem atualizacao na Loja (a procura roda sozinha todo dia as 3h, no servidor) */
+  /* selo na aba Loja: quantos jogos tem atualizacao na Loja (a procura roda sozinha todo dia as 3h, no servidor) */
   function updBadgeHtml() { return '<b class="tbadge" aria-label="' + S.updCount + ' atualização(ões) na Loja">' + (S.updCount > 99 ? '99+' : S.updCount) + '</b>'; }
   function setUpdBadge(n) {
     S.updCount = n || 0;
-    var tab = document.querySelector('.tab[data-go=busca]'); if (!tab) return;
+    var tab = document.querySelector('.tab[data-go=loja]'); if (!tab) return;
     var b = tab.querySelector('.tbadge'); if (b) b.remove();
     if (S.updCount) tab.insertAdjacentHTML('beforeend', updBadgeHtml());
   }

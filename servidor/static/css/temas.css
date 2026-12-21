@@ -180,3 +180,21 @@ html[data-theme="1996"] #player .homemenu :is(.hm-link, .hm-back) { color: #0000
 html[data-theme="1996"] #player .homemenu .hm-slot[aria-pressed=true] .hm-th { box-shadow: 0 0 0 2px #000080; }
 html[data-theme="1996"] #mplayer { bottom: calc(var(--safe-b) + 64px); }
 .sw-1996 i { background: linear-gradient(#000080, #1084d0) 6px 6px / calc(100% - 12px) 8px no-repeat, linear-gradient(#c0c0c0, #c0c0c0) 4px 4px / calc(100% - 8px) calc(100% - 8px) no-repeat, #008080; }
+/* 1996: menu de filtros vira janela com faixa azul de titulo (sem vidro, sem animacao de mola) */
+html[data-theme="1996"] .fm-panel { box-shadow: var(--w-out); filter: none; }
+html[data-theme="1996"] .fm[data-mode=pop] .fm-panel { transition: none; }
+html[data-theme="1996"] .fm-panel { padding: 3px 3px 10px !important; }
+html[data-theme="1996"] :is(.fm-list, .fm-size, .fm-tip) { margin-left: 8px; margin-right: 8px; }
+html[data-theme="1996"] .fm-head { margin: 0 0 10px; padding: 0 4px 0 8px; min-height: 30px; background: var(--w-title); color: #fff; }
+html[data-theme="1996"] .fm-head b { font-size: 1rem; }
+html[data-theme="1996"] .fm-x { width: 22px; height: 20px; background: #c0c0c0; color: #000; box-shadow: var(--w-out); }
+html[data-theme="1996"] .fm-x svg { width: 12px; height: 12px; stroke-width: 3; }
+html[data-theme="1996"] .fm-back { color: #fff; height: 30px; }
+html[data-theme="1996"] .fm-list { background: #fff; box-shadow: var(--w-field); }
+html[data-theme="1996"] .fm-row + .fm-row { box-shadow: none; }
+html[data-theme="1996"] .fm-row[aria-pressed=true] { background: #000080; color: #fff; }
+html[data-theme="1996"] .fm-row[aria-pressed=true] .fm-n, html[data-theme="1996"] .fm-row[aria-pressed=true] .fm-ck { color: #fff; }
+html[data-theme="1996"] .fm-grab { display: none; }
+html[data-theme="1996"] .fm[data-mode=bottom] .fm-panel { padding-top: 3px; }
+html[data-theme="1996"] .fpill { background: #c0c0c0; color: #000; box-shadow: var(--w-in); }
+html[data-theme="1996"] .fpill svg { background: none; }

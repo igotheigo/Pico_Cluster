@@ -41,9 +41,9 @@ with navegador() as (pw, br):
     check("Star Harvest DX" not in page.inner_text("#sheet") and "por Nova Team" in page.inner_text("#sheet"), "usar nome automatico volta ao do cartucho")
     page.keyboard.press("Escape"); page.wait_for_timeout(500)
     for sz in "PG":
-        page.click("[data-size=%s]" % sz); page.wait_for_timeout(250)
+        tamanho(page, sz); page.wait_for_timeout(250)
         page.screenshot(path=str(SHOTS / ("03-biblioteca-%s.png" % sz)))
-    page.click("[data-size=M]")
+    tamanho(page, "M")
     # musica dos cartuchos: sintetizador (frequencia certa) e mini-player
     hz = page.evaluate("""() => { const n = []; for (let i = 0; i < 32; i++) n.push([33, 3, 7, 0, 0]);
         const sfx = []; for (let i = 0; i < 64; i++) sfx.push({speed: 32, ls: 0, le: 0, notes: i === 0 ? n : n.map(x => [0, 0, 0, 0, 0])});
@@ -64,14 +64,15 @@ with navegador() as (pw, br):
     page.click("[data-mp=mute]"); page.wait_for_timeout(300)
     page.click("[data-mp=next]"); page.wait_for_timeout(800)
     check(page.evaluate("PicoMusic.state().game.title") == "Cancao Teste", "proxima com uma so musica repete a mesma")
-    check("musica" not in page.inner_text("#chips").lower(), "tag interna de musica nao aparece nos filtros")
+    chips = filtros_texto(page)
+    check("musica" not in chips.lower(), "tag interna de musica nao aparece nos filtros")
     # tags automaticas e colecoes
-    chips = page.inner_text("#chips")
     check("Save" in chips and "2 jogadores" in chips and "Mouse" in chips, "filtros de tags aparecem para as tags existentes (%s)" % chips.replace("\n", " "))
-    page.click("[data-filt='tag:save']"); page.wait_for_timeout(200)
+    filtro(page, "tag:save")
     check(page.locator(".grid .card").count() == 1 and "Star Harvest" in page.inner_text("#gal"), "filtro Save mostra so os jogos com save")
-    page.click("[data-filt='tag:save']"); page.wait_for_timeout(200)
-    check(page.locator(".grid .card").count() == 11, "tocar de novo no filtro limpa")
+    check("Save" in page.inner_text("#factive") and page.locator(".fbtn.on").count() == 1, "filtro escolhido aparece como pilula e o botao Filtros fica marcado")
+    sem_filtro(page)
+    check(page.locator(".grid .card").count() == 11 and page.locator("#factive .fpill").count() == 0, "o X da pilula limpa o filtro")
     page.locator(".card", has_text="Dank Tomb").click(); page.wait_for_selector("#sheet.on"); page.wait_for_timeout(400)
     page.click("[data-newcollfor]"); page.fill("#ask", "Sofa com a galera"); page.click(".modal button[type=submit]"); page.wait_for_timeout(500)
     check("✓ Sofa com a galera" in page.inner_text("#sh-cols"), "criar colecao na tela do jogo ja inclui o jogo")
@@ -83,11 +84,11 @@ with navegador() as (pw, br):
     page.screenshot(path=str(SHOTS / "20-colecoes-detalhe.png"))
     page.keyboard.press("Escape"); page.wait_for_timeout(500)
     page.goto(URL + "/#/biblioteca"); page.wait_for_selector(".grid .card"); page.wait_for_timeout(300)
-    page.locator("[data-filt^='col:']").click(); page.wait_for_timeout(300)
+    filtro(page, "col:")
     names = page.inner_text("#gal")
     check(page.locator(".grid .card").count() == 2 and "Dank Tomb" in names and "Star Harvest" in names, "filtro da colecao mostra os jogos dela")
     page.screenshot(path=str(SHOTS / "20-colecoes-filtro.png"))
-    page.locator("[data-filt^='col:']").click(); page.wait_for_timeout(200)
+    sem_filtro(page)
     # compatibilidade: admin avalia
     page.locator(".card", has_text="Freecell").click(); page.wait_for_selector("#sheet.on"); page.wait_for_timeout(400)
     check("🤔" in page.inner_text("#sh-compat") and "Não testado" in page.inner_text("#sh-compat"), "jogo sem avaliacao mostra 🤔 Nao testado")
@@ -97,10 +98,10 @@ with navegador() as (pw, br):
     page.screenshot(path=str(SHOTS / "21-compat-detalhe.png"))
     page.keyboard.press("Escape"); page.wait_for_timeout(500)
     check(page.locator(".card", has_text="Freecell").locator(".cbadge").inner_text() == "😕", "cartao ganha o selo 😕")
-    page.click("[data-filt='cmp:falhas']"); page.wait_for_timeout(200)
+    filtro(page, "cmp:falhas")
     check(page.locator(".grid .card").count() == 1, "filtro de compatibilidade funciona")
     page.screenshot(path=str(SHOTS / "21-compat-filtro.png"))
-    page.click("[data-filt='cmp:falhas']"); page.wait_for_timeout(200)
+    sem_filtro(page)
     # adicionar cartuchos (admin): envia um .p8 novo e um repetido
     up_dir = base / "envio"; up_dir.mkdir(exist_ok=True)
     (up_dir / "lunar_lander.p8").write_text("pico-8 cartridge // http://www.pico-8.com\nversion 42\n__lua__\n-- lunar lander\n-- by igor\n")
@@ -123,11 +124,16 @@ with navegador() as (pw, br):
             found = True; break
         page.wait_for_timeout(200)
     check(found, "arquivo colocado direto na pasta aparece sozinho (vigia)")
-    # busca
-    page.click("[data-go=busca]"); page.wait_for_selector("h1:has-text('Busca')"); page.fill("#q", "dank"); page.wait_for_timeout(300)
+    # busca (fica na aba Jogos)
+    page.fill("#q", "dank"); page.wait_for_timeout(300)
     check(page.locator(".grid .card").count() == 1, "busca filtra por nome")
     page.fill("#q", "nova team"); page.wait_for_timeout(300)
     check(page.locator(".grid .card").count() == 1, "busca acha pelo autor")
+    page.fill("#q", "nao existe nenhum"); page.wait_for_timeout(300)
+    check(page.locator("[data-naloja]").count() == 1, "nada na biblioteca: oferece procurar na Loja")
+    page.click("[data-naloja]"); page.wait_for_selector("h1:has-text('Loja')")
+    check(page.input_value("#q") == "nao existe nenhum", "Procurar na Loja leva o texto junto")
+    page.goto(URL + "/#/biblioteca"); page.wait_for_selector("#q"); page.fill("#q", ""); page.wait_for_timeout(200)
     # detalhe
     page.click("[data-go=biblioteca]"); page.wait_for_selector(".grid .card")
     page.locator(".card", has_text="Celeste Classic").click()

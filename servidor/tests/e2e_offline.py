@@ -68,7 +68,7 @@ with navegador() as (pw, br):
     seg_antes = [g for g in api_get(po, "/api/games")["games"] if g["id"] == gid_n][0]["seconds"]
     co.set_offline(True); po.goto(URL + "/#/lobby"); po.reload(); po.wait_for_selector(".grid .card", timeout=15000); po.wait_for_timeout(400)
     nomes = po.locator(".grid .card .t").all_inner_texts()
-    check(sorted(nomes) == ["Celeste Classic", "Teste Do Nucleo"] and po.locator("[data-filt=off][aria-pressed=true]").count() == 1,
+    check(sorted(nomes) == ["Celeste Classic", "Teste Do Nucleo"] and "Neste aparelho" in po.inner_text("#factive"),
           "sem internet o app abre direto nos jogos guardados (%s)" % nomes)
     check(po.locator(".grid .card .obadge").count() == 2, "cartoes com a marca de disponivel offline")
     po.screenshot(path=str(SHOTS / "52-offline-biblioteca.png"))

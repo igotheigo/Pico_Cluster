@@ -101,5 +101,5 @@
   document.addEventListener('change', function (e) {
     if (e.target.id === 'compat-note') { var g = gameById(S.sheetId), c = compatOf(g); if (c.level !== 'nao_testado' && e.target.value.trim() !== (c.note || '')) saveCompat(g, c.level, e.target.value).then(function () { toast('Observação salva.'); }); }
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (PC.hmOpen()) return PC.HM.page !== 'main' ? PC.openPage('main') : PC.closeMenu(); if ($('#upm')) return closeUpload(); if (S.sheetId) dismissSheet(); } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (PC.filtersOpen()) return PC.filtersBack(); if (PC.hmOpen()) return PC.HM.page !== 'main' ? PC.openPage('main') : PC.closeMenu(); if ($('#upm')) return closeUpload(); if (S.sheetId) dismissSheet(); } });
 })(window.PC = window.PC || {});

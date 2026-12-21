@@ -21,7 +21,7 @@ import e2e_fixture  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "retrato.json")
 TEMAS = ["preto", "branco", "picocluster", "candy", "sun", "aurora", "1996"]
-PAGINAS = ["lobby", "biblioteca", "busca", "favoritos", "admin", "ajustes"]
+PAGINAS = ["lobby", "biblioteca", "loja", "favoritos", "admin", "ajustes"]
 
 PROPS = ["display", "position", "visibility", "opacity", "color", "background-color", "background-image", "background-size", "background-position",
          "font-family", "font-size", "font-weight", "font-style", "letter-spacing", "text-transform", "line-height", "text-align", "text-shadow",

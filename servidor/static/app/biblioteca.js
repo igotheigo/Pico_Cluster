@@ -4,7 +4,7 @@
 (function (PC) {
   'use strict';
   var $ = PC.$, $$ = PC.$$, COMPAT = PC.COMPAT, S = PC.S, TAGS = PC.TAGS, api = PC.api, card = PC.card, compatOf = PC.compatOf,
-      emptyMsg = PC.emptyMsg, esc = PC.esc, fmtTime = PC.fmtTime, loadGames = PC.loadGames, newCollection = PC.newCollection, route = PC.route,
+      emptyMsg = PC.emptyMsg, esc = PC.esc, fmtTime = PC.fmtTime, go = PC.go, loadGames = PC.loadGames, newCollection = PC.newCollection, route = PC.route,
       savePref = PC.savePref;
 
   /* ---------- lobby ---------- */
@@ -41,49 +41,64 @@
     return '<div class="more-row"><p class="small muted" aria-live="polite">Mostrando ' + shown.toLocaleString('pt-BR') + ' de ' + total.toLocaleString('pt-BR') + '</p>' +
       '<button class="btn glass more-btn" data-more="1">Mostrar mais ' + next + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9.5L12 15l5.5-5.5"/></svg></button></div>';
   }
+  var FILT_IC = '<svg class="fic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>';
+  /* nome do filtro escolhido (para a pilula com X embaixo da barra) */
+  function filtLabel(f) {
+    if (!f) return '';
+    if (f === 'top') return '🏆 Melhores da Lexaloffle';
+    if (f === 'off') return 'Neste aparelho';
+    if (f.indexOf('tag:') === 0) return TAGS[f.slice(4)] || f.slice(4);
+    if (f.indexOf('cmp:') === 0) return (COMPAT[f.slice(4)] || ['', f.slice(4)]).join(' ');
+    if (f.indexOf('col:') === 0) { var c = S.colls.filter(function (x) { return 'col:' + x.id === f; })[0]; return c ? c.name : ''; }
+    return f;
+  }
+  function matchFilt(g, f) {
+    if (!f) return true;
+    if (f === 'off') return window.PicoOffline.isOn(g.id);
+    if (f === 'top') return !!g.top;
+    if (f.indexOf('cmp:') === 0) return PC.bestCompat(g).level === f.slice(4);
+    if (f.indexOf('col:') === 0) { var c = S.colls.filter(function (x) { return 'col:' + x.id === f; })[0]; return !!c && c.games.indexOf(g.id) >= 0; }
+    return g.tags.indexOf(f.slice(4)) >= 0;
+  }
+  /* Jogos e Favoritos: barra simples (busca, Filtros, Me surpreenda) e o menu de filtros em paginas (filtros.js), como o menu Home */
   function viewLibrary(page, mode) {
-    var size = (S.prefs && S.prefs.library_size) || 'M';
-    var title = { all: 'Jogos', search: 'Busca', fav: 'Favoritos' }[mode];
-    page.innerHTML = '<div class="page-head"><h1>' + title + '</h1></div><div class="toolbar"><input class="grow" type="search" id="q" placeholder="Buscar por nome ou autor" value="' + esc(S.qs[mode] || '') + '" aria-label="Buscar"><div class="seg" role="group" aria-label="Tamanho da galeria">' +
-      ['P', 'M', 'G'].map(function (k) { return '<button data-size="' + k + '" aria-pressed="' + (k === size) + '" aria-label="Tamanho ' + k + '">' + k + '</button>'; }).join('') + '</div>' +
-      (S.user.is_admin && mode === 'all' ? '<button class="btn primary" data-upload="1">+ Adicionar cartuchos</button>' : '') +
-      (mode === 'search' ? '<button class="btn glass surp-btn" data-surp="1" aria-pressed="' + !!S.surp + '">' + DICE + 'Me surpreenda</button>' : '') + '</div><div class="chips" id="chips" role="group" aria-label="Filtros"></div><div id="gal"></div>' +
-      (mode === 'search' && S.user.can_store ? '<div id="loja"></div>' : '');
-    var loja = mode === 'search' && S.user.can_store ? PC.lojaBox(page.querySelector('#loja')) : null;
-    var q = $('#q'); if (mode === 'search') q.focus({ preventScroll: true });
+    var title = { all: 'Jogos', fav: 'Favoritos' }[mode] || 'Jogos';
+    page.innerHTML = '<div class="page-head"><h1>' + title + '</h1></div><div class="toolbar"><input class="grow" type="search" id="q" placeholder="Buscar por nome ou autor" value="' + esc(S.qs[mode] || '') + '" aria-label="Buscar">' +
+      '<button class="btn glass fbtn" data-fopen="1" aria-haspopup="dialog" aria-expanded="false">' + FILT_IC + 'Filtros<b class="fdot" hidden aria-hidden="true"></b></button>' +
+      (mode === 'all' ? '<button class="btn glass surp-btn" data-surp="1" aria-pressed="' + !!S.surp + '">' + DICE + 'Me surpreenda</button>' : '') +
+      (S.user.is_admin && mode === 'all' ? '<button class="btn primary" data-upload="1" aria-label="Adicionar cartuchos">+<span class="up-l"> Adicionar cartuchos</span></button>' : '') + '</div>' +
+      '<div class="factive" id="factive"></div><div id="gal"></div>';
+    var q = $('#q');
+    function base() { return mode === 'fav' ? S.games.filter(function (g) { return g.favorite; }) : S.games; }
     function draw() {
       if (S.filt[mode] === undefined && !window.PicoOffline.online() && Object.keys(window.PicoOffline.list()).length) S.filt[mode] = 'off';   // sem internet: comeca nos jogos guardados
-      var f = S.filt[mode] || '', col = null;
-      if (f.indexOf('col:') === 0) { col = S.colls.filter(function (c) { return 'col:' + c.id === f; })[0]; if (!col) { f = S.filt[mode] = ''; } }
-      var inCol = col ? col.games.reduce(function (m, id) { m[id] = 1; return m; }, {}) : null;
-      drawChips(f);
-      var term = (S.qs[mode] || '').trim().toLowerCase(), list = S.games.filter(function (g) {
-        return (mode !== 'fav' || g.favorite) && (!term || (g.title + ' ' + (g.author || '')).toLowerCase().indexOf(term) >= 0) &&
-          (!f || (inCol ? inCol[g.id] : f === 'off' ? window.PicoOffline.isOn(g.id) : f === 'top' ? !!g.top : f.indexOf('cmp:') === 0 ? PC.bestCompat(g).level === f.slice(4) : g.tags.indexOf(f.slice(4)) >= 0));
-      });
+      var f = S.filt[mode] || '';
+      if (f.indexOf('col:') === 0 && !filtLabel(f)) f = S.filt[mode] = '';   // colecao apagada
+      var term = (S.qs[mode] || '').trim().toLowerCase(), all = base().filter(function (g) { return matchFilt(g, f); });
+      var list = term ? all.filter(function (g) { return (g.title + ' ' + (g.author || '')).toLowerCase().indexOf(term) >= 0; }) : all;
       if (f === 'top') list.sort(function (a, b) { return a.top - b.top; });   // na ordem do ranking da Lexaloffle
-      var sb = page.querySelector('[data-surp]'); if (sb) sb.setAttribute('aria-pressed', !!S.surp);
-      if (mode === 'search' && S.surp) {   // "Me surpreenda": 100 sorteados (do filtro escolhido, se tiver)
-        if (loja) loja.show(null);
-        if (S.surp.f !== f || S.surp.novo) S.surp = { f: f, ids: sortear(list, PAGE) };
-        var byId = {}; list.forEach(function (g) { byId[g.id] = g; });
-        var sl = S.surp.ids.map(function (id) { return byId[id]; }).filter(Boolean), curS = (S.prefs && S.prefs.library_size) || 'M';
+      // filtro escolhido: pilula com X (um toque tira) e ponto no botao Filtros
+      $('#factive').innerHTML = f ? '<button class="fpill" data-filtoff="1" aria-label="Tirar o filtro ' + esc(filtLabel(f)) + '"><span class="fp-l">' + esc(filtLabel(f)) + '</span><span class="fp-n">' + all.length.toLocaleString('pt-BR') + '</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>' : '';
+      var fb = page.querySelector('.fbtn'); fb.classList.toggle('on', !!f); fb.querySelector('.fdot').hidden = !f;
+      var sb = page.querySelector('.toolbar [data-surp]'); if (sb) sb.setAttribute('aria-pressed', !!S.surp);
+      var cur = (S.prefs && S.prefs.library_size) || 'M';
+      if (mode === 'all' && S.surp) {   // "Me surpreenda": 100 sorteados (do filtro escolhido, se tiver)
+        if (S.surp.f !== f || S.surp.novo) S.surp = { f: f, ids: sortear(all, PAGE) };
+        var byId = {}; all.forEach(function (g) { byId[g.id] = g; });
+        var sl = S.surp.ids.map(function (id) { return byId[id]; }).filter(Boolean);
         shownList = sl; shownTop = false;
         $('#gal').innerHTML = '<div class="surp-head"><p class="small muted" aria-live="polite">' + (sl.length === 1 ? '1 jogo sorteado' : sl.length + ' jogos sorteados') + (f ? ' deste filtro' : ' da biblioteca') + '</p>' +
           '<div class="actions"><button class="btn sm" data-surp="1">' + DICE + 'Sortear de novo</button><button class="btn sm ghost" data-surpoff="1">Fechar</button></div></div>' +
-          (sl.length ? '<div class="grid" data-size="' + curS + '">' + sl.map(function (g) { return card(g); }).join('') + '</div>' : emptyMsg('Nenhum jogo neste filtro.'));
-        $$('.seg [data-size]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.size === curS); });
+          (sl.length ? '<div class="grid" data-size="' + cur + '">' + sl.map(function (g) { return card(g); }).join('') + '</div>' : emptyMsg('Nenhum jogo neste filtro.'));
         return;
       }
-      if (loja) loja.show(f ? null : term);
-      if (mode === 'search' && !term && !f) { $('#gal').innerHTML = loja ? '' : emptyMsg('Digite o nome de um jogo ou escolha um filtro.'); return; }
-      if (loja && term && !f && !list.length) { $('#gal').innerHTML = '<p class="muted small lib-none">Nada com esse nome na sua biblioteca.</p>'; return; }
-      var cur = (S.prefs && S.prefs.library_size) || 'M';
       var key = f + '|' + term, pg = S.pag[mode];
       if (!pg || pg.key !== key) pg = S.pag[mode] = { key: key, n: PAGE };   // filtro ou busca novos: volta aos 100 primeiros
       shownList = list; shownTop = f === 'top';
-      $('#gal').innerHTML = list.length ? '<div class="grid" data-size="' + cur + '">' + list.slice(0, pg.n).map(function (g) { return card(g, shownTop); }).join('') + '</div>' + moreHtml(Math.min(pg.n, list.length), list.length) : emptyMsg(col && !col.games.length ? 'Esta coleção está vazia. Abra um jogo e marque a coleção.' : mode === 'fav' ? 'Nenhum favorito ainda. Abra um jogo e toque em ★.' : (S.games.length ? 'Nada encontrado.' : 'A biblioteca está vazia. O administrador pode atualizar a biblioteca em Admin.'));
-      $$('.seg [data-size]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.size === cur); });
+      var vazio = f.indexOf('col:') === 0 && !all.length ? 'Esta coleção está vazia. Abra um jogo e marque a coleção.' : mode === 'fav' && !base().length ? 'Nenhum favorito ainda. Abra um jogo e toque em ★.' :
+        !S.games.length ? 'A biblioteca está vazia. O administrador pode atualizar a biblioteca em Admin.' : 'Nada encontrado.' +
+        (term && S.user.can_store ? '<div class="actions" style="justify-content:center;margin-top:.8rem"><button class="btn sm" data-naloja="1">Procurar "' + esc(S.qs[mode].trim()) + '" na Loja</button></div>' : '');
+      $('#gal').innerHTML = list.length ? '<div class="grid" data-size="' + cur + '">' + list.slice(0, pg.n).map(function (g) { return card(g, shownTop); }).join('') + '</div>' + moreHtml(Math.min(pg.n, list.length), list.length) : emptyMsg(vazio);
     }
     var shownList = [], shownTop = false;
     function showMore() {
@@ -93,45 +108,41 @@
       if (row) row.outerHTML = moreHtml(Math.min(pg.n, shownList.length), shownList.length);
       var first = grid.children[from]; if (first) first.focus({ preventScroll: true });   // controle/teclado seguem do 1o jogo novo
     }
-    page.querySelector('#gal').onclick = function (e) { if (e.target.closest('[data-more]')) showMore(); };
-    function drawChips(f) {
-      var counts = {}; S.games.forEach(function (g) { g.tags.forEach(function (t) { counts[t] = (counts[t] || 0) + 1; }); });
-      var nTop = S.games.filter(function (g) { return g.top; }).length;
-      var h = nTop ? '<button class="chip top" data-filt="top" aria-pressed="' + (f === 'top') + '" title="Seus jogos que estão entre os 50 melhores da Lexaloffle">🏆 Melhores <span>' + nTop + '</span></button><span class="chip-sep" aria-hidden="true"></span>' : '';
-      h += Object.keys(TAGS).filter(function (t) { return counts[t]; }).map(function (t) {
-        return '<button class="chip" data-filt="tag:' + t + '" aria-pressed="' + (f === 'tag:' + t) + '">' + TAGS[t] + ' <span>' + counts[t] + '</span></button>';
-      }).join('');
-      var cc = {}; S.games.forEach(function (g) { var l = PC.bestCompat(g).level; cc[l] = (cc[l] || 0) + 1; });
-      if (Object.keys(cc).some(function (l) { return l !== 'nao_testado'; })) h += '<span class="chip-sep" aria-hidden="true"></span>' + Object.keys(COMPAT).filter(function (l) { return cc[l]; }).map(function (l) {
-        return '<button class="chip" data-filt="cmp:' + l + '" aria-pressed="' + (f === 'cmp:' + l) + '" title="' + COMPAT[l][1] + ' (o melhor resultado entre os emuladores)">' + COMPAT[l][0] + ' ' + COMPAT[l][1] + ' <span>' + cc[l] + '</span></button>';
-      }).join('');
-      if (S.colls.length) h += '<span class="chip-sep" aria-hidden="true"></span>' + S.colls.map(function (c) {
-        return '<button class="chip col" data-filt="col:' + c.id + '" aria-pressed="' + (f === 'col:' + c.id) + '">' + esc(c.name) + ' <span>' + c.games.length + '</span></button>';
-      }).join('');
-      var nOff = S.games.filter(function (g) { return window.PicoOffline.isOn(g.id); }).length;
-      if (nOff) h = '<button class="chip" data-filt="off" aria-pressed="' + (f === 'off') + '" title="Jogos que abrem sem internet neste aparelho">Neste aparelho <span>' + nOff + '</span></button><span class="chip-sep" aria-hidden="true"></span>' + h;
-      h += '<button class="chip add" data-newcoll="1">+ Nova coleção</button>';
-      $('#chips').innerHTML = h;
+    function setFilt(v) { S.filt[mode] = v; draw(); }
+    function openFilters() {
+      PC.openFilters({
+        anchor: page.querySelector('.fbtn'), base: base(), cur: S.filt[mode] || '',
+        pick: function (v) { setFilt(v); },
+        size: function (k) { S.prefs.library_size = k; savePref('library_size', k); draw(); },
+        newColl: function () { newCollection().then(function (r) { if (r) setFilt('col:' + r.id); }); }
+      });
     }
-    page.querySelector('#chips').onclick = function (e) {
-      var b = e.target.closest('[data-filt]');
-      if (b) { S.filt[mode] = S.filt[mode] === b.dataset.filt ? '' : b.dataset.filt; draw(); return; }
-      if (e.target.closest('[data-newcoll]')) newCollection().then(function (r) { if (r) { S.filt[mode] = 'col:' + r.id; draw(); } });
-    };
-    q.oninput = function () { S.qs[mode] = q.value; if (q.value.trim()) S.surp = null; draw(); };
-    if (mode === 'search') page.addEventListener('click', function (e) {
-      if (e.target.closest('[data-surp]')) {
+    page.onclick = function (e) {   // onclick (e nao addEventListener): #page e o mesmo para todas as abas
+      var t = e.target;
+      if (t.closest('[data-more]')) return showMore();
+      if (t.closest('[data-fopen]')) return openFilters();
+      if (t.closest('[data-filtoff]')) { setFilt(''); var b0 = page.querySelector('.fbtn'); if (b0) b0.focus({ preventScroll: true }); return; }
+      if (t.closest('[data-naloja]')) { S.qs.loja = S.qs[mode].trim(); return go('#/loja'); }
+      if (t.closest('[data-surp]')) {
         S.surp = { f: null, novo: true }; S.qs[mode] = ''; q.value = ''; draw();
-        var dice = e.target.closest('[data-surp]').querySelector('.dice'); if (dice) { dice.classList.remove('roll'); void dice.offsetWidth; dice.classList.add('roll'); }
+        var dice = t.closest('[data-surp]').querySelector('.dice'); if (dice) { dice.classList.remove('roll'); void dice.offsetWidth; dice.classList.add('roll'); }
         return;
       }
-      if (e.target.closest('[data-surpoff]')) { S.surp = null; draw(); var b = page.querySelector('.toolbar [data-surp]'); if (b) b.focus({ preventScroll: true }); }
-    });
+      if (t.closest('[data-surpoff]')) { S.surp = null; draw(); var b = page.querySelector('.toolbar [data-surp]'); if (b) b.focus({ preventScroll: true }); }
+    };
+    q.oninput = function () { S.qs[mode] = q.value; if (q.value.trim()) S.surp = null; draw(); };
     window.onpcgames = function () { if (page.isConnected && S.games.length) draw(); };
-    page.querySelector('.seg').onclick = function (e) { var b = e.target.closest('[data-size]'); if (b) { S.prefs.library_size = b.dataset.size; savePref('library_size', b.dataset.size); draw(); } };
     if (S.games.length) draw(); else { $('#gal').innerHTML = '<div class="muted">Carregando…</div>'; loadGames().then(draw).catch(function (e) { $('#gal').innerHTML = emptyMsg(esc(e.message)); }); }
   }
 
+  /* ---------- Loja: so a Lexaloffle (Melhores, Novos, atualizacoes e busca no site) ---------- */
+  function viewStore(page) {
+    page.innerHTML = '<div class="page-head"><div><div class="eyebrow">Lexaloffle</div><h1>Loja</h1></div></div><div class="toolbar"><input class="grow" type="search" id="q" placeholder="Buscar na Lexaloffle" value="' + esc(S.qs.loja || '') + '" aria-label="Buscar na Lexaloffle"></div><div id="loja"></div>';
+    var loja = PC.lojaBox(page.querySelector('#loja')), q = $('#q');
+    q.oninput = function () { S.qs.loja = q.value; loja.show(q.value); };
+    loja.show(S.qs.loja || '');
+  }
+
   /* usado pelos outros arquivos */
-  PC.viewLibrary = viewLibrary; PC.viewLobby = viewLobby;
+  PC.viewLibrary = viewLibrary; PC.viewLobby = viewLobby; PC.viewStore = viewStore;
 })(window.PC = window.PC || {});

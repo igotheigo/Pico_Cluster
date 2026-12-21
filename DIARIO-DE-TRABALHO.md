@@ -964,3 +964,23 @@ apagar os cartuchos ruins.
   Nao reinicia nada nem mexe no servico.
 - Testado (teste_senha.py, pty, digitado e colado): entra com a nova, a outra admin intacta, desfazer volta a antiga,
   conta inativa reativada, sem admin e conteiner parado nao mexem em nada: 23 OK.
+
+### 2026-12-20 21:40 - Jogos e Busca juntos; Busca vira Loja; menu de filtros simples "como o Home"
+Pedido do Igor: Jogos e Busca eram quase a mesma tela; muitos filtros deixavam a tela complexa.
+- **Abas**: Lobby, Jogos, Loja (so com a permissao da Loja), Favoritos, Admin, Ajustes. Quem nao e admin nem tem Loja fica
+  com 4 abas. #/busca antigo leva para Loja (ou Jogos, sem permissao). Selo de atualizacoes na aba Loja.
+- **Jogos**: busca no topo, botao Filtros, Me surpreenda, + Adicionar (admin; no celular so o "+"). Nada encontrado e com
+  Loja: botao "Procurar ... na Loja" leva o texto. Favoritos usa a mesma barra (sem Me surpreenda).
+- **Loja**: so a Lexaloffle (Melhores, Novos, Atualizacoes) com "Buscar na Lexaloffle".
+- **Filtros** (static/app/filtros.js): no lugar da fileira de chips. Tela principal curta: Todos os jogos, Melhores,
+  Neste aparelho; grupos Tipo de jogo / Funcionamento / Colecoes um nivel abaixo com Voltar (mesma animacao de empurrar do
+  menu Home); Tamanho dos cartoes (P/M/G) embaixo. Celular em pe = folha de baixo (arrastar fecha, com velocidade);
+  celular deitado = painel na direita (como o Home); tela grande = balao que nasce do botao. Filtro escolhido vira pilula
+  com o numero e X embaixo da barra, e o botao Filtros ganha um ponto. Esc/B volta um nivel e depois fecha; foco volta ao
+  botao. 1996: janela com faixa azul. Reduzir transparencia/movimento valem.
+- Achado: o clique da biblioteca era somado no #page a cada visita (addEventListener); agora page.onclick, limpo ao trocar
+  de aba.
+- STATUS-CHECKLIST: notas de Abas Busca/Favoritos, P/M/G e filtros atualizadas.
+- Testes: e2e 377+ OK / 0 FALHA (novos: menu em 5 temas e 3 formatos de tela, 44 px, dentro da tela, Esc, foco, tocar fora,
+  Modo TV com controle, reduzir transparencia/movimento; Loja e selo na aba Loja; usuario sem Loja com 4 abas).
+  Retrato: diferencas so na barra de abas (Loja no lugar de Busca), Jogos/Favoritos (barra nova) e Loja.

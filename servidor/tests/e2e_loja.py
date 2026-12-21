@@ -8,12 +8,12 @@ ADM = criar_admin()
 criar_usuario(ADM, "ana", "senha123")   # sem a permissao da Loja
 
 with navegador() as (pw, br):
-    # ---------- Loja (aba Busca): Melhores e Novos, Adicionar, busca, cartucho extra de jogo de varios cartuchos ----------
+    # ---------- aba Loja: Melhores e Novos, Adicionar, busca, cartucho extra de jogo de varios cartuchos ----------
     for tema, vw in (("preto", (1280, 800)), ("branco", (390, 844)), ("picocluster", (844, 390))):
         cl = br.new_context(viewport={"width": vw[0], "height": vw[1]}, has_touch=vw[0] < 900, is_mobile=vw[0] < 900)
         pl = cl.new_page(); pl.on("pageerror", lambda e: errors.append(str(e))); login(pl, "igor", "segredo1")
         pl.evaluate("fetch('/api/me/prefs',{method:'PUT',headers:{'X-PC':'1','Content-Type':'application/json'},body:JSON.stringify({theme:'%s'})})" % tema)
-        pl.goto(URL + "/#/busca"); pl.reload(); pl.wait_for_selector("#loja .store-row .scard")
+        pl.goto(URL + "/#/loja"); pl.reload(); pl.wait_for_selector("#loja .store-row .scard")
         pl.wait_for_timeout(700)
         pl.screenshot(path=str(SHOTS / ("30-loja-%s-%dx%d.png" % (tema, vw[0], vw[1]))))
         if tema != "preto":
@@ -50,33 +50,38 @@ with navegador() as (pw, br):
         pl.click("[data-more=melhores]"); pl.wait_for_function("document.querySelectorAll('[data-kind=melhores] .scard').length === 31")
         check(pl.locator("[data-more=melhores]").count() == 0, "Ver mais traz a pagina 2 e some quando acaba")
         pl.fill("#q", "lua"); pl.wait_for_selector("#loja .store-grid .scard", timeout=6000)
-        check(pl.locator("#gal .card", has_text="Lua Nova").count() == 1 and "Na Loja" in pl.inner_text("#loja"), "digitando: biblioteca em cima e Na Loja embaixo")
+        check(pl.locator("#gal").count() == 0 and "Na Loja" in pl.inner_text("#loja") and pl.locator("#loja .scard", has_text="Lua Nova").count() >= 1, "digitando: procura na Lexaloffle (so a Loja nesta aba)")
         pl.wait_for_timeout(400); pl.screenshot(path=str(SHOTS / "32-loja-busca.png"))
         pl.fill("#q", ""); pl.wait_for_selector("#loja [data-kind=novos]")
-        check(pl.locator("#gal .empty").count() == 0, "busca vazia com Loja nao mostra o aviso antigo")
+        check(pl.locator(".empty").count() == 0, "busca vazia volta para Melhores e Novos")
         pl.wait_for_selector("[data-kind=upd] [data-updone]", timeout=20000)
         check(pl.locator("[data-kind=upd] .scard").count() == 1 and "5 → 6" in pl.inner_text("[data-kind=upd]"), "lista de Atualizacoes mostra Driftmania 5 -> 6")
         check(pl.evaluate("getComputedStyle(document.querySelector('[data-kind=upd] .thumb')).imageRendering") in ("pixelated", "crisp-edges"), "capa da atualizacao nitida")
         pl.wait_for_timeout(400); pl.screenshot(path=str(SHOTS / "34-loja-atualizacoes.png"))
-        pl.reload(); pl.wait_for_selector(".tab[data-go=busca] .tbadge", timeout=8000)
-        check(pl.inner_text(".tab[data-go=busca] .tbadge") == "1", "selo na aba Busca com 1 atualizacao pendente")
+        pl.reload(); pl.wait_for_selector(".tab[data-go=loja] .tbadge", timeout=8000)
+        check(pl.inner_text(".tab[data-go=loja] .tbadge") == "1", "selo na aba Loja com 1 atualizacao pendente")
         pl.wait_for_selector("[data-kind=upd] [data-updone]", timeout=20000)
         gd = pl.evaluate("fetch('/api/store/updates',{headers:{'X-PC':'1'}}).then(r=>r.json()).then(j=>j.items[0].game_id)")
         pl.click("[data-updall]"); pl.wait_for_selector("text=Seus jogos estão na versão mais nova", timeout=10000)
         check("1 jogo atualizado" in pl.inner_text("#toast"), "Atualizar todos atualiza e avisa")
-        check(pl.locator(".tab[data-go=busca] .tbadge").count() == 0, "selo some depois de atualizar")
+        check(pl.locator(".tab[data-go=loja] .tbadge").count() == 0, "selo some depois de atualizar")
         check(pl.evaluate("fetch('/api/games',{headers:{'X-PC':'1'}}).then(r=>r.json()).then(j=>j.games.filter(g=>g.id==='%s').length)" % gd) == 1, "jogo atualizado continua o mesmo (mesmo id)")
         pl.screenshot(path=str(SHOTS / "35-loja-atualizado.png"))
         # filtro Melhores (top 50 da Lexaloffle) na biblioteca, na ordem do ranking
-        pl.goto(URL + "/#/biblioteca"); pl.wait_for_selector("#chips [data-filt=top]", timeout=15000)
-        check("Melhores" in pl.inner_text("#chips [data-filt=top]") and pl.inner_text("#chips [data-filt=top] span") == "2", "chip Melhores com 2 jogos (%s)" % pl.inner_text("#chips [data-filt=top]"))
-        pl.click("#chips [data-filt=top]"); pl.wait_for_timeout(400)
+        pl.goto(URL + "/#/biblioteca"); pl.wait_for_selector("#gal .card")
+        for _ in range(30):   # o ranking e buscado em segundo plano
+            if pl.evaluate("PC.S.games.filter(g => g.top).length") == 2: break
+            pl.wait_for_timeout(500)
+        abrir_filtros(pl); mt = pl.inner_text("#fm [data-filt=top]")
+        check("Melhores" in mt and pl.inner_text("#fm [data-filt=top] .fm-n") == "2", "filtro Melhores com 2 jogos (%s)" % mt)
+        pl.click("#fm [data-filt=top]"); pl.wait_for_selector("#fm", state="detached"); pl.wait_for_timeout(400)
         tt = pl.locator("#gal .card .t").all_inner_texts(); rk = pl.locator("#gal .card .rank").all_inner_texts()
         check(tt == ["Lua Nova", "Driftmania DX"] and rk == ["1º", "2º"], "filtro Melhores: so os do top 50, na ordem do ranking (%s %s)" % (tt, rk))
         pl.wait_for_timeout(300); pl.screenshot(path=str(SHOTS / "36-filtro-melhores.png"))
         pl.click("#gal .card >> nth=0"); pl.wait_for_selector("#sheet.on")
         check("1º entre os Melhores" in pl.inner_text("#sheet"), "tela do jogo mostra a posicao nos Melhores")
-        pl.goto(URL + "/#/busca"); pl.wait_for_selector("#loja [data-kind=novos]")
+        pl.goto(URL + "/#/busca"); pl.wait_for_selector("#loja [data-kind=novos]")   # endereco antigo da aba Busca leva para a Loja
+        check(pl.evaluate("location.hash") == "#/loja", "endereco antigo #/busca vira #/loja")
         gid_l = pl.evaluate("fetch('/api/games',{headers:{'X-PC':'1'}}).then(r=>r.json()).then(j=>j.games[0].id)")
         pl.goto(URL + "/#/jogar/" + gid_l); pl.wait_for_selector("#player.on"); pl.wait_for_timeout(1500)
         fr = [f for f in pl.frames if "/frame/" in f.url][0]
@@ -90,8 +95,10 @@ with navegador() as (pw, br):
         check(got2 == 200, "fetch tambem e desviado (%s)" % got2)
         cl.close()
     cs = br.new_context(viewport={"width": 1280, "height": 800}); ps = cs.new_page(); login(ps, "ana", "senha123")
-    ps.goto(URL + "/#/busca"); ps.wait_for_selector("#gal .empty")
-    check(ps.locator("#loja").count() == 0, "sem a permissao da Loja a aba Busca fica como antes")
+    ps.goto(URL + "/#/busca"); ps.wait_for_selector("#gal .card")
+    check(ps.locator("#loja").count() == 0 and ps.locator(".tab[data-go=loja]").count() == 0 and ps.evaluate("location.hash") == "#/biblioteca",
+          "sem a permissao da Loja: nao tem aba Loja e o endereco antigo leva para Jogos")
+    check(ps.locator("#tabs .tab").count() == 4, "barra com 4 abas para quem nao e admin nem tem Loja")
     cs.close()
     check(not [e for e in errors if "favicon" not in e], "sem erros de JS no console (%s)" % [e for e in errors][:3])
 terminar()

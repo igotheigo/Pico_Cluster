@@ -53,9 +53,21 @@ with navegador() as (pw, br):
     press(1); pt.wait_for_timeout(600)
     check(pt.locator("#sheet").count() == 0, "Modo TV: B fecha o detalhe")
     press(5); pt.wait_for_timeout(400)
-    check(pt.evaluate("document.querySelector('#tabs [aria-current=page]').dataset.go") == "busca", "Modo TV: RB vai para a proxima aba")
+    check(pt.evaluate("document.querySelector('#tabs [aria-current=page]').dataset.go") == "loja", "Modo TV: RB vai para a proxima aba")
     press(4); pt.wait_for_timeout(400)
     check(pt.evaluate("document.querySelector('#tabs [aria-current=page]').dataset.go") == "biblioteca", "Modo TV: LB volta uma aba")
+    # menu de filtros so com o controle: A abre, o foco fica dentro, A entra no grupo, B volta um nivel e depois fecha
+    pt.evaluate("document.querySelector('[data-fopen]').focus()"); press(0); pt.wait_for_selector("#fm.on"); pt.wait_for_timeout(400)
+    check(pt.evaluate("!!document.activeElement.closest('#fm')"), "Modo TV: A abre os Filtros com o foco dentro do menu")
+    for _ in range(8):
+        if pt.evaluate("document.activeElement.dataset.fpg === 'tipo'"): break
+        press(13)
+    press(0); pt.wait_for_timeout(450)
+    check(pt.locator("#fm [data-fback]").count() == 1 and pt.evaluate("!!document.activeElement.closest('#fm .fm-list')"), "Modo TV: A entra em Tipo de jogo")
+    press(1); pt.wait_for_timeout(450)
+    check(pt.locator("#fm [data-fpg=tipo]").count() == 1, "Modo TV: B volta para a tela principal dos Filtros")
+    press(1); pt.wait_for_timeout(600)
+    check(pt.locator("#fm").count() == 0 and pt.evaluate("document.activeElement.matches('[data-fopen]')"), "Modo TV: B de novo fecha e o foco volta ao botao Filtros")
     pt.mouse.move(10, 10); pt.mouse.move(60, 60); pt.wait_for_timeout(100)
     check(not pt.evaluate("document.documentElement.classList.contains('padnav')"), "Modo TV: destaque some ao usar o mouse")
     # no jogo: Select + Start abre o menu, o jogo nao recebe o controle, B fecha

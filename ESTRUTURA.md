@@ -40,7 +40,8 @@ Carregados nesta ordem pelo `index.html` (a ordem importa):
 | `nucleo.js` | atalhos (`$`, `api`, `toast`, `esc`), estado da conta (`S`), temas e preferencias |
 | `cenas.js` | fundo animado: estrelas (PicoCluster) e cenas Candy, Sun e Aurora |
 | `casca.js` | rotas, entrada/primeiro acesso, barra de navegacao, selo da aba Busca, lista de jogos, dados comuns (emuladores, selos, cartao) |
-| `biblioteca.js` | lobby e biblioteca (Jogos, Busca, Favoritos), 100 jogos por vez com "Mostrar mais" |
+| `biblioteca.js` | lobby, biblioteca (Jogos e Favoritos: busca, Filtros, Me surpreenda, 100 por vez com "Mostrar mais") e a aba Loja |
+| `filtros.js` | menu Filtros em paginas, como o menu Home (folha de baixo / balao do botao / painel do lado) |
 | `loja.js` | Loja da Lexaloffle e atualizacoes |
 | `jogo.js` | pagina do jogo (folha arrastavel), botao Offline, abrir o jogo |
 | `admin.js` | Admin, enviar cartuchos e Cartuchos pequenos |

@@ -57,7 +57,7 @@
   }
   function navBack() {
     var md = document.querySelector('.modal');
-    if (md) { var c = md.querySelector('[data-upclose], #ask-c'); if (c) c.click(); else md.remove(); return; }
+    if (md) { var c = md.querySelector('[data-navback], [data-upclose], #ask-c'); if (c) c.click(); else md.remove(); return; }   // [data-navback]: menu de filtros (volta um nivel)
     var P = window.PicoPlayer;
     if (P.on) { if (hmOpen()) { if (HM.page !== 'main') openPage('main'); else closeMenu(); } return; }   // B: volta um nivel; no principal fecha
     if (S.sheetId) { dismissSheet(); var c2 = document.querySelector('.card[data-game]'); if (c2) setTimeout(function () { focusEl(document.querySelector('#page .card') || c2); }, 60); }

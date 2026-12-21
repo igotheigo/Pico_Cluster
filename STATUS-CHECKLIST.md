@@ -9,10 +9,10 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Usuarios: admin, criar, inativar, trocar senha | FEITO | 1o acesso cria admin; cadastro aberto opcional |
 | Saves separados por usuario | FEITO | + 5 backups por jogo; savestate e N-A no nativo |
 | Tela do jogo (info, nucleo, baixar, favoritar) | FEITO | nucleo: so nativo (outros aparecem "em breve") |
-| Abas Busca e Favoritos | FEITO | |
+| Abas Busca e Favoritos | FEITO | 20/12 (pedido do Igor): a busca fica no topo da aba Jogos (era repetida); a antiga aba Busca virou Loja (so quem tem a permissao); Favoritos continua |
 | Temas Branco, Preto, PicoCluster (estrelas) | FEITO | |
 | Rodar o PICO-8 nativo | FEITO | com -accept_future 1 |
-| Biblioteca bonita, capa nitida, tamanhos P/M/G | FEITO | |
+| Biblioteca bonita, capa nitida, tamanhos P/M/G | FEITO | 20/12: P/M/G fica no menu Filtros (Tamanho dos cartoes); 100 jogos por vez com Mostrar mais |
 | Lobby: jogando, concluidos, escolha do dia, estatisticas | FEITO | estatisticas: hoje, 7 dias, total, mais jogados (sem grafico) |
 | Esconder botoes com controle fisico + botao para esconder | FEITO | Automatico/Ligado/Desligado |
 | Dois estilos de botoes de vidro | FEITO | |
@@ -23,7 +23,7 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Modo TV / navegacao so com controle | FEITO | direcional/analogico move, A escolhe, B volta, LB/RB abas; atalho do menu no jogo: Select+Start, Home ou segurar Select |
 | Layouts Retrato e Paisagem | FEITO | |
 | O que sincroniza x o que e local | FEITO | |
-| Tags automaticas e colecoes | FEITO | tags Mouse, 2 jogadores, Save lidas do codigo; colecoes por usuario; filtros na biblioteca |
+| Tags automaticas e colecoes | FEITO | tags Mouse, 2 jogadores, Save e Varios cartuchos lidas do codigo; colecoes por usuario; menu Filtros simples (como o Home: principal curto, grupos com Voltar) |
 | Volume/mudo e reiniciar no Home | FEITO | volume = liga/desliga som |
 
 ## Secundarios
@@ -34,7 +34,7 @@ Legenda: FEITO / PARCIAL / FALTA / N-A (nao se aplica ao PICO-8 nativo). Ver `PI
 | Botoes turbo | FEITO | Aᵗ verde, Bᵗ amarelo; desligado / A, B + turbo / so turbo (com aviso); ~10 Hz |
 | Filtros CRT / suavizacao | FEITO | WebGL: CRT (curvatura, scanlines, mascara RGB, vinheta) e Suave (Scale2x/EPX 2x = 4x) |
 | Save compativel entre nucleos | FEITO | save do jogo (cartdata) no formato do PICO-8. Nativo <-> FAKE-08: Igor confirmou com jogo real (20/12). FAKE-08 <-> Retro8: teste automatico (e2e nucleos); Igor nao conseguiu testar no Retro8 (poucos jogos rodam nele) |
-| Integracao com o BBS da Lexaloffle | FEITO | Loja dentro da aba Busca (Melhores/Novos/busca, Adicionar/Atualizar), permissao por usuario (diario 19:25) |
+| Integracao com o BBS da Lexaloffle | FEITO | aba Loja (antes dentro da Busca) (Melhores/Novos/busca, Adicionar/Atualizar), permissao por usuario (diario 19:25) |
 | Nome real do jogo lido do cartucho | FEITO | titulo e autor das 2 primeiras linhas do codigo (.p8 e .p8.png, 3 formatos); sem titulo -> nome do arquivo; admin pode renomear (titulo e autor). Ler o nome desenhado no rotulo / consultar o BBS: DISPENSADO pelo Igor 20/12 |
 | Backup/exportacao de saves | FEITO | ZIP por usuario (sem WebDAV) |
 | Remapear controle / 2 jogadores locais | FEITO | assistente em Ajustes (mapa por modelo de controle, neste aparelho); 1o controle = J1, 2o = J2, trocar no menu Home |
