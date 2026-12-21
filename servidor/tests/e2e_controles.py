@@ -40,7 +40,19 @@ with navegador() as (pw, br):
         ab = pm.locator(".btnab.A").bounding_box()
         pm.mouse.move(ab["x"] + ab["width"] / 2, ab["y"] + ab["height"] / 2); pm.mouse.down(); pm.wait_for_timeout(200)
         b2 = f[0].evaluate("window.pico8_buttons[0]"); pm.mouse.up(); pm.wait_for_timeout(100)
-        check(b2 & 16, "celular (%s): botao A liga o bit O (valor %s)" % (name, b2))
+        check(b2 == 32, "celular (%s): botao da direita = X (bit 32, como no teclado do PICO-8) (valor %s)" % (name, b2))
+        bl = pm.locator(".btnab.B").bounding_box()
+        check(bl["x"] < ab["x"] and pm.get_attribute(".btnab.A", "aria-label") == "Botão X" and pm.get_attribute(".btnab.B", "aria-label") == "Botão O",
+              "celular (%s): X na direita, bolinha na esquerda" % name)
+        pm.mouse.move(bl["x"] + bl["width"] / 2, bl["y"] + bl["height"] / 2); pm.mouse.down(); pm.wait_for_timeout(200)
+        b3 = f[0].evaluate("window.pico8_buttons[0]"); pm.mouse.up(); pm.wait_for_timeout(100)
+        check(b3 == 16, "celular (%s): botao da esquerda = O (bit 16) (valor %s)" % (name, b3))
+        pm.evaluate("PicoPlayer.dev.swap = true; PicoPlayer.applyDev()")
+        if True:
+            pm.mouse.move(ab["x"] + ab["width"] / 2, ab["y"] + ab["height"] / 2); pm.mouse.down(); pm.wait_for_timeout(200)
+            b4 = f[0].evaluate("window.pico8_buttons[0]"); pm.mouse.up(); pm.wait_for_timeout(100)
+            check(b4 == 16 and pm.get_attribute(".btnab.A", "aria-label") == "Botão O", "celular (%s): Inverter O e X troca (direita = O) (valor %s)" % (name, b4))
+        pm.evaluate("PicoPlayer.dev.swap = false; PicoPlayer.applyDev()")
         check(f[0].evaluate("window.pico8_buttons[0]") == 0, "celular (%s): soltar zera os botoes" % name)
         # Start (antes era o "pausar" do canto): botao de verdade perto de A/B, segura o bit 64 enquanto o dedo esta nele
         check(pm.locator("[data-pl=pause]").count() == 0, "celular (%s): nao existe mais o botao de pausa no canto" % name)
@@ -75,7 +87,7 @@ with navegador() as (pw, br):
         for _ in range(24):
             seen.add(f[0].evaluate("window.pico8_buttons[0]")); pm.wait_for_timeout(23)
         pm.mouse.up(); pm.wait_for_timeout(120)
-        check(seen == {0, 16} and f[0].evaluate("window.pico8_buttons[0]") == 0, "celular (%s): Aturbo liga e desliga o O sozinho e solta limpo (%s)" % (name, seen))
+        check(seen == {0, 32} and f[0].evaluate("window.pico8_buttons[0]") == 0, "celular (%s): turbo da direita liga e desliga o X sozinho e solta limpo (%s)" % (name, seen))
         menu_open(pm); menu_page(pm, "ctl"); pm.click("#m-turbo [data-v=only]"); pm.wait_for_timeout(200)
         warn = pm.evaluate("document.getElementById('toast').textContent")
         menu_close(pm); pm.wait_for_timeout(400)

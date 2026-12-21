@@ -168,11 +168,12 @@
     el.classList.toggle('pad-analog', d.stick === 'analog');
     var show = d.ctl === 'on' || (d.ctl === 'auto' && !P.padActive && (('ontouchstart' in window) || navigator.maxTouchPoints > 0));
     document.documentElement.classList.toggle('nopad', !show);
-    // rotulos do PICO-8: o botao da direita manda O (bolinha) e o da esquerda X; com "Inverter O e X" trocam
+    // como no teclado do PICO-8 (Z = O fica a esquerda do X): botao da direita = X, da esquerda = O (bolinha) - pedido do Igor 21/12.
+    // "Inverter O e X" troca.
     var G = window.PICO_GLYPH, A = el.querySelector('.btnab.A'), B = el.querySelector('.btnab.B');
-    if (G && A && B) { A.innerHTML = d.swap ? G.x : G.o; B.innerHTML = d.swap ? G.o : G.x; A.setAttribute('aria-label', d.swap ? 'Botão X' : 'Botão O'); B.setAttribute('aria-label', d.swap ? 'Botão O' : 'Botão X'); }
+    if (G && A && B) { A.innerHTML = d.swap ? G.o : G.x; B.innerHTML = d.swap ? G.x : G.o; A.setAttribute('aria-label', d.swap ? 'Botão O' : 'Botão X'); B.setAttribute('aria-label', d.swap ? 'Botão X' : 'Botão O'); }
     var At = el.querySelector('.btnab.At'), Bt = el.querySelector('.btnab.Bt');
-    if (G && At && Bt) { At.innerHTML = (d.swap ? G.x : G.o) + '<sup>t</sup>'; Bt.innerHTML = (d.swap ? G.o : G.x) + '<sup>t</sup>'; }
+    if (G && At && Bt) { At.innerHTML = (d.swap ? G.o : G.x) + '<sup>t</sup>'; Bt.innerHTML = (d.swap ? G.x : G.o) + '<sup>t</sup>'; }
     el.classList.toggle('turbo-add', d.turbo === 'add');
     el.classList.toggle('turbo-only', d.turbo === 'only');
     saveDev(d);
@@ -186,12 +187,12 @@
     var w = win(); if (!w || !w.pico8_buttons) return;
     var d = P.dev, bits = 0;
     bits |= P.pad.dir;
-    // botao da direita (vermelho) = O, da esquerda (azul) = X, como no PICO-8; "Inverter O e X" troca
-    if (P.pad.a) bits |= d.swap ? BTN.X : BTN.O;
-    if (P.pad.b) bits |= d.swap ? BTN.O : BTN.X;
+    // botao da direita (vermelho) = X, da esquerda (azul) = O, como no teclado do PICO-8; "Inverter O e X" troca
+    if (P.pad.a) bits |= d.swap ? BTN.O : BTN.X;
+    if (P.pad.b) bits |= d.swap ? BTN.X : BTN.O;
     // turbo: enquanto segura, liga e desliga sozinho (~10 vezes por segundo)
-    if (P.pad.at && P.turboPhase) bits |= d.swap ? BTN.X : BTN.O;
-    if (P.pad.bt && P.turboPhase) bits |= d.swap ? BTN.O : BTN.X;
+    if (P.pad.at && P.turboPhase) bits |= d.swap ? BTN.O : BTN.X;
+    if (P.pad.bt && P.turboPhase) bits |= d.swap ? BTN.X : BTN.O;
     if (P.pad.st) bits |= BTN.MENU;   // Start: segura enquanto o dedo esta no botao (jogos que leem btn(6) e o menu de pausa)
     P.touchBits = bits;
     flushBits();

@@ -1031,3 +1031,13 @@ Pedidos do Igor (parte 2 = musicas, depois).
   movimento, tocar abre o jogo, 1x/2x/sem parar, troca sozinha, sem repetir em seguida, Ajustes cabe no celular): total
   448 OK / 0 FALHA.
 - Bloco 530d31e: instalador 22 OK; tarball conferido (TODOS OK).
+
+### 2026-12-21 10:55 - Confirmacoes do Igor e botoes O/X na tela (versao 1.8.1)
+- Igor confirmou: bloco 530d31e rodou tranquilo; escolheu o minimo de tokens e descartou (deu certo); PICO-8 de ARM
+  (0.2.6b_chip pelo qemu) funcionou perfeitamente.
+- Versoes (combinado com o Igor): 1.0.0 = checklist completo (9d5a5c5); cada bloco com novidade sobe o do meio, so correcao
+  sobe o ultimo. 530d31e = 1.8.0. Este = 1.8.1.
+- Botoes na tela: Igor quer X na direita e bolinha (O) na esquerda, como no teclado do PICO-8 (Z = O a esquerda do X).
+  Antes era o contrario (herdado do A/B). Trocado o padrao: botao da direita (vermelho) = X (bit 32), da esquerda (azul) =
+  O (bit 16), turbos idem; "Inverter O e X" continua trocando. Controle fisico nao mudou.
+- Testes: controles com X/O nas duas posicoes e Inverter; e2e completo 0 FALHA.

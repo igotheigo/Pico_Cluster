@@ -14,9 +14,9 @@
       '<div class="pad"><div class="ctl dpad" aria-label="Direcional"><div class="dp-core"><svg viewBox="0 0 100 100"><path class="dp-shape" stroke-linejoin="round" d="M35 4h30a3 3 0 0 1 3 3v28h28a3 3 0 0 1 3 3v24a3 3 0 0 1-3 3H68v28a3 3 0 0 1-3 3H35a3 3 0 0 1-3-3V65H4a3 3 0 0 1-3-3V38a3 3 0 0 1 3-3h28V7a3 3 0 0 1 3-3z"/></svg>' +
       '<span class="dp-arrow u">▲</span><span class="dp-arrow d">▼</span><span class="dp-arrow l">◀</span><span class="dp-arrow r">▶</span></div></div>' +
       '<div class="ctl stick" aria-label="Analógico"><div class="st-base"><i class="tk u"></i><i class="tk d"></i><i class="tk l"></i><i class="tk r"></i></div><div class="st-knob"></div></div>' +
-      '<div class="ctl abs"><div class="btnab B" role="button" aria-label="Botão X">' + PICO_GLYPH.x + '</div><div class="btnab A" role="button" aria-label="Botão O">' + PICO_GLYPH.o + '</div>' +
+      '<div class="ctl abs"><div class="btnab B" role="button" aria-label="Botão O">' + PICO_GLYPH.o + '</div><div class="btnab A" role="button" aria-label="Botão X">' + PICO_GLYPH.x + '</div>' +
       '<div class="btnst" role="button" aria-label="Start (menu do PICO-8; alguns jogos usam para começar)"><span class="st-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="st-cap">START</span></div>' +
-      '<div class="btnab Bt" role="button" aria-label="Botão X turbo">' + PICO_GLYPH.x + '<sup>t</sup></div><div class="btnab At" role="button" aria-label="Botão O turbo">' + PICO_GLYPH.o + '<sup>t</sup></div></div></div>' +
+      '<div class="btnab Bt" role="button" aria-label="Botão O turbo">' + PICO_GLYPH.o + '<sup>t</sup></div><div class="btnab At" role="button" aria-label="Botão X turbo">' + PICO_GLYPH.x + '<sup>t</sup></div></div></div>' +
       '<div class="hm-scrim" data-pl="resume" aria-hidden="true"></div>' +
       '<div class="homemenu glass glass-thick" role="dialog" aria-modal="true" aria-label="Menu Home" data-mode="bottom"><div class="hm-grab" aria-hidden="true"></div>' +
       '<section class="hm-main"><div class="hm-a"><div class="hm-head"><div class="hm-cover" aria-hidden="true"></div><div class="hm-ti"><b id="hm-title"></b><span id="hm-sub"></span></div>' +
