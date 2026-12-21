@@ -41,8 +41,9 @@ FAKE_JS = r"""
     };
     tx.oncomplete=function(){db.close();};
   };
+  var atraso=+(localStorage.getItem('fake.atraso')||0),t0=Date.now();   // testes: jogo que demora a desenhar a 1a imagem
   function loop(){
-    if(window.__freeze){requestAnimationFrame(loop);return;}
+    if(window.__freeze||Date.now()-t0<atraso){requestAnimationFrame(loop);return;}
     var b=window.pico8_buttons[0];
     if(b&1)x-=2;if(b&2)x+=2;if(b&4)y-=2;if(b&8)y+=2;
     window.__x=x;window.__y=y;window.__b=b;

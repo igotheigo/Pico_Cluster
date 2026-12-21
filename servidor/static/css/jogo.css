@@ -33,3 +33,14 @@
 /* emulador do jogo com mais de 3 opcoes (varias versoes do PICO-8): grade de botoes, mesmo visual do controle segmentado */
 .seg.seg-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); width: 100%; border-radius: 20px; }
 .seg.seg-grade button { padding: 0 .5rem; white-space: nowrap; }
+
+/* Favoritar: favoritado fica amarelo (transicao suave) com a estrela cheia; responde no toque, antes do servidor confirmar */
+.btn.fav { --fav: #ffcc00; transition: transform 110ms var(--spring), background-color .45s ease, color .45s ease, box-shadow .45s ease; }
+html[data-theme="preto"] .btn.fav, html[data-theme="picocluster"] .btn.fav, html[data-theme="aurora"] .btn.fav { --fav: #ffd60a; }
+.btn.fav .fav-ic { width: 18px; height: 18px; flex: none; fill: transparent; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; transition: fill .45s ease; }
+.btn.fav[aria-pressed=true] { background: var(--fav); color: #1f1a00; box-shadow: 0 6px 20px -6px color-mix(in srgb, var(--fav) 70%, transparent); }
+.btn.fav[aria-pressed=true] .fav-ic { fill: currentColor; }
+.fav-lb { display: inline-grid; } .fav-lb > span { grid-area: 1 / 1; }
+.btn.fav[aria-pressed=true] .fav-a, .btn.fav:not([aria-pressed=true]) .fav-b { visibility: hidden; }
+.btn.fav.pop .fav-ic { animation: favpop .5s var(--spring); }
+@keyframes favpop { 0% { transform: scale(.55) rotate(-25deg); } 55% { transform: scale(1.12) rotate(4deg); } 100% { transform: none; } }

@@ -9,10 +9,15 @@
       toast = PC.toast;
 
   /* ---------- detalhe do jogo (sheet, arrastavel) ---------- */
+  /* botao Favoritar: estrela vazia; favoritado = amarelo com estrela cheia (pedido do Igor: o coracao vazio/cheio nao deixava claro) */
+  function favInner(on) {
+    return '<svg class="fav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>' +
+      '<span class="fav-lb"><span class="fav-a">Favoritar</span><span class="fav-b">Favorito</span></span>';   // as 2 palavras ocupam o mesmo lugar: o botao nao muda de largura
+  }
   function sheetHtml(g) {
     return '<div class="grab" aria-hidden="true"></div><div class="sheet-head"><img class="cover" alt="" src="/api/games/' + g.id + '/cover?v=' + (g.v || '') + '"><div class="stack"><div id="sh-name">' + nameHtml(g) + '</div>' +
       '<div class="muted small">Tempo jogado: <b>' + fmtTime(g.seconds) + '</b>' + (g.last_played ? ' · último: ' + fmtDate(g.last_played) : '') + '</div>' +
-      '<div class="actions"><button class="btn primary" data-play="' + g.id + '">Jogar</button><button class="btn" data-fav="' + g.id + '" aria-pressed="' + g.favorite + '">' + (g.favorite ? '★ Favorito' : '☆ Favoritar') + '</button><a class="btn" href="/api/games/' + g.id + '/download">Baixar</a>' + offBtn(g) + (S.user.is_admin ? '<button class="btn" data-rename="' + g.id + '">Renomear</button>' : '') + '</div></div></div>' +
+      '<div class="actions"><button class="btn primary" data-play="' + g.id + '">Jogar</button><button class="btn fav" data-fav="' + g.id + '" aria-pressed="' + g.favorite + '">' + favInner(g.favorite) + '</button><a class="btn" href="/api/games/' + g.id + '/download">Baixar</a>' + offBtn(g) + (S.user.is_admin ? '<button class="btn" data-rename="' + g.id + '">Renomear</button>' : '') + '</div></div></div>' +
       '<div class="stack" style="margin-top:1.2rem"><div><div class="eyebrow" style="margin-bottom:.4rem">Status</div><div class="seg" data-statusseg>' + STATUS.map(function (s) { return '<button data-status="' + s[0] + '" aria-pressed="' + (g.status === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div></div>' +
       '<div><div class="eyebrow" style="margin-bottom:.4rem">Emulador <span class="small">(da sua conta, só este jogo)</span></div><div class="seg' + (CORE_LIST.length > 3 ? ' seg-grade' : '') + '" data-coreseg role="group" aria-label="Emulador">' +
         CORE_LIST.map(function (c) { return '<button data-core="' + c[0] + '" aria-pressed="' + (PC.coreDe(g) === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>' +
@@ -168,5 +173,5 @@
   /* usado pelos outros arquivos */
   PC.applyRename = applyRename; PC.attachDrag = attachDrag; PC.closeSheet = closeSheet; PC.dismissSheet = dismissSheet; PC.nameHtml = nameHtml;
   PC.offToggle = offToggle; PC.offUpgrade = offUpgrade; PC.openSheet = openSheet; PC.renameForm = renameForm; PC.saveCompat = saveCompat;
-  PC.sheetColls = sheetColls; PC.sheetHtml = sheetHtml; PC.startPlay = startPlay;
+  PC.sheetColls = sheetColls; PC.sheetHtml = sheetHtml; PC.startPlay = startPlay; PC.favInner = favInner;
 })(window.PC = window.PC || {});

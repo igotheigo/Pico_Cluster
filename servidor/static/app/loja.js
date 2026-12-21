@@ -20,7 +20,7 @@
   }
   function storeCard(it) {
     var act = it.status === 'na_biblioteca'
-      ? '<button class="btn sm" data-play="' + esc(it.game_id) + '">Jogar</button>'
+      ? '<button class="btn sm" data-game="' + esc(it.game_id) + '">Ver jogo</button>'   /* abre a ficha (emulador, favoritar...), como na biblioteca */
       : '<button class="btn sm primary" data-install="' + esc(it.lid) + '">' + (it.status === 'atualizar' ? 'Atualizar' : 'Adicionar') + '</button>';
     return '<div class="scard glass" data-lid="' + esc(it.lid) + '">' +
       '<img class="thumb" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="' + esc(it.thumb) + '">' +

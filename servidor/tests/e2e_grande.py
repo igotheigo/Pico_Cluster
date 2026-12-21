@@ -204,5 +204,68 @@ with navegador() as (pw, br):
         check(larg <= vw[0], "Admin > Cartuchos pequenos cabe na largura do celular no tema %s (%d px)" % (tema, larg))
     cl.close()
 
+    # ---------- filtro de imagem com jogo que demora a carregar (bug: desligava o filtro com "nao deixa ler a imagem") ----------
+    cl = br.new_context(viewport={"width": 1280, "height": 800})
+    p = cl.new_page(); p.on("pageerror", lambda e: errors.append(str(e))); login(p, "igor", "segredo1")
+    p.evaluate("localStorage.setItem('pc.dev', JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('pc.dev') || '{}'), {filter: 'crt'}))); localStorage.setItem('fake.atraso', '7000')"); p.reload(); p.wait_for_selector(".nav")
+    gid1 = ADM.call("GET", "/api/games")["games"][0]["id"]
+    p.goto(URL + "/#/jogar/" + gid1); p.wait_for_selector("#player.on"); p.wait_for_timeout(3500)
+    cedo = p.evaluate("[PicoFilters.mode(), getComputedStyle(document.querySelector('canvas.fx')).display]")
+    check(cedo == ["crt", "none"], "jogo ainda sem imagem: filtro espera (camada escondida, jogo aparece por baixo) (%s)" % cedo)
+    p.wait_for_timeout(6500)
+    depois = p.evaluate("[PicoFilters.mode(), getComputedStyle(document.querySelector('canvas.fx')).display, document.querySelector('canvas.fx').width]")
+    toast = p.evaluate("(document.querySelector('#toast') || {}).textContent || ''")
+    check(depois[0] == "crt" and depois[1] == "block" and depois[2] > 256 and "não deixa ler" not in toast,
+          "jogo que demora 7 s: o filtro liga sozinho quando a imagem chega, sem aviso (%s, aviso: %s)" % (depois, toast))
+    p.goto(URL + "/#/biblioteca"); p.wait_for_selector("#gal .card"); p.wait_for_function("!PicoPlayer.on"); p.wait_for_timeout(2500)   # o 1o jogo termina de sair
+    # jogo que nunca desenha (ou nao deixa ler): desiste com o aviso, depois do tempo de espera (encurtado no teste)
+    p.evaluate("localStorage.setItem('fake.atraso', '999999'); window.__fxEspera = 2500; window.__avisos = []; const o = PicoPlayer.toast; PicoPlayer.toast = function (m) { window.__avisos.push(m); return o.apply(this, arguments); }")
+    gid2 = ADM.call("GET", "/api/games")["games"][1]["id"]   # outro jogo (o 1o ja jogado pergunta se quer continuar de onde parou)
+    p.goto(URL + "/#/jogar/" + gid2); p.wait_for_selector("#player.on"); p.wait_for_timeout(6000)
+    nunca = p.evaluate("[PicoFilters.mode(), window.__avisos.join(' | ')]")
+    check(nunca[0] == "none" and "não deixa ler" in nunca[1], "jogo sem imagem nenhuma: desliga o filtro e avisa (%s)" % nunca)
+    p.evaluate("localStorage.removeItem('fake.atraso')")
+    cl.close()
+
+    # ---------- Favoritar: amarelo na hora (antes do servidor), estrela cheia, volta se der erro ----------
+    for tema in ("preto", "branco", "1996"):
+        cl = br.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
+        p = cl.new_page(); p.on("pageerror", lambda e: errors.append(str(e))); login(p, "igor", "segredo1")
+        p.evaluate("fetch('/api/me/prefs',{method:'PUT',headers:{'X-PC':'1','Content-Type':'application/json'},body:JSON.stringify({theme:'%s'})})" % tema)
+        p.goto(URL + "/#/biblioteca"); p.reload(); p.wait_for_selector("#gal .card")
+        alvo = p.locator("#gal .card").nth(3); gfav = alvo.get_attribute("data-game"); alvo.click(); p.wait_for_selector("#sheet.on"); p.wait_for_timeout(500)
+        fb = p.locator("#sheet [data-fav]")
+        if fb.get_attribute("aria-pressed") == "true":
+            fb.click(); p.wait_for_timeout(800)
+        fb.locator("xpath=..").screenshot(path=str(SHOTS / ("79-favoritar-antes-%s.png" % tema)))
+        larg0 = fb.bounding_box()["width"]
+        lento = []
+        def segura(route):   # servidor lento: a resposta demora 1,5 s
+            lento.append(1); time.sleep(1.5); route.continue_()
+        p.route("**/api/games/%s/state" % gfav, segura)
+        logo = p.evaluate("() => { const b = document.querySelector('#sheet [data-fav]'); b.click(); return [b.getAttribute('aria-pressed'), b.innerText]; }")
+        check(logo[0] == "true" and logo[1].strip() == "Favorito", "Favoritar muda no mesmo instante do toque, antes do servidor responder (%s)" % tema)
+        p.wait_for_timeout(1800)
+        cor = p.evaluate("getComputedStyle(document.querySelector('#sheet [data-fav]')).backgroundColor")
+        rgb = [int(x) for x in cor[cor.index("(") + 1:cor.index(")")].split(",")[:3]]
+        check(rgb[0] > 200 and rgb[1] > 190 and rgb[2] < 80, "favoritado fica amarelo (%s: %s)" % (tema, cor))
+        check(p.evaluate("getComputedStyle(document.querySelector('#sheet [data-fav] .fav-ic')).fill") not in ("transparent", "none", "rgba(0, 0, 0, 0)"), "estrela cheia quando favoritado")
+        fb.locator("xpath=..").screenshot(path=str(SHOTS / ("79-favoritar-depois-%s.png" % tema)))
+        check(abs(fb.bounding_box()["width"] - larg0) < 1, "botao nao muda de largura ao favoritar (nada pula na tela) (%s)" % tema)
+        p.unroute("**/api/games/%s/state" % gfav)
+        fav_srv = [g for g in ADM.call("GET", "/api/games")["games"] if g["id"] == gfav]
+        check(p.evaluate("(id) => fetch('/api/games/' + id).then(r => r.json()).then(j => j.favorite)", gfav) is True, "servidor guardou o favorito")
+        # erro no servidor: volta como estava e avisa
+        def falha(route):
+            time.sleep(0.6); route.fulfill(status=500, content_type="application/json", body='{"error": "Falhou de mentira"}')
+        p.route("**/api/games/%s/state" % gfav, falha)
+        logo = p.evaluate("() => { const b = document.querySelector('#sheet [data-fav]'); b.click(); return b.getAttribute('aria-pressed'); }")   # no mesmo instante do toque
+        check(logo == "false", "desfavoritar tambem muda na hora")
+        p.wait_for_timeout(1200)
+        check(fb.get_attribute("aria-pressed") == "true" and "Falhou de mentira" in p.inner_text("#toast"), "erro no servidor: volta a favoritado e avisa (%s)" % tema)
+        p.unroute("**/api/games/%s/state" % gfav)
+        fb.click(); p.wait_for_timeout(600)   # deixa como estava
+        cl.close()
+
 check(not errors, "sem erros de JavaScript %s" % errors[:3])
 terminar()

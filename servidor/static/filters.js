@@ -243,21 +243,38 @@
     var P = window.PicoPlayer, f = P && P.frame;
     try { return f && f.contentDocument && f.contentDocument.getElementById('canvas'); } catch (e) { return null; }
   }
-  function blank(src) {   // a cada ~2 s confere se da para ler a imagem do jogo (nao fica tudo transparente)
+  function blank(src) {   // confere se da para ler a imagem do jogo: true = tudo transparente; 'erro' = o navegador nao deixa ler
     if (!F.probe) { F.probe = document.createElement('canvas'); F.probe.width = F.probe.height = 16; }
-    var cx = F.probe.getContext('2d'); cx.clearRect(0, 0, 16, 16);
-    try { cx.drawImage(src, 0, 0, 16, 16); } catch (e) { return true; }
-    var d = cx.getImageData(0, 0, 16, 16).data;
+    var cx = F.probe.getContext('2d'), d; cx.clearRect(0, 0, 16, 16);
+    try { cx.drawImage(src, 0, 0, 16, 16); d = cx.getImageData(0, 0, 16, 16).data; } catch (e) { return 'erro'; }
     for (var i = 3; i < d.length; i += 4) if (d[i] > 0) return false;
     return true;
   }
+  /* Bug que o Igor achou: jogo que demora a carregar (cartucho grande, rede lenta) fica com a tela vazia nos primeiros
+     segundos; o teste antigo achava que o jogo "nao deixava ler a imagem" e desligava o filtro. Agora o filtro so aparece
+     quando o jogo desenha a 1a imagem (ate la o jogo aparece normal por baixo) e so desiste depois de ESPERA sem imagem. */
+  var ESPERA = 25000;
   function frame() {
     F.raf = 0;
     if (F.mode === 'none') return;
     var gl = F.gl, src = source();
     if (src && src.width) {
       F.frames++;
-      if (F.frames % 120 === 0 && blank(src)) { F.blanks = (F.blanks || 0) + 1; if (F.blanks >= 2) return fail('Este jogo não deixa ler a imagem; filtro desligado.'); }
+      if (!F.seen) {                                   // ainda carregando: confere a cada ~0,5 s se o jogo ja desenhou
+        if (F.frames % 30 === 1) {
+          var b0 = blank(src), now = performance.now();
+          if (b0 === 'erro') return fail('Este jogo não deixa ler a imagem; filtro desligado.');
+          if (!b0) { F.seen = true; F.blanks = 0; F.cv.classList.add('on'); size(); }   // tamanho so agora: escondido o canvas mede 0
+          else if (!F.t0) F.t0 = now;
+          else if (now - F.t0 > (window.__fxEspera || ESPERA)) return fail('Este jogo não deixa ler a imagem; filtro desligado.');
+        }
+        if (!F.seen) { F.raf = requestAnimationFrame(frame); return; }
+      } else if (F.frames % 120 === 0) {               // ja rodando: 2 vezes seguidas sem imagem = desiste
+        var b1 = blank(src);
+        if (b1 === 'erro') return fail('Este jogo não deixa ler a imagem; filtro desligado.');
+        F.blanks = b1 ? (F.blanks || 0) + 1 : 0;
+        if (F.blanks >= 2) return fail('Este jogo não deixa ler a imagem; filtro desligado.');
+      }
       gl.bindTexture(gl.TEXTURE_2D, F.tex);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
@@ -338,14 +355,14 @@
   /** mode: 'none' | 'crt' | 'smooth' | 'lcd' | 'gb' | 'bloom' | 'lines' | 'xbr' | 'ntsc' */
   function set(mode, cv, onFail) {
     F.onFail = onFail || F.onFail;
-    cancelAnimationFrame(F.raf); F.raf = 0; F.frames = 0; F.blanks = 0;
+    cancelAnimationFrame(F.raf); F.raf = 0; F.frames = 0; F.blanks = 0; F.seen = false; F.t0 = 0;
     F.mode = mode || 'none';
     if (cv && !F.cv) {
       try { if (!init(cv)) { F.mode = 'none'; if (F.onFail) F.onFail('Este aparelho não tem WebGL; filtro desligado.'); return 'none'; } }
       catch (e) { F.mode = 'none'; if (F.onFail) F.onFail('Não consegui ligar o filtro (' + e.message + ').'); return 'none'; }
     }
     if (!F.cv) return F.mode;
-    F.cv.classList.toggle('on', F.mode !== 'none');
+    F.cv.classList.remove('on');   // aparece no 1o quadro com imagem do jogo (frame)
     F.cv.classList.toggle('smooth', F.mode === 'smooth');
     if (F.mode !== 'none') { size(); F.raf = requestAnimationFrame(frame); }
     return F.mode;

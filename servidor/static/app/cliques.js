@@ -10,6 +10,27 @@
       openUpload = PC.openUpload, padWizard = PC.padWizard, refreshPads = PC.refreshPads, renameForm = PC.renameForm, saveCompat = PC.saveCompat,
       savePref = PC.savePref, sheetColls = PC.sheetColls, sheetHtml = PC.sheetHtml, toast = PC.toast;
 
+  /* ---------- favoritar: muda NA HORA (amarelo com transicao) e o servidor confirma depois; se der erro, volta como estava ---------- */
+  var favQ = {};
+  function favPaint(g, anim) {
+    var b = document.querySelector('#sheet [data-fav="' + g.id + '"]');
+    if (b) {
+      b.setAttribute('aria-pressed', String(g.favorite)); b.innerHTML = PC.favInner(g.favorite);
+      if (anim && g.favorite) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+    }
+    var cd = document.querySelector('.card[data-game="' + g.id + '"]'); if (cd) cd.outerHTML = card(g);   // estrela no cartao da biblioteca
+  }
+  function favToggle(id) {
+    var g = gameById(id); if (!g) return;
+    var nv = !g.favorite; g.favorite = nv; favPaint(g, true);
+    favQ[id] = (favQ[id] || Promise.resolve()).then(function () {      // toques seguidos vao em ordem (o ultimo vale)
+      return api('/api/games/' + id + '/state', { method: 'PUT', body: { favorite: nv } });
+    }).catch(function (x) {
+      if (g.favorite === nv) { g.favorite = !nv; favPaint(g, false); }
+      toast(x.message);
+    });
+  }
+
   /* ---------- cliques (delegacao) ---------- */
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-go],[data-game],[data-play],[data-offline],[data-fav],[data-status],[data-core],[data-backups],[data-restore],[data-rename],[data-rencancel],[data-renauto],[data-upload],[data-coltoggle],[data-newcollfor],[data-colren],[data-coldel],[data-compat],[data-ucur],[data-ustore],[data-pick],[data-dev] button,[data-uadmin],[data-uactive],[data-upass],[data-padcfg],[data-padreset],[data-haptest],#scan,#clear,#out,[data-pl]');
@@ -19,7 +40,7 @@
     if (D.game && !t.closest('.player')) return go('#/jogo/' + D.game);
     if (D.play) return go('#/jogar/' + D.play);
     if (D.offline) return offToggle(D.offline);
-    if (D.fav) { var g = gameById(D.fav); api('/api/games/' + g.id + '/state', { method: 'PUT', body: { favorite: !g.favorite } }).then(function () { g.favorite = !g.favorite; $('#sheet').innerHTML = sheetHtml(g); attachDrag($('#sheet')); }).catch(function (x) { toast(x.message); }); return; }
+    if (D.fav) return favToggle(D.fav, t);
     if (D.core && (t.closest('[data-coreseg]') || D.coreuse)) {   // escolher o emulador (ou "Usar" da sugestao de compatibilidade)
       var gk = gameById(S.sheetId), prevCore = gk.core;
       gk.core = D.core; $('#sheet').innerHTML = sheetHtml(gk); attachDrag($('#sheet'));

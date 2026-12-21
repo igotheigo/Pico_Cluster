@@ -991,3 +991,23 @@ Pedido do Igor: Jogos e Busca eram quase a mesma tela; muitos filtros deixavam a
   Agora #page > .factive = .9rem da barra e 18 px ate a grade (igual a antiga fileira de chips).
 - Teste novo na parte "grande": espaco barra->pilula >= 12 px e pilula->grade >= 14 px nos 5 temas (medido 14 e 18).
 - Bloco 04a36fb: instalador 22 OK; tarball conferido (TODOS OK).
+
+### 2026-12-20 22:40 - Parte 1 de 2: favorito amarelo, Loja abre a ficha, filtro desligando sozinho
+Pedidos do Igor (parte 2 = musicas, depois).
+- **Favoritar**: botao com estrela; favoritado = amarelo (#ffcc00 / #ffd60a nos temas escuros; 1996 = amarelo afundado) com
+  transicao de .45 s e a estrela enche com um pulinho (some com Reduzir movimento). Muda NO TOQUE (antes do servidor);
+  toques seguidos vao em fila (o ultimo vale); erro no servidor = volta como estava e avisa. As duas palavras
+  (Favoritar/Favorito) ocupam o mesmo lugar: o botao nao muda de largura (antes os botoes pulavam de linha). A estrela do
+  cartao na biblioteca atualiza junto.
+- **Loja**: jogo que ja esta na biblioteca mostrava "Jogar" e abria o jogo direto; agora "Ver jogo" abre a ficha (emulador,
+  favoritar, status...). Fechar a ficha volta para a Loja.
+- **Filtro "nao deixa ler a imagem"**: causa achada: o teste antigo olhava a imagem do jogo a cada ~2 s e, se 2 vezes
+  vazia, desligava o filtro. Jogo que demora a carregar (cartucho grande, rede) fica vazio esses segundos -> desligava.
+  Agora: o filtro so aparece quando o jogo desenha a 1a imagem (ate la o jogo aparece normal por baixo), confere a cada
+  ~0,5 s, desiste so depois de 25 s sem imagem; rodando, 2 vazias SEGUIDAS (antes somava a partida inteira); erro de
+  leitura do navegador = desiste na hora. O tamanho da camada e medido quando ela aparece (escondida media 0).
+- Testes novos (parte "grande"): jogo de mentira que demora 7 s para desenhar (filtro espera e liga sozinho, sem aviso);
+  jogo que nunca desenha (desliga e avisa); favoritar na hora com servidor lento, amarelo, estrela cheia, largura igual,
+  erro do servidor volta; Loja "Ver jogo" abre a ficha. e2e 414 OK / 0 FALHA.
+- Observado no teste: sair de um jogo e abrir outro no mesmo instante (por endereco) pode fazer o 2o voltar para a ficha;
+  pela tela, com toques, nao acontece. Fica anotado.
