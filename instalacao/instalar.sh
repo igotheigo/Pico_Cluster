@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=932a94259f75c75d9da5d8a7bb4677f1c3754165
+REV=04a36fbcc2f49026308d40df5f7d644182d52e84
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
@@ -83,7 +83,7 @@ ff71680c968203f2ab7c2abf3bcb2f951e12019d358a1a4cc281b8001cfc7188  static/cores/B
 833ec99a369e10a77e586c7b067199d4e5007df396501851bfc6be804e8b184e  static/cores/retro8.wasm
 a9573b20a748d9dcb497a6c0982f54bd094f70a176d1285bebfa50e5a924cd1a  static/css/ajustes.css
 ef104c278eb03f51b6afef12df89fd67bc04ca563043caaa93a0f704162f5ce4  static/css/base.css
-beb3deeabf46fb0c1d88c61997089065b37a098b7602c057a4acbb644deac660  static/css/biblioteca.css
+e7a24e29316cfd39a9aa5d7ea39fe2f338d2ded5223c7035d3b0cca1d28f74b7  static/css/biblioteca.css
 2a6c386cd701f8922916e895f127893e75219b6e1b5f92c86b723b8627a97599  static/css/jogador.css
 12182e027f9ff513a566496f26c0d18f604a855d9018a75d5d9513c094577337  static/css/jogo.css
 1475bb8c608d6ec5ef780b5f1999cd5f0d247a0a34a71e3fff791be77c8acd71  static/css/loja.css

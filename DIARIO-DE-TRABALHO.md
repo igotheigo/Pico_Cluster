@@ -990,3 +990,4 @@ Pedido do Igor: Jogos e Busca eram quase a mesma tela; muitos filtros deixavam a
 - Causa: .factive tinha margem propria de .1rem, que tirava o espaco padrao da pagina (.page > * + * = 1.6rem).
   Agora #page > .factive = .9rem da barra e 18 px ate a grade (igual a antiga fileira de chips).
 - Teste novo na parte "grande": espaco barra->pilula >= 12 px e pilula->grade >= 14 px nos 5 temas (medido 14 e 18).
+- Bloco 04a36fb: instalador 22 OK; tarball conferido (TODOS OK).
