@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=1b03ce237b3edc7d64712d3ace929a21b909513d
+REV=aa096f84e21a79bef8f30f54a88589aa46cbbfb9
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
@@ -59,16 +59,16 @@ c9fc74c45430c014aca5f510be89501c3d125a6542b53ecd02b287bbd6576cb1  pc/saves.py
 c391d5db196a50e81b6ce7a9fdeba333ef3a9f44e61611abe7490c96f17ca591  requirements.txt
 bde271885171616e923ea225fe7ed051084a26466222a48ad7a37bd6ae032fd9  static/app/admin.js
 4785fe55ebcbd0241aaa08addcbb70406feb42aab0f7f1e98168c70f96ddec58  static/app/ajustes.js
-0f2a02619fffb56dba9e75410c12e5a703ee0fb3af2d0eb3e9927b8ed78af790  static/app/biblioteca.js
-a74dba2ca9a1631a895f6b81da713b07283821d348b614a36194addf5accfb85  static/app/casca.js
+6de95ddb825b7d3f4323fefe83949845c5011b0f344c93e4faae81e7de3d38da  static/app/biblioteca.js
+7e075a8678d7297465a08018d50fd818b03df58c9e2f4078adfca3b285850f30  static/app/casca.js
 cc47b52882bfa6e5d8ef2d7506fc4c031079708196dc930d00fedf215c2e3dcf  static/app/cenas.js
 d01dbefcae7b51f4c670511de64d72f7306145b423bb478a6b5ba0351fefc311  static/app/cliques.js
 3dd50ea8a9afc978c2d0bc17ec8d16b891b5fcff06ab2f5b150e87ce4853721f  static/app/inicio.js
-2fc58e63c774f69488980554b8ecf81ee5a9bea4f5022211d8f719758df8a2f1  static/app/jogo.js
+0ad1bb415f1466d7eb089442451335aa2c2835984aa88bfd0c31dc92ef96aa85  static/app/jogo.js
 5fd45316268f0323f2491f3106c7a0827deae5fd845ef9a567ff22da328afadb  static/app/loja.js
 27d55637a2bca9d16d9eb68fb05e82b89fc8134dc4faee7437ad5192f9306559  static/app/menu-home.js
 11ddbc1fdaa66522d1f49fb7039e4bf272c43cea382d71ecdbdbb1698ff1a25c  static/app/modo-tv.js
-a6dd41791f6c10ed532c5af088f1b062f99934cc810bfaf08674c5adad41b6eb  static/app/nucleo.js
+8644ad9011574a8674c87ca6bd9cd9c2bd5cf77349e4fb2f8e93d51eac125822  static/app/nucleo.js
 b3564bc6ba9493d483ac7290c2d0114fb68b7c9c0dc73e8ee100427d64f77b9c  static/awake.mp4
 5f02a2686bf765a25a2f1107c9171b288cb92a3d5a11c2b8eadee610f48015e0  static/awake.webm
 fa447b8a718c31b066396c74c3617deb0b08d79af3387ecb5da85089fff8b419  static/corehost.js
@@ -82,7 +82,7 @@ ff71680c968203f2ab7c2abf3bcb2f951e12019d358a1a4cc281b8001cfc7188  static/cores/B
 833ec99a369e10a77e586c7b067199d4e5007df396501851bfc6be804e8b184e  static/cores/retro8.wasm
 a9573b20a748d9dcb497a6c0982f54bd094f70a176d1285bebfa50e5a924cd1a  static/css/ajustes.css
 ef104c278eb03f51b6afef12df89fd67bc04ca563043caaa93a0f704162f5ce4  static/css/base.css
-d150b4def8fa1ec84c91e96fd98adaf59db55970c85d3f0280c0d3e55e99c729  static/css/biblioteca.css
+ba5fc11cd19c690dfd6e12d976a253436787d02034c31b6bfec3a9cdc7c1f28d  static/css/biblioteca.css
 2a6c386cd701f8922916e895f127893e75219b6e1b5f92c86b723b8627a97599  static/css/jogador.css
 12182e027f9ff513a566496f26c0d18f604a855d9018a75d5d9513c094577337  static/css/jogo.css
 1475bb8c608d6ec5ef780b5f1999cd5f0d247a0a34a71e3fff791be77c8acd71  static/css/loja.css

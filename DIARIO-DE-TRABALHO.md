@@ -954,3 +954,4 @@ apagar os cartuchos ruins.
   aba de onde foi aberta (S.backTo).
 - Testes: e2e 339 OK / 0 FALHA (parte "grande": sorteio, filtro, fechar, 5 temas, celular/PC, 44 px); retrato: so as 14
   telas de Busca mudaram (o botao novo), as outras 115 iguais. Conferido em preto, branco 390 px e 1996.
+- Bloco aa096f8: instalador 22 OK; tarball conferido (TODOS OK).
