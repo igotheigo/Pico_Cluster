@@ -985,3 +985,8 @@ Pedido do Igor: Jogos e Busca eram quase a mesma tela; muitos filtros deixavam a
   Modo TV com controle, reduzir transparencia/movimento; Loja e selo na aba Loja; usuario sem Loja com 4 abas).
   Retrato: diferencas so na barra de abas (Loja no lugar de Busca), Jogos/Favoritos (barra nova) e Loja.
 - Bloco 932a942: instalador 22 OK; tarball conferido (TODOS OK).
+
+### 2026-12-20 22:08 - Pilula do filtro colada na barra de busca (Igor mandou print)
+- Causa: .factive tinha margem propria de .1rem, que tirava o espaco padrao da pagina (.page > * + * = 1.6rem).
+  Agora #page > .factive = .9rem da barra e 18 px ate a grade (igual a antiga fileira de chips).
+- Teste novo na parte "grande": espaco barra->pilula >= 12 px e pilula->grade >= 14 px nos 5 temas (medido 14 e 18).

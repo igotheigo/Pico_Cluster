@@ -147,6 +147,10 @@ with navegador() as (pw, br):
         check(rows and min(rows) >= 44, "linhas do menu com 44 px ou mais (%s)" % tema)
         p.click("#fm [data-fback]"); p.wait_for_timeout(300); p.click("#fm [data-fclose]"); p.wait_for_selector("#fm", state="detached")
         p.screenshot(path=str(SHOTS / ("78-filtro-escolhido-%s-%dx%d.png" % (tema, vw[0], vw[1]))))
+        esp = p.evaluate("""() => { const r = s => document.querySelector(s).getBoundingClientRect();
+            const bar = Math.max(...[...document.querySelectorAll('.toolbar > *')].map(e => e.getBoundingClientRect().bottom));
+            return [Math.round(r('#factive .fpill').top - bar), Math.round(r('#gal').top - r('#factive .fpill').bottom)]; }""")
+        check(esp[0] >= 12 and esp[1] >= 14, "pilula do filtro com espaco da barra e da grade (%s: %s px)" % (tema, esp))
         sem_filtro(p)
         p.goto(URL + "/#/biblioteca"); p.wait_for_selector("#gal .grid .card")
         p.evaluate("window.scrollTo(0, document.body.scrollHeight)"); p.wait_for_timeout(300)
