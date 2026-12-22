@@ -1075,3 +1075,15 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
 - NAO testado rodando: este ambiente nao tem emulador Android (sem /dev/kvm). 1o teste de verdade = no celular do Igor.
 - Servidor 1.9.0 (o que o app usa): __pcBack e Ajustes > App Android.
 - Bloco 00ceb2d (1.9.0): instalador 22 OK; tarball conferido (TODOS OK).
+
+### 2026-12-21 22:10 - App Android 1.1 (3 problemas no print do Igor) + servidor 1.9.1
+- Faixa preta no topo: a janela nao entrava na area do furo da camera. Agora layoutInDisplayCutoutMode ALWAYS/SHORT_EDGES
+  e setDecorFitsSystemWindows(false); o app mede o furo e manda para a pagina (window.__pcInsets -> --safe-t/r/b/l), porque
+  a WebView nao preenche env(safe-area-inset-*). PicoApp.insets() para a 1a leitura.
+- Rolagem para o lado: o tamanho de texto do sistema aumentava as letras da WebView (botoes quebrando em 2 linhas, pagina
+  mais larga que a tela). setTextZoom(100), igual ao Chrome.
+- Barra de rolagem desenhada pela WebView: desligada (vertical e horizontal).
+- Testes: e2e Loja sem rolagem lateral (390/844/1280); app Android com furo (--safe-t 34.5px, deitado --safe-r). 470 OK.
+- build.sh: --replace-version (o aapt2 mantinha o versionCode do manifesto). APK 1.1 = versionCode 2.
+- Mi Box S (Android 9): proximo passo e a versao para TV (Android 7+, aparecer na tela inicial da TV, controle remoto,
+  instalar pelo Downloader).

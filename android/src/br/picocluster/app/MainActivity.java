@@ -16,6 +16,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
+import android.view.DisplayCutout;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -38,16 +39,37 @@ public class MainActivity extends Activity {
     WebView web;
     SharedPreferences prefs;
     ValueCallback<Uri[]> arquivoCb;
+    float[] borda = {0, 0, 0, 0};   // area do furo da camera/entalhe (topo, direita, baixo, esquerda), em px da pagina
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = getSharedPreferences("picocluster", MODE_PRIVATE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // usa a tela inteira, inclusive a faixa do furo da camera (Igor: "nao utiliza o topo do celular")
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        lp.layoutInDisplayCutoutMode = android.os.Build.VERSION.SDK_INT >= 30
+                ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        getWindow().setAttributes(lp);
         web = new WebView(this);
         web.setBackgroundColor(Color.rgb(11, 13, 26));
+        web.setVerticalScrollBarEnabled(false);              // sem barra de rolagem desenhada por cima
+        web.setHorizontalScrollBarEnabled(false);
         setContentView(web);
         telaCheia();
+        // a pagina precisa saber onde fica o furo da camera para nao por nada embaixo dele (--safe-t etc.)
+        web.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets in) {
+                DisplayCutout c = in.getDisplayCutout();
+                float d = getResources().getDisplayMetrics().density;
+                borda[0] = c == null ? 0 : c.getSafeInsetTop() / d;
+                borda[1] = c == null ? 0 : c.getSafeInsetRight() / d;
+                borda[2] = c == null ? 0 : c.getSafeInsetBottom() / d;
+                borda[3] = c == null ? 0 : c.getSafeInsetLeft() / d;
+                web.evaluateJavascript("window.__pcInsets&&__pcInsets(" + borda[0] + "," + borda[1] + "," + borda[2] + "," + borda[3] + ")", null);
+                return v.onApplyWindowInsets(in);
+            }
+        });
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -56,6 +78,7 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);      // musica dos cartuchos comeca sozinha
         s.setAllowFileAccess(true);                          // so para a tela de endereco (inicio.html)
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        s.setTextZoom(100);   // o tamanho do texto do sistema aumentava as letras e a pagina passava da largura (rolagem para o lado)
         s.setUserAgentString(s.getUserAgentString() + " PicoClusterApp/1.0");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
@@ -119,7 +142,7 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     void telaCheia() {
         if (android.os.Build.VERSION.SDK_INT >= 30) {
-            getWindow().setDecorFitsSystemWindows(true);
+            getWindow().setDecorFitsSystemWindows(false);
             WindowInsetsController c = getWindow().getInsetsController();
             if (c != null) {
                 c.hide(WindowInsets.Type.systemBars());
@@ -127,7 +150,8 @@ public class MainActivity extends Activity {
             }
         } else {   // Android 10: jeito antigo
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
-                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         }
     }
 
@@ -163,7 +187,8 @@ public class MainActivity extends Activity {
     /* o que a pagina pode pedir ao app (window.PicoApp) */
     class Ponte {
         @JavascriptInterface public String endereco() { return prefs.getString("url", ""); }
-        @JavascriptInterface public String versao() { return "1.0"; }
+        @JavascriptInterface public String versao() { return "1.1"; }
+        @JavascriptInterface public String insets() { return borda[0] + "," + borda[1] + "," + borda[2] + "," + borda[3]; }
         @JavascriptInterface public void salvar(String url) {
             String u = url == null ? "" : url.trim();
             while (u.endsWith("/")) u = u.substring(0, u.length() - 1);

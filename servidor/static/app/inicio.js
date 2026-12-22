@@ -104,7 +104,15 @@
     if (S.user && PC.route().name !== 'lobby') { PC.go('#/lobby'); return true; }
     return false;
   };
-  if (window.PicoApp) document.documentElement.classList.add('app-android');
+  if (window.PicoApp) {
+    document.documentElement.classList.add('app-android');
+    // a WebView do Android nao informa o furo da camera para o CSS (env(safe-area-inset-*) vem 0): o app manda
+    window.__pcInsets = function (t, r, b, l) {
+      var st = document.documentElement.style;
+      st.setProperty('--safe-t', t + 'px'); st.setProperty('--safe-r', r + 'px'); st.setProperty('--safe-b', b + 'px'); st.setProperty('--safe-l', l + 'px');
+    };
+    try { if (window.PicoApp.insets) window.__pcInsets.apply(null, String(window.PicoApp.insets()).split(',').map(Number)); } catch (e) { /* app 1.0 */ }
+  }
 
   /* usado pelos outros arquivos */
   PC.boot = boot;

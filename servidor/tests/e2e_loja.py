@@ -14,6 +14,7 @@ with navegador() as (pw, br):
         pl = cl.new_page(); pl.on("pageerror", lambda e: errors.append(str(e))); login(pl, "igor", "segredo1")
         pl.evaluate("fetch('/api/me/prefs',{method:'PUT',headers:{'X-PC':'1','Content-Type':'application/json'},body:JSON.stringify({theme:'%s'})})" % tema)
         pl.goto(URL + "/#/loja"); pl.reload(); pl.wait_for_selector("#loja .store-row .scard")
+        check(pl.evaluate("document.documentElement.scrollWidth") <= vw[0], "Loja sem rolagem para o lado (%dx%d)" % vw)
         pl.wait_for_timeout(700)
         pl.screenshot(path=str(SHOTS / ("30-loja-%s-%dx%d.png" % (tema, vw[0], vw[1]))))
         if tema != "preto":
@@ -61,6 +62,7 @@ with navegador() as (pw, br):
         check(pl.locator(".empty").count() == 0, "busca vazia volta para Melhores e Novos")
         pl.wait_for_selector("[data-kind=upd] [data-updone]", timeout=20000)
         check(pl.locator("[data-kind=upd] .scard").count() == 1 and "5 → 6" in pl.inner_text("[data-kind=upd]"), "lista de Atualizacoes mostra Driftmania 5 -> 6")
+        check(pl.evaluate("document.documentElement.scrollWidth") <= vw[0], "Loja com Atualizacoes sem rolagem para o lado (%dx%d)" % vw)
         check(pl.evaluate("getComputedStyle(document.querySelector('[data-kind=upd] .thumb')).imageRendering") in ("pixelated", "crisp-edges"), "capa da atualizacao nitida")
         pl.wait_for_timeout(400); pl.screenshot(path=str(SHOTS / "34-loja-atualizacoes.png"))
         pl.reload(); pl.wait_for_selector(".tab[data-go=loja] .tbadge", timeout=8000)
