@@ -85,7 +85,7 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        web.setDownloadListener((url, ua, disp, mime, len) -> {
+        web.setDownloadListener(new android.webkit.DownloadListener() { @Override public void onDownloadStart(String url, String ua, String disp, String mime, long len) {
             try {
                 DownloadManager.Request q = new DownloadManager.Request(Uri.parse(url));
                 String nome = URLUtil.guessFileName(url, disp, mime);
@@ -95,11 +95,11 @@ public class MainActivity extends Activity {
                 q.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
                 q.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, nome);
                 ((DownloadManager) getSystemService(DOWNLOAD_SERVICE)).enqueue(q);
-                Toast.makeText(this, "Baixando " + nome, Toast.LENGTH_SHORT).show();
+                Toast.makeText(MainActivity.this, "Baixando " + nome, Toast.LENGTH_SHORT).show();
             } catch (Exception e) {
-                Toast.makeText(this, "Não deu para baixar: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                Toast.makeText(MainActivity.this, "Não deu para baixar: " + e.getMessage(), Toast.LENGTH_LONG).show();
             }
-        });
+        } });   // sem lambda: o javac com o android.jar nao tem LambdaMetafactory
 
         if (b != null) web.restoreState(b);
         else abrir();
@@ -116,12 +116,18 @@ public class MainActivity extends Activity {
     }
 
     /* tela cheia: some a barra de status e a de navegacao; arrastar da borda mostra por um instante */
+    @SuppressWarnings("deprecation")
     void telaCheia() {
-        getWindow().setDecorFitsSystemWindows(true);
-        WindowInsetsController c = getWindow().getInsetsController();
-        if (c != null) {
-            c.hide(WindowInsets.Type.systemBars());
-            c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(true);
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c != null) {
+                c.hide(WindowInsets.Type.systemBars());
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        } else {   // Android 10: jeito antigo
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         }
     }
 
@@ -141,10 +147,12 @@ public class MainActivity extends Activity {
     /* Voltar: o PicoCluster fecha o que estiver aberto (window.__pcBack); se nao tinha nada, o app vai para o fundo */
     @Override
     public void onBackPressed() {
-        web.evaluateJavascript("(function(){try{return window.__pcBack?String(window.__pcBack()):'nao'}catch(e){return 'nao'}})()", r -> {
-            if (r != null && r.contains("true")) return;
-            if (web.getUrl() != null && web.getUrl().startsWith(INICIO) && !prefs.getString("url", "").isEmpty()) { abrir(); return; }
-            moveTaskToBack(true);
+        web.evaluateJavascript("(function(){try{return window.__pcBack?String(window.__pcBack()):'nao'}catch(e){return 'nao'}})()", new ValueCallback<String>() {
+            @Override public void onReceiveValue(String r) {
+                if (r != null && r.contains("true")) return;
+                if (web.getUrl() != null && web.getUrl().startsWith(INICIO) && !prefs.getString("url", "").isEmpty()) { abrir(); return; }
+                moveTaskToBack(true);
+            }
         });
     }
 
@@ -160,8 +168,8 @@ public class MainActivity extends Activity {
             String u = url == null ? "" : url.trim();
             while (u.endsWith("/")) u = u.substring(0, u.length() - 1);
             prefs.edit().putString("url", u + "/").apply();
-            runOnUiThread(() -> abrir());
+            runOnUiThread(new Runnable() { @Override public void run() { abrir(); } });
         }
-        @JavascriptInterface public void trocar() { runOnUiThread(() -> web.loadUrl(INICIO + "?trocar=1")); }
+        @JavascriptInterface public void trocar() { runOnUiThread(new Runnable() { @Override public void run() { web.loadUrl(INICIO + "?trocar=1"); } }); }
     }
 }

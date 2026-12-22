@@ -1,7 +1,7 @@
 #!/bin/bash
 # PicoCluster para Android - compila o APK so com as ferramentas do Android (sem Gradle, sem bibliotecas).
 # Uso: CHAVE=/caminho/picocluster.jks SENHA=... ./build.sh [versionCode] [versionName]
-# Baixa (1a vez) build-tools 34 e a plataforma android-34 de dl.google.com para $ANDROID_SDK (padrao ~/android-sdk).
+# Baixa (1a vez) build-tools 36.1 (o d8 do 34 quebra com classes internas do javac 21) e a plataforma android-34 de dl.google.com para $ANDROID_SDK (padrao ~/android-sdk).
 # A chave de assinatura NUNCA vai para o repositorio (o repositorio e publico).
 set -euo pipefail
 AQUI="$(cd "$(dirname "$0")" && pwd)"
@@ -26,9 +26,9 @@ PY
   local t; t=$(mktemp -d); curl -fsSL -o "$t/p.zip" "$url"; unzip -q "$t/p.zip" -d "$t/x"
   mkdir -p "$(dirname "$SDK/$2")"; mv "$t/x/"* "$SDK/$2"; rm -rf "$t"
 }
-baixa "build-tools;34.0.0" build-tools/34.0.0
+baixa "build-tools;36.1.0" build-tools/36.1.0
 baixa "platforms;android-34" platforms/android-34
-BT="$SDK/build-tools/34.0.0"; JAR="$SDK/platforms/android-34/android.jar"
+BT="$SDK/build-tools/36.1.0"; JAR="$SDK/platforms/android-34/android.jar"
 O="$AQUI/build"; rm -rf "$O"; mkdir -p "$O/gen" "$O/classes" "$O/dex"
 "$BT/aapt2" compile --dir "$AQUI/res" -o "$O/res.zip"
 "$BT/aapt2" link -o "$O/base.apk" -I "$JAR" --manifest "$AQUI/AndroidManifest.xml" -A "$AQUI/assets" --java "$O/gen" "$O/res.zip" \

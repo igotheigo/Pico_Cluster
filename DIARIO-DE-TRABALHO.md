@@ -1063,3 +1063,14 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
   56:9B:FE:5A:...:29:C0). Atualizacoes do APK precisam da mesma chave.
 - Testes: e2e contas_tv com window.PicoApp de mentira (Voltar em cada caso, Ajustes, Trocar). Teste do tema Candy com
   modo escuro forcado deixou de olhar 1 pixel exato (bolhas animadas) e passou a medir luminancia. e2e 464 OK / 0 FALHA.
+
+### 2026-12-21 21:35 - APK compilado (app Android 1.0) e servidor 1.9.0
+- Igor liberou dl.google.com. build.sh baixou build-tools e android-34. Problemas e solucoes:
+  - javac com o android.jar nao tem LambdaMetafactory: trocadas as lambdas por classes anonimas;
+  - d8 do build-tools 34 quebra (NullPointerException) com QUALQUER classe interna gerada pelo javac 21: trocado para o
+    build-tools 36.1 (d8 novo), que compila;
+  - setDecorFitsSystemWindows/getInsetsController so existem no Android 11+: Android 10 usa o jeito antigo.
+- APK: 32 KB, minSdk 29 (Android 10), targetSdk 34, assinatura v3 (apksigner verify OK). Conferido: icone adaptavel,
+  tela inicio.html, classes MainActivity/Ponte e o __pcBack dentro do dex.
+- NAO testado rodando: este ambiente nao tem emulador Android (sem /dev/kvm). 1o teste de verdade = no celular do Igor.
+- Servidor 1.9.0 (o que o app usa): __pcBack e Ajustes > App Android.
