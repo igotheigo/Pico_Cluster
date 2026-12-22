@@ -1101,3 +1101,4 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
 - Servidor: /app.apk (sem login, so pelo Tailscale) entrega o APK, para baixar na TV pelo app Downloader.
 - Testes: e2e TV 960x540 (foco com seta, proximo jogo, OK abre ficha, foco dentro da ficha, Voltar, barra de abas, OK na
   aba, campo de busca, Filtros) e PC sem efeito; pytest /app.apk. 481 OK / 0 FALHA. App nao testado rodando (sem emulador).
+- Bloco 5b8edae (1.10.0): instalador 22 OK; tarball conferido com o APK (TODOS OK).

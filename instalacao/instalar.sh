@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=3d39d54e97772c3ae292a4140953e525ef3d184b
+REV=5b8edae85a4dd9f711f24345b3da42c560a1c95d
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
@@ -49,7 +49,7 @@ afdf9da93b1e419b80ab36dad4eff3dc60fe1a52ea03bc0932f949f288d7e3ae  pc/banco.py
 9d288027653b7546e8468612e0e490ebebfca85461a0e4872887f8fda41d5b97  pc/biblioteca.py
 fcbcb7c2cf0e8b951d644abcefdcb172fa10f0e9fe823e859934b2ac9231319b  pc/comum.py
 b58146d84600e159acf049eafe6a8a77a3e6e7f1f103af8e9b3026364379a2f3  pc/contas.py
-187b9e04173f446b594984ffbe75d75baa6d6804f749c845ac991007b8103f18  pc/inicio.py
+3e880b4d06b3239c0559f37db9fb82839e4dd3582b1d4b3745c217366394849c  pc/inicio.py
 91ecb6a22dc229528ab140e5e849f24f181f5016351abfe637226a18c0f634bf  pc/jogar.py
 060fbe63276f732fa7a6460222c64bb1a5cca73ae43756e6151daf5ae72b43f7  pc/jogos.py
 0dba9ba1f6b4c6a68c6ef2a63aa4e5b0dde19855a081fb694b94431c736aaa92  pc/loja.py
@@ -57,6 +57,7 @@ b58146d84600e159acf049eafe6a8a77a3e6e7f1f103af8e9b3026364379a2f3  pc/contas.py
 d6cab580581bcd67cb3c65bc100fb4587b364bcbf879757ba37062aa76a2c43d  pc/pico8.py
 c9fc74c45430c014aca5f510be89501c3d125a6542b53ecd02b287bbd6576cb1  pc/saves.py
 c391d5db196a50e81b6ce7a9fdeba333ef3a9f44e61611abe7490c96f17ca591  requirements.txt
+ee47b9fdbe5c904afc79c0378f2d934cd00df84c8477b3e002d72bc9ac061e28  static/PicoCluster.apk
 bde271885171616e923ea225fe7ed051084a26466222a48ad7a37bd6ae032fd9  static/app/admin.js
 4e3f36c91ee6bfd1618bd57df1fd266f64372cb1762739da9a2eedfd373bc770  static/app/ajustes.js
 010d3911e3c90258853f081e93e373c91efdfe78b4247845d7daf2df33fb7001  static/app/biblioteca.js
@@ -68,7 +69,7 @@ b5f5bc5e443cff983f6e597dc125aafac89ab42aeb6db2ec4fc2b74cfa386b8c  static/app/ini
 d4ae683660c6702316665e34305d3af9d46c011747a08f8bb5ec0833c06dc6c0  static/app/jogo.js
 82e29715c82978f2869aaafea0151904685f11612e3dfd323f9ef3041e74acfa  static/app/loja.js
 5ddc54f66092c473f0863a9661454c95077350794f2749a81ae592f134c8aceb  static/app/menu-home.js
-925d9b44369fa425347ca6f84afed7ae47468642cc0d046336ca9dea767ce4ba  static/app/modo-tv.js
+c069254044bd515831ce67af1c64096c9cfab61b548ce3226f7f793b64ea193c  static/app/modo-tv.js
 1c9335c8ef0e033ddcea8940e0ceaa2188f8ad8e7cd92ab383e0f16d189de26f  static/app/nucleo.js
 b3564bc6ba9493d483ac7290c2d0114fb68b7c9c0dc73e8ee100427d64f77b9c  static/awake.mp4
 5f02a2686bf765a25a2f1107c9171b288cb92a3d5a11c2b8eadee610f48015e0  static/awake.webm
