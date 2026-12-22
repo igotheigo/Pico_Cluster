@@ -1074,3 +1074,4 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
   tela inicio.html, classes MainActivity/Ponte e o __pcBack dentro do dex.
 - NAO testado rodando: este ambiente nao tem emulador Android (sem /dev/kvm). 1o teste de verdade = no celular do Igor.
 - Servidor 1.9.0 (o que o app usa): __pcBack e Ajustes > App Android.
+- Bloco 00ceb2d (1.9.0): instalador 22 OK; tarball conferido (TODOS OK).
