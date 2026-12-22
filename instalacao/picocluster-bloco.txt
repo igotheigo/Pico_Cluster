@@ -1,7 +1,7 @@
 # PicoCluster - instala o servico na VM (porta 8097 no Tailscale). Cole tudo e de Enter.
 bash <<'INSTALAR'
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=00ceb2d09965af1df5b78ac0b4bb65a303abfb94
+REV=3d39d54e97772c3ae292a4140953e525ef3d184b
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
@@ -65,7 +65,7 @@ f74fc243667950ccf7ed6addaa473c19a8e620a07bc1973b05a7289c3798ea36  static/app/cas
 cc47b52882bfa6e5d8ef2d7506fc4c031079708196dc930d00fedf215c2e3dcf  static/app/cenas.js
 98013700714ef9ae11a3d88553da3588246cf9367ae75469c7dc8f62b87756d3  static/app/cliques.js
 97b6ed3a8c4a4621125fe0ef732992c0ccf2f445c4bbb9dfe72368adfaea76cf  static/app/filtros.js
-a62caa9b76cf651fa92067976bc706668dadcd3ac08a3d4147a4ee619ff42238  static/app/inicio.js
+b5f5bc5e443cff983f6e597dc125aafac89ab42aeb6db2ec4fc2b74cfa386b8c  static/app/inicio.js
 d4ae683660c6702316665e34305d3af9d46c011747a08f8bb5ec0833c06dc6c0  static/app/jogo.js
 82e29715c82978f2869aaafea0151904685f11612e3dfd323f9ef3041e74acfa  static/app/loja.js
 5ddc54f66092c473f0863a9661454c95077350794f2749a81ae592f134c8aceb  static/app/menu-home.js

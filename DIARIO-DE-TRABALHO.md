@@ -1087,3 +1087,4 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
 - build.sh: --replace-version (o aapt2 mantinha o versionCode do manifesto). APK 1.1 = versionCode 2.
 - Mi Box S (Android 9): proximo passo e a versao para TV (Android 7+, aparecer na tela inicial da TV, controle remoto,
   instalar pelo Downloader).
+- Bloco 3d39d54 (1.9.1): instalador 22 OK; tarball conferido (TODOS OK).
