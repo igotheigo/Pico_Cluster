@@ -1115,3 +1115,15 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
 - Teste do Modo TV: press() agora segura o botao ate o Modo TV ler (2 quadros) em vez de tempo fixo; 2 rodadas completas
   483 OK / 0 FALHA. Teste novo: na TV o jogo abre o som com folga e o AudioContext continua normal; no PC nao muda.
 - Bloco c8be94a (1.10.1): instalador 22 OK; tarball conferido (TODOS OK).
+
+## 2026-12-22 - 1.10.2: navegacao por controle refeita (REV f05389e)
+- Pedido do Igor: "a selecao fica pulando entre os menus em cima e as outras opcoes".
+- modo-tv.js: foco por zonas (abas, pagina, pilula da musica). Esquerda/direita so na mesma fileira; no fim da fileira
+  o foco fica parado. Cima/baixo: fileira mais perto na mesma coluna (lembra a coluna). So no topo/fim da pagina passa
+  para a zona vizinha (abas = aba atual; pagina = ultimo item onde estava; musica = botao de abrir o jogo). Ordem das
+  zonas pela tela (celular: abas embaixo, pilula em cima). Setinhas das fileiras (.rn) fora do caminho. B sem nada
+  aberto leva para a aba atual. A pilula (fora do #app) agora e alcancavel.
+- base.css: scroll-margin no foco do controle (nao fica atras das abas/pilula).
+- Testes novos em e2e_contas_tv (fim da fileira, coluna, barra antes das abas, voltar das abas, pilula, setinhas, B).
+  e2e completo 499 OK / 0 FALHA; pytest 134 OK; instalador 22 OK; tarball conferido (TODOS OK).
+- Sem APK novo (a mudanca e so no servidor).

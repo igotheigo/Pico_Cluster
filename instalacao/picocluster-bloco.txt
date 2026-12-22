@@ -1,7 +1,7 @@
 # PicoCluster - instala o servico na VM (porta 8097 no Tailscale). Cole tudo e de Enter.
 bash <<'INSTALAR'
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=c8be94a1586aa3a025095cd7a2a08fc28f063ca4
+REV=f05389e1f165aae19a482875826e19217123fbe6
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
@@ -70,7 +70,7 @@ b5f5bc5e443cff983f6e597dc125aafac89ab42aeb6db2ec4fc2b74cfa386b8c  static/app/ini
 d4ae683660c6702316665e34305d3af9d46c011747a08f8bb5ec0833c06dc6c0  static/app/jogo.js
 82e29715c82978f2869aaafea0151904685f11612e3dfd323f9ef3041e74acfa  static/app/loja.js
 5ddc54f66092c473f0863a9661454c95077350794f2749a81ae592f134c8aceb  static/app/menu-home.js
-c069254044bd515831ce67af1c64096c9cfab61b548ce3226f7f793b64ea193c  static/app/modo-tv.js
+19a7c0ea6f2416d0d4dbbcdf4aa83ecd56c17f95128ec17e0ba418cf1c430481  static/app/modo-tv.js
 1c9335c8ef0e033ddcea8940e0ceaa2188f8ad8e7cd92ab383e0f16d189de26f  static/app/nucleo.js
 b3564bc6ba9493d483ac7290c2d0114fb68b7c9c0dc73e8ee100427d64f77b9c  static/awake.mp4
 5f02a2686bf765a25a2f1107c9171b288cb92a3d5a11c2b8eadee610f48015e0  static/awake.webm
@@ -84,7 +84,7 @@ ff71680c968203f2ab7c2abf3bcb2f951e12019d358a1a4cc281b8001cfc7188  static/cores/B
 335a272d64d8bf9e9f06eb85538f040a8ffe4b1d5c83d881e8efd5eccaf30df4  static/cores/retro8.js
 833ec99a369e10a77e586c7b067199d4e5007df396501851bfc6be804e8b184e  static/cores/retro8.wasm
 a9573b20a748d9dcb497a6c0982f54bd094f70a176d1285bebfa50e5a924cd1a  static/css/ajustes.css
-f2a2209f36c423eec36fd83c55927299c47289c5a0ce643d2b94d4972898e45d  static/css/base.css
+7eb5b54a2baa2da15dac706fe942a8c0bde6b92e94b759f00ac8568384de7dba  static/css/base.css
 e7a24e29316cfd39a9aa5d7ea39fe2f338d2ded5223c7035d3b0cca1d28f74b7  static/css/biblioteca.css
 2a6c386cd701f8922916e895f127893e75219b6e1b5f92c86b723b8627a97599  static/css/jogador.css
 785075a07ab4c12f65e7b27bff0720edce30c10f2d4be590439b8749144ea827  static/css/jogo.css
