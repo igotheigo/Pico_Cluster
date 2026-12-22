@@ -173,7 +173,9 @@
     if (M.started || !M.enabled || !M.api) return;
     var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     M.started = true;
-    M.ctx = new AC(); M.gain = M.ctx.createGain(); M.gain.gain.value = 0; M.gain.connect(M.ctx.destination);
+    // musica de fundo nao precisa de resposta rapida: folga maior na saida (no TV box o som craquelava)
+    try { M.ctx = new AC({ latencyHint: 'playback' }); } catch (e) { M.ctx = new AC(); }
+    M.gain = M.ctx.createGain(); M.gain.gain.value = 0; M.gain.connect(M.ctx.destination);
     if (M.ctx.resume) M.ctx.resume();
     next();
   }

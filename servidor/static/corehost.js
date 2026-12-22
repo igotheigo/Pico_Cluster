@@ -59,10 +59,13 @@
   function startAudio() {
     if (A.ctx) { if (A.ctx.state === 'suspended') A.ctx.resume(); return; }
     var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    try { A.ctx = new AC({ sampleRate: A.src }); } catch (e) { A.ctx = new AC(); }
+    // TV box (app Android na TV): processador fraco, o som craquelava -> mais folga (buffer 4x maior e latencia de reproducao)
+    var tv = false; try { tv = !!(window.parent.PicoApp && window.parent.PicoApp.tv && window.parent.PicoApp.tv()); } catch (e) { /* ok */ }
+    var opt = tv ? { sampleRate: A.src, latencyHint: 'playback' } : { sampleRate: A.src };
+    try { A.ctx = new AC(opt); } catch (e) { A.ctx = new AC(); }
     A.rate = A.ctx.sampleRate;
     var frac = 0;
-    A.node = A.ctx.createScriptProcessor(1024, 0, 1);
+    A.node = A.ctx.createScriptProcessor(tv ? 4096 : 1024, 0, 1);
     A.node.onaudioprocess = function (ev) {
       var out = ev.outputBuffer.getChannelData(0), cap = A.buf.length, step = A.src / A.rate;
       for (var i = 0; i < out.length; i++) {

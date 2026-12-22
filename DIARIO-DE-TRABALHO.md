@@ -1102,3 +1102,15 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
 - Testes: e2e TV 960x540 (foco com seta, proximo jogo, OK abre ficha, foco dentro da ficha, Voltar, barra de abas, OK na
   aba, campo de busca, Filtros) e PC sem efeito; pytest /app.apk. 481 OK / 0 FALHA. App nao testado rodando (sem emulador).
 - Bloco 5b8edae (1.10.0): instalador 22 OK; tarball conferido com o APK (TODOS OK).
+
+### 2026-12-21 23:30 - Som craquelado na TV box (servidor 1.10.1, sem APK novo)
+- Igor: app na Mi Box S deu certo; o som esta "todo bugado, craquelado".
+- Causa provavel: processador fraco da TV box, a saida de som fica sem folga (buffer pequeno, pensado para resposta rapida).
+- Mudancas (so na TV: PicoApp.tv(); celular e PC iguais):
+  - PICO-8 oficial: o script injetado na pagina do jogo troca o AudioContext por um com latencyHint 'playback' (mais folga
+    na saida). O tamanho do ScriptProcessor do PICO-8 nao e mexido (o SDL do PICO-8 confere esse tamanho e quebraria).
+  - FAKE-08/Retro8 (corehost.js): latencyHint 'playback' e ScriptProcessor 4096 em vez de 1024.
+  - Musica de fundo (music.js): latencyHint 'playback' sempre (musica nao precisa de resposta rapida).
+- Sem como ouvir aqui: depende do teste do Igor. Se continuar: testar com filtro de imagem desligado e com outro emulador.
+- Teste do Modo TV: press() agora segura o botao ate o Modo TV ler (2 quadros) em vez de tempo fixo; 2 rodadas completas
+  483 OK / 0 FALHA. Teste novo: na TV o jogo abre o som com folga e o AudioContext continua normal; no PC nao muda.

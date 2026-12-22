@@ -36,9 +36,13 @@ with navegador() as (pw, br):
     login(pt, "igor", "segredo1")
     pt.goto(URL + "/#/biblioteca"); pt.wait_for_selector(".grid .card"); pt.wait_for_timeout(300)
     pt.evaluate("window.__nav.start()")
-    def press(*ks, hold=170):   # 170 ms: com o navegador de teste ocupado um quadro pode passar de 90 ms
-        pt.evaluate("ks => ks.forEach(k => window.__gp.b[k] = true)", list(ks)); pt.wait_for_timeout(hold)
-        pt.evaluate("ks => ks.forEach(k => window.__gp.b[k] = false)", list(ks)); pt.wait_for_timeout(130)
+    def press(*ks, hold=170):
+        # segura ate o Modo TV ler o controle (ele le a cada quadro): espera 2 quadros com o botao apertado e 2 depois de
+        # soltar, alem do tempo minimo. Com as 8 partes rodando juntas um quadro passava de 170 ms e o toque se perdia.
+        pt.evaluate("""async ([ks, hold]) => {
+            const q = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+            ks.forEach(k => window.__gp.b[k] = true); await q(); await new Promise(r => setTimeout(r, hold)); await q();
+            ks.forEach(k => window.__gp.b[k] = false); await q(); await new Promise(r => setTimeout(r, 60)); }""", [list(ks), hold])
     act = lambda: pt.evaluate("(document.activeElement.dataset.game || document.activeElement.dataset.go || document.activeElement.textContent || '').trim().slice(0, 30)")
     press(13); a0 = act()
     press(15); a1 = act()
@@ -284,11 +288,21 @@ with navegador() as (pw, br):
     pv.keyboard.press("ArrowDown"); pv.wait_for_timeout(200)
     check(pv.evaluate("!!document.activeElement.closest('#fm')"), "TV: Filtros abre com OK e o foco anda dentro do menu")
     pv.evaluate("window.__pcBack()"); pv.wait_for_selector("#fm", state="detached")
+    # som no TV box: o jogo cria o AudioContext com folga maior (latencyHint 'playback') - antes craquelava na Mi Box S
+    pv.goto(URL + "/#/biblioteca"); pv.wait_for_selector(".grid .card"); pv.locator(".card", has_text="Dank Tomb").click(); pv.wait_for_selector("#sheet.on"); pv.click("#sheet [data-play]")
+    pv.wait_for_selector("#player.on"); pv.wait_for_timeout(1500)
+    fr = [f for f in pv.frames if f != pv.main_frame][0]
+    au = fr.evaluate("(() => { const c = new AudioContext(); const r = [window.__pcAudioTV || 0, c instanceof AudioContext, typeof c.createGain]; c.close(); return r; })()")
+    check(au == [1, True, "function"], "TV: o jogo abre o som com folga maior e o AudioContext continua normal (%s)" % au)
+    pv.evaluate("window.__pcBack()"); pv.wait_for_timeout(300)
     cv.close()
     # fora do app (navegador do PC): as setas continuam rolando a pagina, sem foco de TV
     cp2 = br.new_context(viewport={"width": 1280, "height": 800}); pp = cp2.new_page(); login(pp, "igor", "segredo1")
     pp.goto(URL + "/#/biblioteca"); pp.wait_for_selector(".grid .card"); pp.keyboard.press("ArrowDown"); pp.wait_for_timeout(200)
     check(not pp.evaluate("document.documentElement.classList.contains('padnav')"), "PC no navegador: setas nao viram controle de TV")
+    pp.locator(".card", has_text="Dank Tomb").click(); pp.wait_for_selector("#sheet.on"); pp.click("#sheet [data-play]"); pp.wait_for_selector("#player.on"); pp.wait_for_timeout(1500)
+    fr2 = [f for f in pp.frames if f != pp.main_frame][0]
+    check(fr2.evaluate("window.__pcAudioTV || 0") == 0, "PC no navegador: o som do jogo nao muda")
     cp2.close()
     check(not [e for e in errors if "favicon" not in e], "sem erros de JS no console (%s)" % [e for e in errors][:3])
 terminar()
