@@ -32,10 +32,10 @@ BT="$SDK/build-tools/36.1.0"; JAR="$SDK/platforms/android-34/android.jar"
 O="$AQUI/build"; rm -rf "$O"; mkdir -p "$O/gen" "$O/classes" "$O/dex"
 "$BT/aapt2" compile --dir "$AQUI/res" -o "$O/res.zip"
 "$BT/aapt2" link -o "$O/base.apk" -I "$JAR" --manifest "$AQUI/AndroidManifest.xml" -A "$AQUI/assets" --java "$O/gen" "$O/res.zip" \
-  --min-sdk-version 29 --target-sdk-version 34 --version-code "$VC" --version-name "$VN" --replace-version
+  --min-sdk-version 24 --target-sdk-version 34 --version-code "$VC" --version-name "$VN" --replace-version
 javac -nowarn -source 8 -target 8 -bootclasspath "$JAR" -d "$O/classes" $(find "$AQUI/src" "$O/gen" -name '*.java') 2>&1 | grep -v "^warning\|^Note\|^1 warning\|bootstrap" || true
 [ -n "$(find "$O/classes" -name '*.class')" ] || { echo "ERRO: javac nao gerou classes"; exit 1; }
-"$BT/d8" --min-api 29 --release --lib "$JAR" --output "$O/dex" $(find "$O/classes" -name '*.class')
+"$BT/d8" --min-api 24 --release --lib "$JAR" --output "$O/dex" $(find "$O/classes" -name '*.class')
 (cd "$O/dex" && zip -q -u "$O/base.apk" classes.dex)
 "$BT/zipalign" -p -f 4 "$O/base.apk" "$O/alinhado.apk"
 "$BT/apksigner" sign --ks "$CHAVE" --ks-pass "pass:$SENHA" --out "$O/PicoCluster.apk" "$O/alinhado.apk"

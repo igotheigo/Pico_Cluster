@@ -1088,3 +1088,16 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
 - Mi Box S (Android 9): proximo passo e a versao para TV (Android 7+, aparecer na tela inicial da TV, controle remoto,
   instalar pelo Downloader).
 - Bloco 3d39d54 (1.9.1): instalador 22 OK; tarball conferido (TODOS OK).
+
+### 2026-12-21 22:50 - Versao para TV (Mi Box S, Android 9): app Android 1.2 + servidor 1.10.0
+- Igor confirmou que o app 1.1 no celular funcionou.
+- APK 1.2 (versionCode 3), o mesmo para celular e TV: minSdk 24 (Android 7+; a Mi Box S e Android 9), assinatura v2+v3;
+  LEANBACK_LAUNCHER + banner 320x180 (aparece na tela inicial do Android TV); touchscreen/leanback/gamepad nao exigidos;
+  coisas do Android 9+/11+ (furo da camera, tela cheia nova) numa classe separada que o Android antigo nem carrega;
+  Baixar no Android 9 sem permissao cai na pasta do app. PicoApp.tv().
+- Controle remoto (modo-tv.js, so dentro do app): setas movem o foco como o direcional do Modo TV, OK abre (caixas de
+  marcar tambem), no campo de busca esquerda/direita andam no texto, Voltar pelo app. No jogo as setas sao do jogo; para
+  jogar na TV, controle Bluetooth (o remoto so tem o OK).
+- Servidor: /app.apk (sem login, so pelo Tailscale) entrega o APK, para baixar na TV pelo app Downloader.
+- Testes: e2e TV 960x540 (foco com seta, proximo jogo, OK abre ficha, foco dentro da ficha, Voltar, barra de abas, OK na
+  aba, campo de busca, Filtros) e PC sem efeito; pytest /app.apk. 481 OK / 0 FALHA. App nao testado rodando (sem emulador).

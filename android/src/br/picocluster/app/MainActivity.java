@@ -47,10 +47,7 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("picocluster", MODE_PRIVATE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         // usa a tela inteira, inclusive a faixa do furo da camera (Igor: "nao utiliza o topo do celular")
-        WindowManager.LayoutParams lp = getWindow().getAttributes();
-        lp.layoutInDisplayCutoutMode = android.os.Build.VERSION.SDK_INT >= 30
-                ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-        getWindow().setAttributes(lp);
+        if (android.os.Build.VERSION.SDK_INT >= 28) Novo.furo(this);   // Android 9+: tem furo/entalhe de camera
         web = new WebView(this);
         web.setBackgroundColor(Color.rgb(11, 13, 26));
         web.setVerticalScrollBarEnabled(false);              // sem barra de rolagem desenhada por cima
@@ -60,12 +57,7 @@ public class MainActivity extends Activity {
         // a pagina precisa saber onde fica o furo da camera para nao por nada embaixo dele (--safe-t etc.)
         web.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets in) {
-                DisplayCutout c = in.getDisplayCutout();
-                float d = getResources().getDisplayMetrics().density;
-                borda[0] = c == null ? 0 : c.getSafeInsetTop() / d;
-                borda[1] = c == null ? 0 : c.getSafeInsetRight() / d;
-                borda[2] = c == null ? 0 : c.getSafeInsetBottom() / d;
-                borda[3] = c == null ? 0 : c.getSafeInsetLeft() / d;
+                if (android.os.Build.VERSION.SDK_INT >= 28) Novo.borda(in, getResources().getDisplayMetrics().density, borda);
                 web.evaluateJavascript("window.__pcInsets&&__pcInsets(" + borda[0] + "," + borda[1] + "," + borda[2] + "," + borda[3] + ")", null);
                 return v.onApplyWindowInsets(in);
             }
@@ -116,7 +108,8 @@ public class MainActivity extends Activity {
                 q.addRequestHeader("User-Agent", ua);
                 q.setTitle(nome);
                 q.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-                q.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, nome);
+                try { q.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, nome); }
+                catch (Exception e) { q.setDestinationInExternalFilesDir(MainActivity.this, Environment.DIRECTORY_DOWNLOADS, nome); }   // Android antigo sem permissao
                 ((DownloadManager) getSystemService(DOWNLOAD_SERVICE)).enqueue(q);
                 Toast.makeText(MainActivity.this, "Baixando " + nome, Toast.LENGTH_SHORT).show();
             } catch (Exception e) {
@@ -142,13 +135,8 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     void telaCheia() {
         if (android.os.Build.VERSION.SDK_INT >= 30) {
-            getWindow().setDecorFitsSystemWindows(false);
-            WindowInsetsController c = getWindow().getInsetsController();
-            if (c != null) {
-                c.hide(WindowInsets.Type.systemBars());
-                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-            }
-        } else {   // Android 10: jeito antigo
+            Novo.telaCheia30(this);
+        } else {   // Android 7 a 10: jeito antigo
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
                     | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                     | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
@@ -187,7 +175,8 @@ public class MainActivity extends Activity {
     /* o que a pagina pode pedir ao app (window.PicoApp) */
     class Ponte {
         @JavascriptInterface public String endereco() { return prefs.getString("url", ""); }
-        @JavascriptInterface public String versao() { return "1.1"; }
+        @JavascriptInterface public String versao() { return "1.2"; }
+        @JavascriptInterface public boolean tv() { return getPackageManager().hasSystemFeature("android.software.leanback"); }
         @JavascriptInterface public String insets() { return borda[0] + "," + borda[1] + "," + borda[2] + "," + borda[3]; }
         @JavascriptInterface public void salvar(String url) {
             String u = url == null ? "" : url.trim();
@@ -196,5 +185,30 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() { @Override public void run() { abrir(); } });
         }
         @JavascriptInterface public void trocar() { runOnUiThread(new Runnable() { @Override public void run() { web.loadUrl(INICIO + "?trocar=1"); } }); }
+    }
+
+    /* coisas que so existem no Android 9+ / 11+: ficam aqui para o Android 7 nem carregar */
+    static class Novo {
+        static void furo(Activity a) {
+            WindowManager.LayoutParams lp = a.getWindow().getAttributes();
+            lp.layoutInDisplayCutoutMode = android.os.Build.VERSION.SDK_INT >= 30
+                    ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            a.getWindow().setAttributes(lp);
+        }
+        static void borda(WindowInsets in, float d, float[] b) {
+            DisplayCutout c = in.getDisplayCutout();
+            b[0] = c == null ? 0 : c.getSafeInsetTop() / d;
+            b[1] = c == null ? 0 : c.getSafeInsetRight() / d;
+            b[2] = c == null ? 0 : c.getSafeInsetBottom() / d;
+            b[3] = c == null ? 0 : c.getSafeInsetLeft() / d;
+        }
+        static void telaCheia30(Activity a) {
+            a.getWindow().setDecorFitsSystemWindows(false);
+            WindowInsetsController c = a.getWindow().getInsetsController();
+            if (c != null) {
+                c.hide(WindowInsets.Type.systemBars());
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        }
     }
 }

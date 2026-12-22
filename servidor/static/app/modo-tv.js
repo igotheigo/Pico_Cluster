@@ -103,6 +103,27 @@
     Nav.raf = requestAnimationFrame(navLoop);
   }
   function navStart() { if (!Nav.raf) Nav.raf = requestAnimationFrame(navLoop); }
+
+  /* Controle remoto da TV (app Android na TV box): as setas movem o foco como o direcional do controle e o OK (Enter)
+     abre; o Voltar do remoto chega pelo app (window.__pcBack). So no app: no PC as setas continuam rolando a pagina.
+     No jogo as setas sao do jogo (o PICO-8 recebe direto). */
+  var REMOTO = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+  document.addEventListener('keydown', function (e) {
+    if (!document.documentElement.classList.contains('app-android') || window.__padWizard) return;
+    var P = window.PicoPlayer;
+    if (P.on && !$('#player .homemenu.on') && !document.querySelector('.modal')) return;
+    var t = e.target, texto = t && t.matches && t.matches('input:not([type]), input[type=text], input[type=search], input[type=url], input[type=password], textarea');
+    var d = REMOTO[e.key];
+    if (d) {
+      if (texto && (d === 'left' || d === 'right')) return;   // dentro do campo de texto: anda o cursor
+      e.preventDefault(); navMove(d); document.documentElement.classList.add('padnav'); return;
+    }
+    if (e.key === 'Enter' && !texto) {
+      var el = document.activeElement;
+      if (!el || el === document.body) { e.preventDefault(); navMove('down'); document.documentElement.classList.add('padnav'); return; }
+      if (el.matches('input[type=checkbox], input[type=radio], label.drop')) { e.preventDefault(); el.click(); }   // botao de verdade ja abre sozinho com Enter
+    }
+  }, true);
   window.addEventListener('gamepadconnected', navStart);
   ['pointerdown', 'mousemove', 'wheel'].forEach(function (ev) { document.addEventListener(ev, function (e) { if (e.type !== 'mousemove' || Math.abs(e.movementX) + Math.abs(e.movementY) > 2) document.documentElement.classList.remove('padnav'); }, { passive: true }); });
   window.__nav = { start: navStart };

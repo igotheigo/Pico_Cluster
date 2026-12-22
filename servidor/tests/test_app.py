@@ -1449,3 +1449,11 @@ def test_musica_todas_do_cartucho_sorteio_e_repeticao(env):
     assert c.put("/api/me/prefs", json={"music_repeat": 0}, headers=H).get_json()["music_repeat"] == 0
     for bad in (4, -1, "2", 99):
         assert c.put("/api/me/prefs", json={"music_repeat": bad}, headers=H).status_code == 400
+
+
+def test_apk_do_app_android(env):
+    """/app.apk: endereco curto para o Downloader da TV box; sem login."""
+    app, c, _ = env
+    r = app.test_client().get("/app.apk")
+    assert r.status_code == 200 and r.mimetype == "application/vnd.android.package-archive"
+    assert "PicoCluster.apk" in r.headers["Content-Disposition"] and r.data[:2] == b"PK"

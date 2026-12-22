@@ -74,3 +74,13 @@ python tests/compara_retrato.py antes.json depois.json
 python tests/ordem_css.py antigo.css css/base.css css/...   # se reordenar CSS: pares de regras que trocaram de ordem
 ```
 O retrato guarda 129 telas (7 temas, celular em pe/deitado e PC, menu Home, turbo...) com o estilo calculado de cada elemento.
+
+## App Android (`android/`)
+Casca simples (WebView) que abre o servidor em tela cheia, no celular e na TV (Android 7+, aparece na tela inicial do
+Android TV). Sem Gradle e sem bibliotecas: `CHAVE=... SENHA=... ./build.sh <versionCode> <versionName>` baixa as
+ferramentas de dl.google.com e gera `build/PicoCluster.apk`. A chave de assinatura NAO fica no repositorio (copia no
+Projeto: pico8/apk-chave-assinatura.txt). O APK pronto vai em `servidor/static/PicoCluster.apk` e o servidor entrega em
+`/app.apk` (para o Downloader da TV). A pagina conversa com o app por `window.PicoApp` (endereco, trocar, insets, tv) e
+o app chama `window.__pcBack()` (Voltar) e `window.__pcInsets()` (furo da camera). Controle remoto: setas/OK em
+`modo-tv.js` (so dentro do app).
+

@@ -26,6 +26,16 @@ def registrar(ctx):
         r.headers["Cache-Control"] = "no-cache"
         return r
 
+    # app Android (pasta android/ do projeto): endereco curto para baixar na TV box pelo app Downloader. Sem login: o APK
+    # e so a "casca" que abre o servidor (nada do PICO-8 nem da conta), e o servidor so e visto pelo Tailscale.
+    @app.get("/app.apk")
+    def app_apk():
+        p = HERE / "static" / "PicoCluster.apk"
+        if not p.is_file():
+            abort(404)
+        return send_file(p, mimetype="application/vnd.android.package-archive", as_attachment=True,
+                         download_name="PicoCluster.apk", max_age=0)
+
     @app.get("/static/<path:name>")
     def static_files(name):
         if name.endswith(".wasm"):   # o navegador so compila WebAssembly em streaming com o tipo certo
