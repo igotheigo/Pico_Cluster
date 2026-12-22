@@ -33,7 +33,7 @@
 
   /* ---------- cliques (delegacao) ---------- */
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-go],[data-game],[data-play],[data-offline],[data-fav],[data-status],[data-core],[data-backups],[data-restore],[data-rename],[data-rencancel],[data-renauto],[data-upload],[data-coltoggle],[data-newcollfor],[data-colren],[data-coldel],[data-compat],[data-ucur],[data-ustore],[data-pick],[data-dev] button,[data-mrep],[data-appserver],[data-uadmin],[data-uactive],[data-upass],[data-padcfg],[data-padreset],[data-haptest],#scan,#clear,#out,[data-pl]');
+    var t = e.target.closest('[data-go],[data-game],[data-play],[data-offline],[data-fav],[data-status],[data-core],[data-backups],[data-restore],[data-rename],[data-rencancel],[data-renauto],[data-upload],[data-coltoggle],[data-newcollfor],[data-colren],[data-coldel],[data-compat],[data-ucur],[data-ustore],[data-pick],[data-dev] button,[data-mrep],[data-appserver],[data-uadmin],[data-uactive],[data-upass],[data-padcfg],[data-padtest],[data-padreset],[data-haptest],#scan,#clear,#out,[data-pl]');
     if (!t) return;
     var D = t.dataset, P = window.PicoPlayer;
     if (D.go) return go('#/' + D.go);
@@ -73,6 +73,7 @@
       return;
     }
     if (D.padcfg !== undefined) return padWizard(+D.padcfg);
+    if (D.padtest !== undefined) return PC.padTest(+D.padtest);
     if (D.padreset !== undefined) { var gr0 = gpByIndex(+D.padreset); if (gr0) { window.PicoPads.saveMap(gr0.id, null); toast('Botões de volta ao padrão.'); } return refreshPads(); }
     if (D.compat) { var gq = gameById(S.sheetId), nt = $('#compat-note'); return saveCompat(gq, D.compat, D.compat === 'nao_testado' ? '' : (nt ? nt.value : '')).then(function () { toast(COMPAT[D.compat][0] + ' ' + COMPAT[D.compat][1]); }); }
     if (D.ustore) return api('/api/admin/users/' + D.ustore, { method: 'PATCH', body: { store: D.v === '1' } }).then(function () { onRoute(); }).catch(function (x) { toast(x.message); });

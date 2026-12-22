@@ -17,6 +17,8 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
 import android.view.DisplayCutout;
+import android.view.InputDevice;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -156,6 +158,21 @@ public class MainActivity extends Activity {
         super.onActivityResult(req, res, data);
     }
 
+    /* Teclas do controle: repassa cada uma para a pagina (window.__pcNKey) e segue o caminho normal. Na TV box alguns botoes
+       (Start, Select, L/R) nao chegavam pelo navegador (Gamepad API); assim a pagina ve tudo o que o Android ve. So observa:
+       nao consome nada. Teclas do controle remoto (sem ser controle de jogo) nao passam por aqui. */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        int fonte = e.getSource(), c = e.getKeyCode(), a = e.getAction();
+        boolean doControle = KeyEvent.isGamepadButton(c) || (fonte & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+                || (fonte & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+        if (web != null && doControle && e.getRepeatCount() == 0 && (a == KeyEvent.ACTION_DOWN || a == KeyEvent.ACTION_UP)) {
+            String nome = KeyEvent.keyCodeToString(c).replaceAll("[^A-Z0-9_]", "");
+            web.evaluateJavascript("window.__pcNKey&&window.__pcNKey(" + c + "," + (a == KeyEvent.ACTION_DOWN ? 1 : 0) + ",'" + nome + "')", null);
+        }
+        return super.dispatchKeyEvent(e);
+    }
+
     /* Voltar: o PicoCluster fecha o que estiver aberto (window.__pcBack); se nao tinha nada, o app vai para o fundo */
     @Override
     public void onBackPressed() {
@@ -175,7 +192,7 @@ public class MainActivity extends Activity {
     /* o que a pagina pode pedir ao app (window.PicoApp) */
     class Ponte {
         @JavascriptInterface public String endereco() { return prefs.getString("url", ""); }
-        @JavascriptInterface public String versao() { return "1.2"; }
+        @JavascriptInterface public String versao() { return "1.3"; }
         @JavascriptInterface public boolean tv() { return getPackageManager().hasSystemFeature("android.software.leanback"); }
         @JavascriptInterface public String insets() { return borda[0] + "," + borda[1] + "," + borda[2] + "," + borda[3]; }
         @JavascriptInterface public void salvar(String url) {

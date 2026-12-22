@@ -30,3 +30,15 @@
 .list .li.peq-ex { justify-content: flex-start; gap: .4rem; }
 .peq-ex .pill { max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .peq-spin.spin { display: inline-block; vertical-align: -3px; width: 14px; height: 14px; margin: 0 .5rem 0 0; border-width: 2px; }
+/* Testar controle: cada botao acende na hora em que chega (APPLE.md: feedback instantaneo) */
+.pt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+.pt-b { position: relative; display: grid; place-items: center; height: 40px; border-radius: 10px; font-weight: 700; font-size: .85rem;
+  background: var(--fill); border: 1px solid var(--edge); transition: background .12s, color .12s, transform .12s var(--spring); }
+.pt-b i { position: absolute; top: 2px; right: 5px; font-style: normal; font-size: .6rem; font-weight: 600; opacity: .55; }
+.pt-b.on { background: var(--accent); color: var(--accent-text); transform: scale(1.06); }
+.pt-b.half { background: color-mix(in srgb, var(--accent) 40%, var(--fill)); }
+.pt-b.off { opacity: .3; }
+.pt-ax, .pt-n { margin-top: .7rem; line-height: 1.45; word-break: break-word; }
+html.rm .pt-b { transition: none; transform: none; }
+html[data-theme="1996"] .pt-b { border-radius: 0; border: 0; box-shadow: var(--w-out); }
+html[data-theme="1996"] .pt-b.on { box-shadow: var(--w-in); transform: none; }

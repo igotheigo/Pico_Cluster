@@ -50,7 +50,17 @@ FRAME_JS = ("<script id=\"pc-bbs\">(function(){function m(u){try{var s=String(u)
             # TV box (app Android na TV, processador fraco): som com folga maior na saida (latencyHint 'playback'), senao craquela
             "try{var P=window.parent!==window&&window.parent.PicoApp;if(P&&P.tv&&P.tv()){var AC=window.AudioContext||window.webkitAudioContext;"
             "if(AC){var N=function(o){return new AC(Object.assign({latencyHint:'playback'},o||{}));};N.prototype=AC.prototype;"
-            "window.AudioContext=N;window.webkitAudioContext=N;window.__pcAudioTV=1;}}}catch(e){}"
+            "window.AudioContext=N;window.webkitAudioContext=N;window.__pcAudioTV=1;"
+            # ...e o SDL do PICO-8 pede um ScriptProcessor pequeno (confere o tamanho de cada bloco). Na TV o no de verdade e de
+            # 4096 e cada bloco dele chama o SDL K vezes, cada vez com um pedaco do tamanho que ele pediu: mesmo som, mais folga.
+            "var CS=AC.prototype.createScriptProcessor,D=window.ScriptProcessorNode&&Object.getOwnPropertyDescriptor(ScriptProcessorNode.prototype,'onaudioprocess');"
+            "var mk=function(ob,off,n,ib,t){return {outputBuffer:{length:n,numberOfChannels:ob.numberOfChannels,sampleRate:ob.sampleRate,"
+            "duration:n/ob.sampleRate,getChannelData:function(c){return ob.getChannelData(c).subarray(off,off+n);}},inputBuffer:ib,playbackTime:t};};"
+            "if(CS&&D&&D.set){AC.prototype.createScriptProcessor=function(n,i,o){n=n||1024;var K=Math.floor(4096/n);"
+            "if(K<2)return CS.call(this,n,i,o);var r=CS.call(this,n*K,i,o),h=null;"
+            "D.set.call(r,function(e){if(!h)return;var ob=e.outputBuffer;for(var k=0;k<K;k++)h.call(r,mk(ob,k*n,n,e.inputBuffer,e.playbackTime+k*n/ob.sampleRate));});"
+            "Object.defineProperty(r,'onaudioprocess',{configurable:true,get:function(){return h;},set:function(f){h=f;}});"
+            "window.__pcAudioK=K;return r;};}}}}catch(e){}"
             "})();</script>")
 FRAME_CSS = ("<style id=\"pc-frame\">html,body{margin:0 !important;padding:0 !important;width:100%;height:100%;overflow:hidden !important;"
              "background:#000 !important}body *{visibility:hidden !important}"

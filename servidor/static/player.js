@@ -340,14 +340,27 @@
      PicoCluster, aqui. Assim cada controle pode ter os botoes trocados (mapa salvo NESTE aparelho, por modelo de controle) e cada
      controle vira um jogador: o 1o conectado e o jogador 1, o 2o e o jogador 2 (da para trocar). O toque e sempre o jogador 1. */
   var MAP_KEY = 'pc.padmaps';
+  /* Botoes que chegam pelo app Android (1.3+): o app repassa cada tecla do controle como o Android ve (KEYCODE_BUTTON_START
+     = 108...). Na TV box alguns botoes (Start, Select, L/R) nao chegavam pelo navegador (Gamepad API); por aqui chegam. */
+  var NKEYS = {}, NLAST = { code: 0, t: 0, name: '' };
+  window.__pcNKey = function (code, down, name) {
+    var k = 'n' + code;
+    if (down) NKEYS[k] = 1; else delete NKEYS[k];
+    NLAST = { code: code, t: performance.now(), name: String(name || '').replace('KEYCODE_', ''), down: !!down };
+  };
   var Pads = {
     KEYS: ['up', 'down', 'left', 'right', 'o', 'x', 'ot', 'xt', 'start', 'select', 'lb', 'rb', 'home'],
     DEFAULT: { up: [{ b: 12 }, { a: 1, s: -1 }], down: [{ b: 13 }, { a: 1, s: 1 }], left: [{ b: 14 }, { a: 0, s: -1 }], right: [{ b: 15 }, { a: 0, s: 1 }],
-      o: [{ b: 0 }, { b: 3 }], x: [{ b: 1 }, { b: 2 }], ot: [{ b: 6 }], xt: [{ b: 7 }], start: [{ b: 9 }], select: [{ b: 8 }], lb: [{ b: 4 }], rb: [{ b: 5 }], home: [{ b: 16 }] },
+      o: [{ b: 0 }, { b: 3 }], x: [{ b: 1 }, { b: 2 }], ot: [{ b: 6 }, { k: 'n104' }], xt: [{ b: 7 }, { k: 'n105' }], start: [{ b: 9 }, { k: 'n108' }],
+      select: [{ b: 8 }, { k: 'n109' }], lb: [{ b: 4 }, { k: 'n102' }], rb: [{ b: 5 }, { k: 'n103' }], home: [{ b: 16 }, { k: 'n110' }] },
+    keys: function () { return NKEYS; }, lastKey: function () { return NLAST; },
     maps: function () { try { return JSON.parse(localStorage.getItem(MAP_KEY) || '{}') || {}; } catch (e) { return {}; } },
     saveMap: function (id, m) { var all = Pads.maps(); if (m) all[id] = m; else delete all[id]; try { localStorage.setItem(MAP_KEY, JSON.stringify(all)); } catch (e) { /* ok */ } },
     custom: function (gp) { return !!Pads.maps()[gp.id]; },
+    usesKey: function (k) { var all = Pads.maps(); return Object.keys(all).some(function (id) { return Object.keys(all[id]).some(function (n) {
+      return (all[id][n] || []).some(function (inp) { return inp.k === k; }); }); }); },
     on: function (gp, inp) {
+      if (inp.k) return !!NKEYS[inp.k];
       if (inp.b !== undefined) { var bt = gp.buttons[inp.b]; return !!bt && (bt.pressed || bt.value > 0.5); }
       return ((gp.axes[inp.a] || 0) * inp.s) > 0.55;
     },
@@ -366,7 +379,7 @@
     name: function (gp) { return String(gp.id || 'Controle').replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Controle'; }
   };
   window.PicoPads = Pads;
-  P.padBits = []; P.written = []; P.touchBits = 0; P.padsBlocked = false;
+  P.padBits = []; P.written = []; P.touchBits = 0; P.padsBlocked = false; P.latch = {};
   function pollPads() {
     if (!P.on) return;
     var pads = Pads.list(), used = false, bits = [], combo = (P.dev.menuKey || 'select_start') === 'select_start';
@@ -374,6 +387,11 @@
       for (var b = 0; b < gp.buttons.length; b++) if (gp.buttons[b].pressed) used = true;
       for (var a = 0; a < gp.axes.length; a++) if (Math.abs(gp.axes[a]) > 0.6 && Math.abs(gp.axes[a]) < 0.99) used = true;
       var st = Pads.read(gp), v = 0;
+      /* botao que ja estava apertado quando o jogo abriu (o A que abriu o jogo, ou um gatilho que a TV box le como
+         apertado parado) so vale depois de ser solto uma vez: sem isso o jogo via um botao preso / turbo sem fim */
+      var lt = P.latch[gp.index];
+      if (!lt) { lt = P.latch[gp.index] = {}; Pads.KEYS.forEach(function (k) { if (st[k]) lt[k] = 1; }); }
+      Object.keys(lt).forEach(function (k) { if (st[k]) st[k] = false; else delete lt[k]; });
       if (st.left) v |= BTN.L; if (st.right) v |= BTN.R; if (st.up) v |= BTN.U; if (st.down) v |= BTN.D;
       if (st.o) v |= BTN.O; if (st.x) v |= BTN.X;
       var ph = Math.floor(performance.now() / 50) % 2 === 0;   // turbo no controle (LT/RT no padrao): ~10 vezes por segundo
@@ -440,7 +458,7 @@
 
   P.start = function (game, onExit) {
     var el = stage();
-    P.game = game; P.onExit = onExit; P.on = true; P.muted = false; P.paused = false; P.suspended = []; P.padActive = false; P.menuOpen = false; P.touchBits = 0; P.padBits = []; P.written = []; P.padsBlocked = false; P.pad = { dir: 0, a: false, b: false, at: false, bt: false, st: false }; turboStop();
+    P.game = game; P.onExit = onExit; P.on = true; P.muted = false; P.paused = false; P.suspended = []; P.padActive = false; P.menuOpen = false; P.touchBits = 0; P.padBits = []; P.written = []; P.padsBlocked = false; P.latch = {}; P.pad = { dir: 0, a: false, b: false, at: false, bt: false, st: false }; turboStop();
     document.documentElement.classList.add('playing');
     el.classList.add('on');
     el.querySelector('.homemenu').classList.remove('on'); el.classList.remove('menu-on', 'menu-ctl');

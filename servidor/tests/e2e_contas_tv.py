@@ -85,13 +85,20 @@ with navegador() as (pw, br):
     pt.mouse.move(10, 10); pt.mouse.move(60, 60); pt.wait_for_timeout(100)
     check(not pt.evaluate("document.documentElement.classList.contains('padnav')"), "Modo TV: destaque some ao usar o mouse")
     # no jogo: Select + Start abre o menu, o jogo nao recebe o controle, B fecha
-    pt.locator(".card", has_text="Celeste Classic").click(); pt.wait_for_selector("#sheet.on"); pt.click("#sheet [data-play]")
+    pt.locator(".card", has_text="Celeste Classic").click(); pt.wait_for_selector("#sheet.on")
+    pt.evaluate("window.__gp.b[6] = true")   # gatilho que a TV box le como apertado parado (Igor: "turbo infinito")
+    pt.click("#sheet [data-play]")
     frt = None
     for _ in range(60):
         frt = [x for x in pt.frames if "/frame/game.html" in x.url]
         if frt and frt[0].evaluate("window.__ready === true"):
             break
         pt.wait_for_timeout(250)
+    vistos = set()
+    for _ in range(10):
+        vistos.add(frt[0].evaluate("window.pico8_buttons[0]")); pt.wait_for_timeout(30)
+    check(vistos == {0}, "botao ja apertado quando o jogo abre nao vira turbo infinito (%s)" % vistos)
+    pt.evaluate("window.__gp.b[6] = false"); pt.wait_for_timeout(150)
     hold_read = lambda ks, slot=0: (pt.evaluate("ks => ks.forEach(k => window.__gp.b[k] = true)", list(ks)), pt.wait_for_timeout(160),
                                     frt[0].evaluate("window.pico8_buttons[%d]" % slot), pt.evaluate("ks => ks.forEach(k => window.__gp.b[k] = false)", list(ks)),
                                     pt.wait_for_timeout(120))[2]
@@ -100,6 +107,12 @@ with navegador() as (pw, br):
           "Modo TV: no jogo, direcional e A vao para o jogo pelo PicoCluster (baixo+O = %s) e soltar zera" % v)
     check(frt[0].evaluate("navigator.getGamepads().length") == 0, "o jogo nao le o controle sozinho (quem le e o PicoCluster, com o mapa de botoes)")
     check(hold_read([9]) == 64, "Start do controle = Start do PICO-8 (bit 64)")
+    nk = lambda c, d: pt.evaluate("([c, d]) => window.__pcNKey(c, d, 'BUTTON')", [c, d])
+    nk(108, 1); pt.wait_for_timeout(160); vn = frt[0].evaluate("window.pico8_buttons[0]"); nk(108, 0); pt.wait_for_timeout(160)
+    check(vn == 64 and frt[0].evaluate("window.pico8_buttons[0]") == 0, "Start que so chega pelo app Android (KEYCODE 108) = Start do PICO-8 (%s)" % vn)
+    nk(109, 1); nk(108, 1); pt.wait_for_timeout(250); nk(108, 0); nk(109, 0); pt.wait_for_timeout(400)
+    check(pt.locator("#player .homemenu.on").count() == 1, "Select+Start que chegam pelo app Android abrem o menu Home")
+    press(1); pt.wait_for_timeout(400)
     pt.evaluate("window.__gp.b[6] = true"); seen = set()
     for _ in range(16):
         seen.add(frt[0].evaluate("window.pico8_buttons[0]")); pt.wait_for_timeout(23)
@@ -165,18 +178,40 @@ with navegador() as (pw, br):
     for k in (12, 13, 14, 15, 2, 0):        # cima, baixo, esquerda, direita, O (no 2), X (no 0)
         press2(k)
     pt.click("#pw-skip"); pt.wait_for_timeout(80); pt.click("#pw-skip"); pt.wait_for_timeout(80)   # turbos: padrao
-    press2(9)                                # Start
-    for _ in range(4):
+    def pressN(c):   # botao que so chega pelo app Android
+        before = pt.inner_text("#padwiz .pw-name")
+        pt.evaluate("c => window.__pcNKey(c, 1, 'BUTTON')", c)
+        volta = pt.evaluate("c => c === 4 ? window.__pcBack() : null", c)   # o Voltar do Android vem junto quando e o BACK
+        for _ in range(40):
+            pt.wait_for_timeout(25)
+            if not pt.locator("#padwiz").count() or pt.inner_text("#padwiz .pw-name") != before:
+                break
+        pt.evaluate("c => window.__pcNKey(c, 0, 'BUTTON')", c); pt.wait_for_timeout(300)
+        return volta
+    pressN(108)                              # Start pelo app (KEYCODE_BUTTON_START)
+    volta = pressN(4)                        # Select que o controle manda como Voltar
+    check(volta is True and pt.locator("#padwiz").count() == 1, "Voltar vindo do controle durante o assistente vira botao (nao fecha)")
+    for _ in range(3):
         pt.click("#pw-skip"); pt.wait_for_timeout(80)
     pt.wait_for_timeout(300)
     saved = pt.evaluate("JSON.parse(localStorage.getItem('pc.padmaps'))['Controle Torto (Vendor: 0001)']")
-    check(pt.locator("#padwiz").count() == 0 and saved and saved["o"] == [{"b": 2}] and saved["x"] == [{"b": 0}] and "select" not in saved,
+    check(pt.locator("#padwiz").count() == 0 and saved and saved["o"] == [{"b": 2}] and saved["x"] == [{"b": 0}] and saved["start"] == [{"k": "n108"}] and saved["select"] == [{"k": "n4"}],
           "assistente salva o mapa deste controle neste aparelho (%s)" % saved)
     check("Voltar ao padrão" in pt.inner_text("#padlist"), "controle configurado aparece com Voltar ao padrao")
     pt.screenshot(path=str(SHOTS / "38-controles-fisicos.png"))
     st2 = pt.evaluate("(() => { window.__gp2.b[2] = true; const g = navigator.getGamepads()[1]; const r = PicoPads.read(g); window.__gp2.b[2] = false; return [r.o, r.x]; })()")
     st1 = pt.evaluate("(() => { window.__gp.b[2] = true; const g = navigator.getGamepads()[0]; const r = PicoPads.read(g); window.__gp.b[2] = false; return [r.o, r.x]; })()")
     check(st2 == [True, False] and st1 == [False, True], "botao 2 vira O no controle configurado e continua X no outro (%s %s)" % (st2, st1))
+    pt.click("[data-padtest='0']"); pt.wait_for_selector("#padtest")
+    pt.evaluate("window.__gp.b[9] = true"); pt.wait_for_timeout(200)
+    acesos = pt.evaluate("[...document.querySelectorAll('#padtest .pt-b.on')].map(e => e.firstChild.textContent)")
+    pt.screenshot(path=str(SHOTS / "39-testar-controle.png"))
+    pt.evaluate("window.__gp.b[9] = false"); pt.wait_for_timeout(150)
+    check(acesos == ["Start"] and pt.locator("#padtest .pt-b").count() >= 17, "Testar controle acende o botao apertado (%s)" % acesos)
+    press(1); pt.wait_for_timeout(200)
+    check(pt.locator("#padtest").count() == 1, "Testar controle: apertar B e teste, nao fecha")
+    pt.click("#pt-close"); pt.wait_for_timeout(400)
+    check(pt.locator("#padtest").count() == 0 and not pt.evaluate("window.__padWizard"), "Testar controle fecha em Fechar")
     pt.click("[data-padreset='1']"); pt.wait_for_timeout(200)
     check(pt.evaluate("JSON.parse(localStorage.getItem('pc.padmaps') || '{}')['Controle Torto (Vendor: 0001)']") is None, "Voltar ao padrao apaga o mapa")
     ct.close()
@@ -247,6 +282,8 @@ with navegador() as (pw, br):
     pa.wait_for_timeout(300)
     check(voltar() is False, "app Android: Voltar no Lobby sem nada aberto = o app vai para o fundo")
     pa.goto(URL + "/#/ajustes"); pa.wait_for_selector("[data-appserver]")
+    av = pa.inner_text("#appver")
+    check("1.0" in av and "versão nova (1.3)" in av and "/app.apk" in av, "Ajustes avisa que tem app Android novo (%s)" % av.replace("\n", " "))
     check("teste.ts.net" in pa.inner_text("#page"), "app Android: Ajustes mostra o endereco do servidor")
     pa.click("[data-appserver]")
     check(pa.evaluate("window.__trocou") == 1, "app Android: Trocar abre a tela do endereco")
@@ -343,6 +380,15 @@ with navegador() as (pw, br):
     fr = [f for f in pv.frames if f != pv.main_frame][0]
     au = fr.evaluate("(() => { const c = new AudioContext(); const r = [window.__pcAudioTV || 0, c instanceof AudioContext, typeof c.createGain]; c.close(); return r; })()")
     check(au == [1, True, "function"], "TV: o jogo abre o som com folga maior e o AudioContext continua normal (%s)" % au)
+    sp = fr.evaluate("""(() => { const c = new AudioContext(), n = c.createScriptProcessor(1024, 0, 2), lens = [];
+        let k = 0; n.onaudioprocess = e => { k++; const ob = e.outputBuffer;
+          for (let ch = 0; ch < ob.numberOfChannels; ch++) { const d = ob.getChannelData(ch);
+            if (d.length !== 1024) throw 'tamanho'; d.fill(k); } lens.push(ob.length); };
+        const real = Object.getOwnPropertyDescriptor(ScriptProcessorNode.prototype, 'onaudioprocess').get.call(n);
+        const buf = c.createBuffer(2, 4096, c.sampleRate); real({outputBuffer: buf, playbackTime: 0});
+        const d = buf.getChannelData(1), r = [n.bufferSize, lens, d[0], d[1023], d[1024], d[4095], typeof n.onaudioprocess];
+        c.close(); return r; })()""")
+    check(sp == [4096, [1024] * 4, 1, 1, 2, 4, "function"], "TV: som do PICO-8 com bloco de 4096, o SDL recebe 4 pedacos de 1024 em ordem (%s)" % sp)
     pv.evaluate("window.__pcBack()"); pv.wait_for_timeout(300)
     cv.close()
     # fora do app (navegador do PC): as setas continuam rolando a pagina, sem foco de TV
@@ -352,6 +398,8 @@ with navegador() as (pw, br):
     pp.locator(".card", has_text="Dank Tomb").click(); pp.wait_for_selector("#sheet.on"); pp.click("#sheet [data-play]"); pp.wait_for_selector("#player.on"); pp.wait_for_timeout(1500)
     fr2 = [f for f in pp.frames if f != pp.main_frame][0]
     check(fr2.evaluate("window.__pcAudioTV || 0") == 0, "PC no navegador: o som do jogo nao muda")
+    check(fr2.evaluate("(() => { const c = new AudioContext(), n = c.createScriptProcessor(1024, 0, 2), r = n.bufferSize; c.close(); return r; })()") == 1024,
+          "PC no navegador: o ScriptProcessor continua do tamanho pedido")
     cp2.close()
     check(not [e for e in errors if "favicon" not in e], "sem erros de JS no console (%s)" % [e for e in errors][:3])
 terminar()

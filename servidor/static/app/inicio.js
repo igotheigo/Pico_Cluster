@@ -95,6 +95,10 @@
   /* ---------- app Android (android/, WebView): o botao Voltar do Android pergunta aqui o que fechar ----------
      true = fechou algo; false = nada aberto na tela inicial (o app vai para o fundo) */
   window.__pcBack = function () {
+    /* Voltar que veio de um botao do controle (app 1.3+ repassa as teclas do controle): alguns controles mandam o Select
+       como "Voltar". Configurando botoes, vale como botao; no jogo, se o mapa do controle usa esse botao, e do jogo. */
+    var NL = window.PicoPads && window.PicoPads.lastKey();
+    if (NL && NL.code === 4 && performance.now() - NL.t < 500 && (window.__padWizard || (window.PicoPlayer.on && window.PicoPads.usesKey('n4')))) return true;
     if (PC.filtersOpen()) { PC.filtersBack(); return true; }
     if (PC.hmOpen()) { if (PC.HM.page !== 'main') PC.openPage('main'); else PC.closeMenu(); return true; }
     var md = document.querySelector('.modal');

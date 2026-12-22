@@ -14,7 +14,7 @@
       '<div class="list glass" style="margin-top:14px"><div class="li"><span>Reduzir transparência</span><label class="switch"><input type="checkbox" id="rt"' + (p.reduce_transparency ? ' checked' : '') + ' aria-label="Reduzir transparência"></label></div>' +
       '<div class="li"><span>Reduzir movimento (pausa as estrelas e animações)</span><label class="switch"><input type="checkbox" id="rm"' + (p.reduce_motion ? ' checked' : '') + ' aria-label="Reduzir movimento"></label></div></div></section>' +
       (window.PicoApp ? '<section><h2 style="margin-bottom:.8rem">App Android</h2><div class="list glass"><div class="li"><div><span>Servidor</span><div class="small">' + esc(String(window.PicoApp.endereco() || '')) + '</div></div>' +
-        '<button class="btn sm" data-appserver="1">Trocar</button></div></div></section>' : '') +
+        '<button class="btn sm" data-appserver="1">Trocar</button></div>' + appVersaoHtml() + '</div></section>' : '') +
       '<section><h2 style="margin-bottom:.8rem">Música <span class="small">(da sua conta)</span></h2><div class="list glass">' +
       '<div class="li"><div><span>Música dos cartuchos no fundo</span><div class="small">Toca músicas dos jogos da biblioteca; começa no primeiro toque. Tocar no nome da música abre o jogo.</div></div><label class="switch"><input type="checkbox" id="mus"' + (p.music === false ? '' : ' checked') + ' aria-label="Música dos cartuchos no fundo"></label></div>' +
       '<div class="li"><div><span>Repetir cada música</span><div class="small">Quantas vezes a música toca antes de trocar sozinha. Música que não repete troca quando acaba.</div></div>' +
@@ -61,7 +61,7 @@
     return '<div class="list glass">' + pads.map(function (gp, i) {
       var cus = window.PicoPads.custom(gp);
       return '<div class="li"><div><span class="pl-tag">J' + (i + 1) + '</span> <b>' + esc(window.PicoPads.name(gp)) + '</b><div class="small">' + (cus ? 'Botões configurados neste aparelho' : 'Botões no padrão') + '</div></div>' +
-        '<div class="actions"><button class="btn sm primary" data-padcfg="' + gp.index + '">Configurar botões</button>' + (cus ? '<button class="btn sm" data-padreset="' + gp.index + '">Voltar ao padrão</button>' : '') + '</div></div>';
+        '<div class="actions"><button class="btn sm primary" data-padcfg="' + gp.index + '">Configurar botões</button><button class="btn sm" data-padtest="' + gp.index + '">Testar</button>' + (cus ? '<button class="btn sm" data-padreset="' + gp.index + '">Voltar ao padrão</button>' : '') + '</div></div>';
     }).join('') + (pads.length >= 2 ? '<div class="li"><span>Trocar jogador 1 e jogador 2</span><label class="switch"><input type="checkbox" id="padswap"' + (P.dev.swapPlayers ? ' checked' : '') + ' aria-label="Trocar jogador 1 e jogador 2"></label></div>' : '') + '</div>';
   }
   function refreshPads() { var el = $('#padlist'); if (el) el.innerHTML = padListHtml(); if (PC.hmOpen()) { if (PC.HM.page === 'main') PC.tilesMenu(); else if (PC.HM.page === 'players') $('#hm-body').innerHTML = PC.pageHtml('players'); } }
@@ -77,9 +77,10 @@
     md.innerHTML = '<div class="box glass glass-thick" role="dialog" aria-label="Configurar botões"><div class="eyebrow">' + esc(window.PicoPads.name(gp0)) + '</div><h2 style="margin:.2rem 0 .8rem">Configurar botões</h2>' +
       '<div class="pw-dots" aria-hidden="true">' + PAD_STEPS.map(function () { return '<i></i>'; }).join('') + '</div>' +
       '<div class="pw-ask"><span class="pw-key"></span><div><div class="small">Aperte no controle:</div><div class="pw-name"></div></div></div>' +
-      '<div class="actions" style="margin-top:1rem"><button class="btn" id="pw-skip">Pular</button><button class="btn" id="pw-cancel">Cancelar</button></div></div>';
+      '<div class="actions" style="margin-top:1rem"><button class="btn" id="pw-skip">Pular</button><button class="btn" id="pw-cancel" data-navback>Cancelar</button></div></div>';
     document.body.appendChild(md);
-    function snap(gp) { return { b: gp.buttons.map(function (x) { return x.pressed || x.value > 0.5; }), a: gp.axes.slice() }; }
+    var keyWait = 0;
+    function snap(gp) { return { b: gp.buttons.map(function (x) { return x.pressed || x.value > 0.5; }), a: gp.axes.slice(), k: Object.assign({}, window.PicoPads.keys()) }; }
     function show() {
       var st = PAD_STEPS[step];
       $('.pw-key', md).textContent = st[2]; $('.pw-name', md).textContent = st[1] + (st[3] ? ' (opcional)' : '');
@@ -99,6 +100,9 @@
       var changed = null;
       now.b.forEach(function (p, i) { if (p && !base.b[i] && !changed) changed = { b: i }; });
       if (!changed) now.a.forEach(function (v, i) { var d = v - (base.a[i] || 0); if (Math.abs(d) > 0.6 && !changed) changed = { a: i, s: d > 0 ? 1 : -1 }; });
+      // botao que so chega pelo app Android (o navegador nao ve): vale se o navegador continuar sem ver nada por uns quadros
+      if (!changed) Object.keys(now.k).forEach(function (k) { if (!base.k[k] && !changed) changed = { k: k }; });
+      if (changed && changed.k && !waitRelease) { if (++keyWait < 4) changed = null; } else keyWait = 0;
       if (waitRelease) { if (!changed) waitRelease = false; }
       else if (changed) { rec[PAD_STEPS[step][0]] = [changed]; window.PicoPlayer.buzzTap && window.PicoPlayer.buzzTap(); next(); }
       raf = requestAnimationFrame(tick);
@@ -108,6 +112,51 @@
     show(); raf = requestAnimationFrame(tick);
   }
 
+  /* Testar controle: mostra ao vivo o que chega de cada botao (pelo navegador e pelo app Android). Serve para achar botao que
+     nao chega ou que fica apertado sozinho. O controle nao navega aqui (todo botao e teste): sair segurando B ou em Fechar. */
+  var APP_ULTIMA = '1.3';   // versao do APK que o servidor entrega em /app.apk
+  function appVersaoHtml() {
+    var v = window.PicoApp.versao ? String(window.PicoApp.versao()) : '1.0', velho = verMenor(v, APP_ULTIMA);
+    return '<div class="li" id="appver"><div><span>Versão do app</span><div class="small">' + esc(v) + (velho ? ' · tem versão nova (' + APP_ULTIMA +
+      '): instale de novo pelo Downloader com o endereço ' + esc(location.origin) + '/app.apk' : ' (a mais nova)') + '</div></div></div>';
+  }
+  function verMenor(a, b) { a = String(a).split('.').map(Number); b = b.split('.').map(Number);
+    for (var i = 0; i < 3; i++) { var x = a[i] || 0, y = b[i] || 0; if (x !== y) return x < y; } return false; }
+  var PT_NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Select', 'Start', 'L3', 'R3', '▲', '▼', '◀', '▶', 'Home'];
+  function padTest(ix) {
+    var gp0 = gpByIndex(ix); if (!gp0) return;
+    window.__padWizard = true;
+    var A = window.PicoApp, appV = A && A.versao ? String(A.versao()) : '', raf = 0, holdB = 0;
+    var md = document.createElement('div'); md.className = 'modal'; md.id = 'padtest';
+    md.innerHTML = '<div class="box glass glass-thick" role="dialog" aria-label="Testar controle"><div class="eyebrow">' + esc(window.PicoPads.name(gp0)) + '</div>' +
+      '<h2 style="margin:.2rem 0 .3rem">Testar controle</h2><p class="small muted" style="margin:0 0 .8rem">Aperte cada botão: ele acende quando chega. Para sair, segure B ou toque em Fechar.</p>' +
+      '<div class="pt-grid" id="pt-b"></div><div class="pt-ax small" id="pt-a"></div><div class="pt-n small" id="pt-n"></div>' +
+      '<div class="actions" style="margin-top:1rem"><button class="btn" id="pt-close" data-navback>Fechar</button></div></div>';
+    document.body.appendChild(md);
+    function close() { cancelAnimationFrame(raf); md.remove(); setTimeout(function () { window.__padWizard = false; }, 300); }
+    $('#pt-close', md).onclick = close;
+    function tick() {
+      if (!md.isConnected) return;
+      var gp = gpByIndex(ix); if (!gp) { toast('O controle desconectou.'); return close(); }
+      var n = Math.max(17, gp.buttons.length), h = '';
+      for (var i = 0; i < n; i++) {
+        var bt = gp.buttons[i], v = bt ? (bt.pressed ? 1 : bt.value) : -1;
+        h += '<span class="pt-b' + (v < 0 ? ' off' : v > 0.5 ? ' on' : v > 0.05 ? ' half' : '') + '">' + (PT_NAMES[i] || '#' + i) + '<i>' + i + '</i></span>';
+      }
+      $('#pt-b', md).innerHTML = h;
+      $('#pt-a', md).textContent = 'Eixos: ' + (gp.axes.length ? gp.axes.map(function (a, i) { return i + ': ' + a.toFixed(2); }).join(' · ') : 'nenhum') +
+        ' · mapa: ' + (gp.mapping || 'próprio do controle');
+      var NL = window.PicoPads.lastKey(), down = Object.keys(window.PicoPads.keys());
+      $('#pt-n', md).textContent = !A ? 'Fora do app Android: aqui só aparece o que o navegador vê.' :
+        (verMenor(appV, '1.3') ? 'App Android ' + appV + ': atualize para o 1.3 (Ajustes > App Android) para ver as teclas que o Android manda.' :
+        'Pelo app Android: ' + (NL.code ? 'último ' + NL.name + ' (' + NL.code + ')' : 'nada ainda') + (down.length ? ' · apertados: ' + down.map(function (k) { return k.slice(1); }).join(', ') : ''));
+      var b1 = gp.buttons[1]; holdB = b1 && b1.pressed ? holdB + 1 : 0;
+      if (holdB > 90) return close();
+      raf = requestAnimationFrame(tick);
+    }
+    raf = requestAnimationFrame(tick);
+  }
+
   /* usado pelos outros arquivos */
-  PC.PICO_GLYPH = PICO_GLYPH; PC.gpByIndex = gpByIndex; PC.padWizard = padWizard; PC.refreshPads = refreshPads; PC.viewSettings = viewSettings;
+  PC.PICO_GLYPH = PICO_GLYPH; PC.gpByIndex = gpByIndex; PC.padWizard = padWizard; PC.padTest = padTest; PC.refreshPads = refreshPads; PC.viewSettings = viewSettings;
 })(window.PC = window.PC || {});

@@ -1127,3 +1127,17 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
 - Testes novos em e2e_contas_tv (fim da fileira, coluna, barra antes das abas, voltar das abas, pilula, setinhas, B).
   e2e completo 499 OK / 0 FALHA; pytest 134 OK; instalador 22 OK; tarball conferido (TODOS OK).
 - Sem APK novo (a mudanca e so no servidor).
+
+## 2026-12-22 - 1.11.0: controle na TV box e som do jogo (servidor + app Android 1.3)
+- Igor: menu com som bom, no jogo ainda craquela; as vezes ao entrar no jogo um botao (X ou O) fica apertado com turbo sem
+  fim; no Configurar botoes Start, Select e os ombros (L/R) nao sao reconhecidos.
+- Som (PICO-8 oficial, so na TV): o SDL pede um ScriptProcessor pequeno e confere o tamanho. Agora o no de verdade e de 4096
+  e cada bloco chama o SDL K vezes com pedacos do tamanho que ele pediu (FRAME_JS em pc/comum.py). PC e celular iguais.
+- Botao preso: botao que ja esta apertado quando o jogo abre so vale depois de solto uma vez (P.latch, por controle).
+- Start/Select/L/R: o app 1.3 repassa toda tecla do controle (dispatchKeyEvent, so observa) para window.__pcNKey. O padrao
+  aceita os codigos do Android (108 Start, 109 Select, 102/103 L1/R1, 104/105 L2/R2, 110 Home) e o assistente grava botao que
+  so chega por ai ({k:'n108'}). Controle que manda Select como Voltar: no assistente vira botao; no jogo, se o mapa usa, e do jogo.
+- Ajustes: Testar controle (cada botao acende ao vivo, eixos, o que chega pelo app) e aviso de app novo (APP_ULTIMA 1.3).
+- APK 1.3 (versionCode 4) em static/PicoCluster.apk; copia em /home/claude/work/PicoCluster-android-1.3.apk.
+- Testes novos (contas_tv): botao preso ao abrir, Start/Select+Start pelo app, assistente com tecla do app e Voltar,
+  Testar controle, aviso de versao, som 4096 em 4 pedacos de 1024 na TV e tamanho normal no PC. e2e 509 OK / 0 FALHA.

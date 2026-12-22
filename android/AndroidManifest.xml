@@ -2,8 +2,8 @@
 <!-- PicoCluster para Android: "casca" que abre o servidor do Igor em tela cheia (WebView). Nada do PICO-8 vai aqui dentro. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="br.picocluster.app"
-    android:versionCode="3"
-    android:versionName="1.2">
+    android:versionCode="4"
+    android:versionName="1.3">
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
     <!-- serve no celular e na TV (Android TV / Mi Box S): sem tela de toque e sem exigir o modo TV -->
     <uses-feature android:name="android.software.leanback" android:required="false" />

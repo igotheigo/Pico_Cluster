@@ -81,6 +81,8 @@ Android TV). Sem Gradle e sem bibliotecas: `CHAVE=... SENHA=... ./build.sh <vers
 ferramentas de dl.google.com e gera `build/PicoCluster.apk`. A chave de assinatura NAO fica no repositorio (copia no
 Projeto: pico8/apk-chave-assinatura.txt). O APK pronto vai em `servidor/static/PicoCluster.apk` e o servidor entrega em
 `/app.apk` (para o Downloader da TV). A pagina conversa com o app por `window.PicoApp` (endereco, trocar, insets, tv) e
-o app chama `window.__pcBack()` (Voltar) e `window.__pcInsets()` (furo da camera). Controle remoto: setas/OK em
+o app chama `window.__pcBack()` (Voltar), `window.__pcInsets()` (furo da camera) e, desde o app 1.3, `window.__pcNKey(codigo, apertou, nome)`
+a cada tecla do controle de jogo (player.js junta com a Gamepad API; mapas aceitam `{k: 'n108'}`). Ajustes > Controles fisicos > Testar
+mostra ao vivo o que chega. Versao mais nova do APK: `APP_ULTIMA` em ajustes.js. Controle remoto: setas/OK em
 `modo-tv.js` (so dentro do app).
 
