@@ -1,7 +1,7 @@
 # PicoCluster - instala o servico na VM (porta 8097 no Tailscale). Cole tudo e de Enter.
 bash <<'INSTALAR'
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=5b8edae85a4dd9f711f24345b3da42c560a1c95d
+REV=c8be94a1586aa3a025095cd7a2a08fc28f063ca4
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
@@ -48,7 +48,7 @@ f0b8db947580d2f57e196f6b7983c567085964aa67f7aeeed0dfa5670e686582  pc/__init__.py
 ae58c69c5e390761bd86c0743e465a0e50edfdfd2dbfab31467d239f8f471ece  pc/admin.py
 afdf9da93b1e419b80ab36dad4eff3dc60fe1a52ea03bc0932f949f288d7e3ae  pc/banco.py
 9d288027653b7546e8468612e0e490ebebfca85461a0e4872887f8fda41d5b97  pc/biblioteca.py
-fcbcb7c2cf0e8b951d644abcefdcb172fa10f0e9fe823e859934b2ac9231319b  pc/comum.py
+3073ff86dd1e6121cd5b84226df926994e40f92edd67e846a5ab4261b0de05bf  pc/comum.py
 b58146d84600e159acf049eafe6a8a77a3e6e7f1f103af8e9b3026364379a2f3  pc/contas.py
 3e880b4d06b3239c0559f37db9fb82839e4dd3582b1d4b3745c217366394849c  pc/inicio.py
 91ecb6a22dc229528ab140e5e849f24f181f5016351abfe637226a18c0f634bf  pc/jogar.py
@@ -74,7 +74,7 @@ c069254044bd515831ce67af1c64096c9cfab61b548ce3226f7f793b64ea193c  static/app/mod
 1c9335c8ef0e033ddcea8940e0ceaa2188f8ad8e7cd92ab383e0f16d189de26f  static/app/nucleo.js
 b3564bc6ba9493d483ac7290c2d0114fb68b7c9c0dc73e8ee100427d64f77b9c  static/awake.mp4
 5f02a2686bf765a25a2f1107c9171b288cb92a3d5a11c2b8eadee610f48015e0  static/awake.webm
-fa447b8a718c31b066396c74c3617deb0b08d79af3387ecb5da85089fff8b419  static/corehost.js
+751a75c4287bbb1df45940f6e87d91c2883582e2055ee3b2571350f7a994033d  static/corehost.js
 d168488ac9e8a5db8eb9e9d5df0b9cc88d74f081ec28b5510cc2c1751e36574f  static/cores/BUILDINFO-fake08.txt
 ff71680c968203f2ab7c2abf3bcb2f951e12019d358a1a4cc281b8001cfc7188  static/cores/BUILDINFO-retro8.txt
 1884b0375588a1cbd536557991a037b2f747a2eda7f13bf93c3fd46e6b7ca139  static/cores/FAKE08-LICENSE.md
@@ -99,7 +99,7 @@ b6ec416ba169516f793f2a15c46ecc069fb20c1a8ebeb5d142e96cff0d225b15  static/icons/a
 1a203a58b046581e931df56d9d16a11da238496f4b9226cefed978fe8ff8ec87  static/icons/icon-maskable-512.png
 5d764f031da5fa0922dcee446a1eb76cefbc2259462501cfdbd185ce1c695874  static/index.html
 64679e241b5a6b8a0b38ea3263a2e1e85dd011c400f1f3f70a5ee165bfdc32a5  static/manifest.webmanifest
-459de9689ccee0a8a4939f5def95c93212b7ed28b6766ad9d5744cf15e6a716e  static/music.js
+08002f28dae66c8d36073d22d6dc817022e31dc5456875129bcee7c9cc3e8d80  static/music.js
 f865e969e6c2519f98c7b0655f9ad6faab20a111bb577c828990af9a3ddc7cf0  static/offline.js
 3cb4685e5f58e558539fdbd8b12df8f39516ec287ae1abae42ae472d2342387c  static/player.js
 92489672ba31e9e5736b790f993b0323f443adb9144bf9fee33c8a14f0822a5f  static/sw.js

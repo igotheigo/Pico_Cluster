@@ -1114,3 +1114,4 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
 - Sem como ouvir aqui: depende do teste do Igor. Se continuar: testar com filtro de imagem desligado e com outro emulador.
 - Teste do Modo TV: press() agora segura o botao ate o Modo TV ler (2 quadros) em vez de tempo fixo; 2 rodadas completas
   483 OK / 0 FALHA. Teste novo: na TV o jogo abre o som com folga e o AudioContext continua normal; no PC nao muda.
+- Bloco c8be94a (1.10.1): instalador 22 OK; tarball conferido (TODOS OK).
