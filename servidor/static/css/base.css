@@ -134,6 +134,7 @@ html.playing #toast.on { transform: translate(-50%, 0); }
 /* ---------- Modo TV: foco do controle bem visivel (some ao usar mouse ou toque) ---------- */
 html.padnav :focus { outline: 3px solid var(--accent) !important; outline-offset: 3px; box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent) 28%, transparent), var(--shadow); }
 html.padnav .card:focus { transform: scale(1.05); z-index: 2; }
+html.padnav #page :focus { scroll-margin: 104px 16px 120px; }   /* o item escolhido pelo controle nunca fica atras das abas ou da pilula */
 html.padnav .swatch:focus, html.padnav .tab:focus { transform: scale(1.06); }
 html.padnav .switch input:focus { outline-offset: 4px; }
 

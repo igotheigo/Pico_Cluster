@@ -64,6 +64,11 @@ with navegador() as (pw, br):
     press(5); espera("document.querySelector('#tabs [aria-current=page]').dataset.go === 'loja'")
     check(pt.evaluate("document.querySelector('#tabs [aria-current=page]').dataset.go") == "loja", "Modo TV: RB vai para a proxima aba")
     press(4); espera("document.querySelector('#tabs [aria-current=page]').dataset.go === 'biblioteca'")
+    pt.wait_for_selector("#page .card"); pt.wait_for_timeout(300)
+    pt.evaluate("document.querySelector('#page .card').focus()"); press(1); espera("document.activeElement.matches('#tabs [aria-current=page]')", 3000)
+    check(pt.evaluate("document.activeElement.matches('#tabs [aria-current=page]')"), "Modo TV: B sem nada aberto leva o foco para a aba atual")
+    press(13); espera("!document.activeElement.closest('.nav')", 3000)
+    check(pt.evaluate("!!document.activeElement.closest('.card')"), "Modo TV: descendo das abas volta para o jogo onde estava")
     check(pt.evaluate("document.querySelector('#tabs [aria-current=page]').dataset.go") == "biblioteca", "Modo TV: LB volta uma aba")
     # menu de filtros so com o controle: A abre, o foco fica dentro, A entra no grupo, B volta um nivel e depois fecha
     pt.wait_for_selector("[data-fopen]"); pt.evaluate("document.querySelector('[data-fopen]').focus()"); press(0); pt.wait_for_selector("#fm.on"); pt.wait_for_timeout(400)
@@ -265,6 +270,50 @@ with navegador() as (pw, br):
     pv.keyboard.press("ArrowRight"); pv.wait_for_timeout(250); f2 = foco()
     check(f2.startswith("card:") and f2 != f1, "TV: seta para o lado vai para o proximo jogo")
     pv.screenshot(path=str(SHOTS / "61-tv-remoto-foco.png"))
+    # regras novas do foco (Igor: "a selecao fica pulando entre os menus de cima e as outras opcoes")
+    seta = lambda k: (pv.keyboard.press(k), pv.wait_for_timeout(180))
+    rect = lambda: pv.evaluate("(() => { const r = document.activeElement.getBoundingClientRect(); return [r.left, r.top + scrollY, r.width, r.height]; })()")
+    zona = lambda: pv.evaluate("document.activeElement.closest('.nav') ? 'abas' : document.activeElement.closest('#mplayer') ? 'musica' : 'pagina'")
+    pv.evaluate("document.documentElement.classList.add('rm')")   # rolagem instantanea: medir sem animacao no meio
+    g0 = foco(); y0 = pv.evaluate("document.activeElement.getBoundingClientRect().top + scrollY")
+    for _ in range(12):
+        seta("ArrowRight")
+    check(zona() == "pagina" and foco().startswith("card:") and abs(pv.evaluate("document.activeElement.getBoundingClientRect().top + scrollY") - y0) < 5,
+          "TV: direita ate o fim da fileira para no ultimo jogo (nao pula para as abas)")
+    for _ in range(12):
+        seta("ArrowLeft")
+    check(foco().startswith("card:") and pv.evaluate("(() => { const L = document.activeElement.getBoundingClientRect().left; return [...document.querySelectorAll('#page .card')].every(c => c.getBoundingClientRect().left >= L - 1); })()"),
+          "TV: esquerda ate o comeco para no 1o jogo da fileira")
+    seta("ArrowRight"); seta("ArrowRight"); c2 = rect(); f2 = foco()
+    seta("ArrowDown"); c3 = rect()
+    check(foco().startswith("card:") and c3[1] > c2[1] + 20 and abs((c3[0] + c3[2] / 2) - (c2[0] + c2[2] / 2)) < c2[2] / 2, "TV: para baixo vai para o jogo da mesma coluna na fileira de baixo")
+    seta("ArrowUp"); check(foco() == f2, "TV: para cima volta para o mesmo jogo")
+    seta("ArrowUp"); z1, f_bar = zona(), foco()
+    check(z1 == "pagina" and not f_bar.startswith("card:"), "TV: acima dos jogos vem a barra da pagina (busca/Filtros), nao as abas (%s)" % f_bar)
+    seta("ArrowUp")
+    check(foco() == "tab:biblioteca", "TV: so do topo da pagina sobe para as abas, na aba atual (%s)" % foco())
+    seta("ArrowRight"); seta("ArrowLeft")
+    check(foco() == "tab:biblioteca", "TV: esquerda/direita andam so entre as abas")
+    seta("ArrowDown")
+    check(foco() == f_bar, "TV: descendo das abas volta para onde estava na pagina (%s)" % foco())
+    nav_b = pv.evaluate("document.querySelector('.nav').getBoundingClientRect().bottom")
+    for _ in range(6):
+        seta("ArrowDown")
+        if foco().startswith("card:"):
+            check(pv.evaluate("document.activeElement.getBoundingClientRect().top") >= nav_b - 1, "TV: jogo escolhido nunca fica atras das abas")
+    if pv.locator("#mplayer:not([hidden])").count():
+        for _ in range(6):
+            seta("ArrowDown")
+        check(zona() == "musica", "TV: do fim da pagina, para baixo chega na pilula da musica")
+        seta("ArrowUp"); check(zona() == "pagina" and foco().startswith("card:"), "TV: da pilula, para cima volta para os jogos")
+    pv.goto(URL + "/#/lobby"); pv.wait_for_selector("#page .card"); pv.wait_for_timeout(400)
+    pv.evaluate("document.activeElement && document.activeElement.blur()")
+    pegou_seta = False
+    for k in ["ArrowDown"] * 3 + ["ArrowRight"] * 4 + ["ArrowDown"] * 3 + ["ArrowUp"] * 6:
+        seta(k); pegou_seta = pegou_seta or pv.evaluate("document.activeElement.matches('.rn')")
+    check(not pegou_seta, "TV: as setinhas das fileiras do Lobby ficam fora do caminho do controle")
+    pv.goto(URL + "/#/biblioteca"); pv.wait_for_selector(".grid .card"); pv.wait_for_timeout(300)
+    pv.evaluate("document.activeElement && document.activeElement.blur()"); seta("ArrowDown")
     pv.keyboard.press("Enter"); pv.wait_for_selector("#sheet.on"); pv.wait_for_timeout(400)
     check(pv.locator("#sheet.on").count() == 1, "TV: OK abre o jogo focado")
     pv.keyboard.press("ArrowDown"); pv.wait_for_timeout(250)

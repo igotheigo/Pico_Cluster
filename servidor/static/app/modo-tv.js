@@ -7,7 +7,7 @@
       openPage = PC.openPage, playerAct = PC.playerAct;
 
   /* ---------- Modo TV: navegar so com o controle (APPLE.md: foco claro; checklist: estilo Big Picture) ---------- */
-  var Nav = { prev: {}, next: {}, held: {}, raf: 0, selT: 0, selFired: false };
+  var Nav = { prev: {}, next: {}, held: {}, raf: 0, selT: 0, selFired: false, last: {}, colX: null };
   var NAV_SEL = 'button:not([disabled]), a.btn, input:not([type=hidden]):not([type=file]), select, textarea, label.drop';
   function padButtons() {
     var gps = navigator.getGamepads ? navigator.getGamepads() : [], b = {}, any = false;
@@ -27,40 +27,114 @@
     return $('#sheet') || $('#app');
   }
   function visible(el) { var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; }
-  function navItems(scope) { return $$(NAV_SEL, scope).filter(visible); }
+  /* fora do caminho do controle: as setinhas das fileiras (o direcional ja rola a fileira) */
+  var NAV_SKIP = '.rn, [tabindex="-1"], [data-navskip]';
+  function navItems(scope) { return $$(NAV_SEL, scope).filter(function (el) { return !el.matches(NAV_SKIP) && visible(el); }); }
   function focusEl(el) {
     if (!el) return;
     el.focus({ preventScroll: true });
     el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: document.documentElement.classList.contains('rm') ? 'auto' : 'smooth' });
   }
+
+  /* Movimento do foco, no jeito das TVs (pedido do Igor 21/12: "a selecao fica pulando entre os menus de cima e as outras
+     opcoes"). A tela tem 3 zonas: abas, pagina e a pilula da musica.
+     - Esquerda/direita: so na MESMA fileira (cartoes lado a lado, botoes da barra). No fim da fileira o foco fica parado:
+       nunca pula para as abas nem para outra parte.
+     - Cima/baixo: vai para a fileira mais proxima naquela direcao, na mesma coluna (lembra a coluna enquanto sobe/desce,
+       mesmo passando por fileiras com menos itens).
+     - Acabou a zona (topo ou fim da pagina): ai sim passa para a zona vizinha (abas: a aba atual; pagina: volta para o
+       ultimo item escolhido nela). A ordem das zonas vem da tela: no celular as abas ficam embaixo e a musica em cima. */
+  function zoneOf(el) { return el.closest('.nav') ? 'abas' : el.closest('#mplayer') ? 'musica' : 'pagina'; }
+  function zoneEl(z) { return z === 'abas' ? $('.nav') : z === 'musica' ? $('#mplayer') : $('#page'); }
+  function zoneY(z) {   // altura da zona na tela, para saber quem fica em cima de quem
+    var el = zoneEl(z); if (!el || !visible(el)) return null;
+    if (z === 'pagina') return innerHeight / 2;
+    var r = el.getBoundingClientRect(); return (r.top + r.bottom) / 2;
+  }
+  function vOverlap(a, b) { return Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); }
+  function midX(r) { return (r.left + r.right) / 2; }
+  function midY(r) { return (r.top + r.bottom) / 2; }
+  function entrada(z, items, vindoDeCima) {
+    var it = items.filter(function (el) { return zoneOf(el) === z; });
+    if (!it.length) return null;
+    if (z === 'abas') return $('#tabs [aria-current=page]') || it[0];
+    var last = Nav.last[z];
+    if (last && last.isConnected && it.indexOf(last) >= 0) return last;
+    if (z === 'musica') return $('#mplayer [data-mp=open]') || it[0];
+    // pagina: o 1o cartao que aparece na tela (vindo de cima) ou o ultimo (vindo de baixo)
+    var top = 0, bot = innerHeight, nv = $('.nav'), mp = $('#mplayer');
+    [nv, mp].forEach(function (x) { if (x && visible(x)) { var r = x.getBoundingClientRect(); if (midY(r) < innerHeight / 2) top = Math.max(top, r.bottom); else bot = Math.min(bot, r.top); } });
+    var vis = it.filter(function (el) { var r = el.getBoundingClientRect(); return r.bottom > top + 4 && r.top < bot - 4; });
+    var cards = vis.filter(function (el) { return el.matches('.card'); });
+    var pool = cards.length ? cards : vis.length ? vis : it;
+    return vindoDeCima ? pool[0] : pool[pool.length - 1];
+  }
   function navMove(dir) {
     var scope = navScope(); if (!scope) return;
-    var items = navItems(scope), cur = document.activeElement;
+    var inApp = scope === $('#app'), mp = $('#mplayer'), cur = document.activeElement;
+    var items = navItems(scope).concat(inApp && mp && !mp.hidden ? navItems(mp) : []);   // a pilula fica fora do #app
     if (!items.length) return;
     if (!cur || items.indexOf(cur) < 0) {
-      focusEl(scope.querySelector('[aria-current=page]') && scope === $('#app') ? ($('#page .card') || items[0]) : items[0]); return;
+      Nav.colX = null;
+      focusEl(inApp ? (entrada('pagina', items, true) || items[0]) : items[0]); return;
     }
     if (cur.matches('input[type=range]') && (dir === 'left' || dir === 'right')) {
       var st = parseFloat(cur.step) || 1; cur.value = Math.min(parseFloat(cur.max), Math.max(parseFloat(cur.min), parseFloat(cur.value) + (dir === 'right' ? st : -st)));
       cur.dispatchEvent(new Event('input', { bubbles: true })); return;
     }
-    var a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2, best = null, bs = Infinity;
-    items.forEach(function (el) {
-      if (el === cur) return;
-      var r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, dx = x - ax, dy = y - ay, main, side;
-      if (dir === 'right') { main = dx; side = dy; } else if (dir === 'left') { main = -dx; side = dy; } else if (dir === 'down') { main = dy; side = dx; } else { main = -dy; side = dx; }
-      if (main <= 4) return;
-      var score = main + Math.abs(side) * 2.2;
-      if (score < bs) { bs = score; best = el; }
+    var a = cur.getBoundingClientRect(), z = inApp ? zoneOf(cur) : 'x';
+    var mesmos = items.filter(function (el) { return el !== cur && (!inApp || zoneOf(el) === z); });
+    if (dir === 'left' || dir === 'right') {
+      Nav.colX = null;
+      var sgn = dir === 'right' ? 1 : -1, best = null, bd = Infinity;
+      mesmos.forEach(function (el) {
+        var r = el.getBoundingClientRect();
+        if (vOverlap(a, r) < Math.min(a.height, r.height) * 0.4) return;            // outra fileira
+        var d = sgn * (midX(r) - midX(a)); if (d <= 4) return;
+        if (d < bd) { bd = d; best = el; }
+      });
+      if (best) focusEl(best);
+      return;                                                                       // fim da fileira: fica onde esta
+    }
+    var down = dir === 'down', cx = Nav.colX != null ? Nav.colX : midX(a), ca = midY(a);
+    var cand = mesmos.filter(function (el) {
+      var r = el.getBoundingClientRect(), c = midY(r);
+      return down ? (c > ca + 4 && vOverlap(a, r) < Math.min(a.height, r.height) * 0.4) : (c < ca - 4 && vOverlap(a, r) < Math.min(a.height, r.height) * 0.4);
     });
-    if (best) focusEl(best);
+    if (cand.length) {
+      var rs = cand.map(function (el) { return el.getBoundingClientRect(); });
+      var edge = down ? Math.min.apply(null, rs.map(function (r) { return r.top; })) : Math.max.apply(null, rs.map(function (r) { return r.bottom; }));
+      var best2 = null, bd2 = Infinity;
+      cand.forEach(function (el, k) {
+        var r = rs[k];
+        if (down ? r.top > edge + r.height * 0.5 : r.bottom < edge - r.height * 0.5) return;   // so a fileira mais perto
+        var d = Math.abs(midX(r) - cx);
+        if (d < bd2) { bd2 = d; best2 = el; }
+      });
+      Nav.colX = cx; focusEl(best2); return;
+    }
+    if (!inApp) return;
+    // acabou a zona: passa para a vizinha naquela direcao (ordem pela posicao na tela)
+    var zs = ['abas', 'pagina', 'musica'].filter(function (q) { return zoneY(q) !== null && items.some(function (el) { return zoneOf(el) === q; }); })
+      .sort(function (p, q) { return zoneY(p) - zoneY(q); });
+    var nz = zs[zs.indexOf(z) + (down ? 1 : -1)];
+    if (!nz) return;
+    Nav.colX = null;
+    focusEl(entrada(nz, items, down));
   }
+  /* lembra o ultimo item de cada zona (voltar das abas para a pagina cai onde estava) */
+  document.addEventListener('focusin', function (e) {
+    var el = e.target; if (!el || !el.closest || !el.closest('#app, #mplayer')) return;
+    Nav.last[zoneOf(el)] = el;
+  });
   function navBack() {
     var md = document.querySelector('.modal');
     if (md) { var c = md.querySelector('[data-navback], [data-upclose], #ask-c'); if (c) c.click(); else md.remove(); return; }   // [data-navback]: menu de filtros (volta um nivel)
     var P = window.PicoPlayer;
     if (P.on) { if (hmOpen()) { if (HM.page !== 'main') openPage('main'); else closeMenu(); } return; }   // B: volta um nivel; no principal fecha
-    if (S.sheetId) { dismissSheet(); var c2 = document.querySelector('.card[data-game]'); if (c2) setTimeout(function () { focusEl(document.querySelector('#page .card') || c2); }, 60); }
+    if (S.sheetId) { dismissSheet(); setTimeout(function () { var l = Nav.last.pagina; focusEl(l && l.isConnected ? l : document.querySelector('#page .card')); }, 60); return; }
+    // nada aberto: B leva o foco para as abas (de qualquer ponto da pagina, sem subir item por item)
+    var ab = $('#tabs [aria-current=page]'); if (ab && document.activeElement !== ab) focusEl(ab);
   }
   function navTab(step) {
     var tabs = $$('#tabs .tab'); if (!tabs.length || window.PicoPlayer.on || S.sheetId) return;
