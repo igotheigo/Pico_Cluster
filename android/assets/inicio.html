@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PicoCluster</title>
+<!-- Tela do app Android: endereco do servidor (1a vez, trocar, ou quando o servidor nao abre). Estilo do PicoCluster: vidro, escuro. -->
+<style>
+  :root { --bg: #0b0d1a; --text: #f2f3f8; --text2: rgba(235,235,245,.62); --accent: #29adff; --red: #ff004d; --fill: rgba(255,255,255,.08); --edge: rgba(255,255,255,.14); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { display: grid; place-items: center; padding: 24px; background:
+    radial-gradient(60% 50% at 20% 10%, rgba(255,0,77,.18), transparent 70%), radial-gradient(60% 50% at 90% 90%, rgba(41,173,255,.18), transparent 70%), var(--bg); }
+  .box { width: min(420px, 100%); padding: 28px 22px 22px; border-radius: 28px; background: rgba(255,255,255,.06); border: 1px solid var(--edge);
+    -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%); box-shadow: 0 30px 80px -20px rgba(0,0,0,.6);
+    animation: entra .55s cubic-bezier(.2,.9,.25,1) both; }
+  @keyframes entra { from { opacity: 0; transform: translateY(14px) scale(.98); } }
+  .logo { width: 56px; height: 56px; display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 18px; }
+  .logo i { border-radius: 4px; background: #222538; } .logo i:nth-child(1) { background: var(--red); } .logo i:nth-child(4) { background: var(--accent); }
+  h1 { margin: 0 0 6px; font-size: 1.7rem; letter-spacing: -.02em; }
+  p { margin: 0 0 18px; color: var(--text2); font-size: .95rem; }
+  label { display: block; font-weight: 600; font-size: .9rem; margin-bottom: 8px; }
+  input { width: 100%; min-height: 50px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--edge); background: var(--fill); color: var(--text); font: inherit; outline: none; }
+  input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(41,173,255,.18); }
+  button { width: 100%; min-height: 52px; margin-top: 14px; border: 0; border-radius: 999px; background: var(--accent); color: #001726; font-family: inherit; font-size: 1rem; font-weight: 700;
+    cursor: pointer; transition: transform .11s cubic-bezier(.2,.9,.25,1), opacity .2s; }
+  button:active { transform: scale(.97); }
+  button.sec { background: var(--fill); color: var(--text); font-weight: 600; }
+  button:disabled { opacity: .55; }
+  .erro { display: none; margin: 0 0 16px; padding: 12px 14px; border-radius: 14px; background: rgba(255,0,77,.14); color: #ffd0dc; font-size: .92rem; }
+  .erro.on { display: block; }
+  .dica { margin: 16px 0 0; font-size: .82rem; }
+  @media (prefers-reduced-motion: reduce) { .box { animation: none; } button { transition: none; } }
+</style>
+</head>
+<body>
+  <form class="box" id="f" autocomplete="off">
+    <div class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <h1>PicoCluster</h1>
+    <p id="sub">Digite o endereço do seu servidor PicoCluster.</p>
+    <div class="erro" id="erro" role="alert"></div>
+    <label for="url">Endereço do servidor</label>
+    <input id="url" type="url" inputmode="url" placeholder="https://seu-servidor.ts.net:10443" spellcheck="false" autocapitalize="off">
+    <button id="ok" type="submit">Conectar</button>
+    <button id="tenta" class="sec" type="button" hidden>Tentar de novo</button>
+    <p class="dica">O Tailscale precisa estar ligado neste aparelho. Endereço com https (o do <b>tailscale serve</b>) ou http com o IP do Tailscale e a porta.</p>
+  </form>
+<script>
+  var app = window.PicoApp, q = new URLSearchParams(location.search), url = document.getElementById('url'), erro = document.getElementById('erro');
+  var salvo = app ? app.endereco() : '';
+  if (salvo) url.value = salvo.replace(/\/$/, '');
+  function avisa(t) { erro.textContent = t; erro.classList.add('on'); }
+  if (q.get('erro')) {
+    document.getElementById('sub').textContent = 'Não consegui abrir o servidor.';
+    avisa('Confira se o Tailscale está ligado e se o servidor está no ar. Se o endereço mudou, corrija abaixo.');
+    document.getElementById('tenta').hidden = false;
+  }
+  if (q.get('trocar')) document.getElementById('sub').textContent = 'Trocar o endereço do servidor.';
+  document.getElementById('tenta').onclick = function () { if (salvo) location.href = salvo; };
+  document.getElementById('f').onsubmit = function (e) {
+    e.preventDefault();
+    var u = url.value.trim();
+    if (!/^https?:\/\/[^\s/]+/i.test(u)) { if (u && !/^https?:/i.test(u)) u = 'https://' + u; else return avisa('O endereço começa com https:// ou http://'); }
+    u = u.replace(/\/+$/, '');
+    var ok = document.getElementById('ok'); ok.disabled = true; ok.textContent = 'Conectando…'; erro.classList.remove('on');
+    var t = setTimeout(function () { fim(false); }, 9000), feito = false;
+    function fim(bom) {
+      if (feito) return; feito = true; clearTimeout(t); ok.disabled = false; ok.textContent = 'Conectar';
+      if (bom) { if (app) app.salvar(u); else location.href = u; }
+      else avisa('Não achei o PicoCluster nesse endereço. Confira o endereço e se o Tailscale está ligado.');
+    }
+    fetch(u + '/healthz', { mode: 'no-cors', cache: 'no-store' }).then(function () { fim(true); }).catch(function () { fim(false); });
+  };
+  url.focus();
+</script>
+</body>
+</html>

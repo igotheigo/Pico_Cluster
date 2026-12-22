@@ -411,7 +411,8 @@ with navegador() as (pw, br):
         pd.screenshot(path=str(SHOTS / ("16-%s-modo-escuro-forcado.png" % t)))
         from PIL import Image
         px = Image.open(str(SHOTS / ("16-%s-modo-escuro-forcado.png" % t))).convert("RGB").getpixel((6, 420))
-        check(min(px) > 200, "tema %s com modo escuro forcado do celular continua claro (pixel %s)" % (t, px))
+        lum = 0.299 * px[0] + 0.587 * px[1] + 0.114 * px[2]   # claro = luminancia alta (o Candy tem bolhas rosa animadas no fundo)
+        check(lum > 150, "tema %s com modo escuro forcado do celular continua claro (pixel %s, luminancia %.0f)" % (t, px, lum))
     pd.evaluate("fetch('/api/me/prefs',{method:'PUT',headers:{'X-PC':'1','Content-Type':'application/json'},body:JSON.stringify({theme:'preto'})})")
     brd.close()
     check(not [e for e in errors if "favicon" not in e], "sem erros de JS no console (%s)" % [e for e in errors][:3])

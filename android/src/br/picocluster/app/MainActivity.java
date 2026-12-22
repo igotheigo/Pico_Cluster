@@ -1,0 +1,167 @@
+package br.picocluster.app;
+
+/* PicoCluster para Android (pedido do Igor, 21/12/2026): uma "casca" simples que abre o servidor PicoCluster em tela cheia.
+   - 1a vez: tela para digitar o endereco do servidor (fica guardado). O Tailscale precisa estar ligado no aparelho.
+   - Tela cheia de verdade (sem barra do navegador nem do sistema), tela sempre acesa, musica sem precisar tocar antes.
+   - Voltar do Android: fecha o que estiver aberto no PicoCluster (ficha, menu, jogo...); na tela inicial, sai.
+   - Enviar cartuchos (escolher arquivo) e Baixar cartucho funcionam. Links de fora (Lexaloffle...) abrem no navegador.
+   Nada do PICO-8 vai no app: tudo vem do servidor. Sem bibliotecas: so o Android. */
+
+import android.app.Activity;
+import android.app.DownloadManager;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Environment;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.URLUtil;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+
+public class MainActivity extends Activity {
+    static final String INICIO = "file:///android_asset/inicio.html";
+    static final int ESCOLHER_ARQUIVO = 7;
+    WebView web;
+    SharedPreferences prefs;
+    ValueCallback<Uri[]> arquivoCb;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        prefs = getSharedPreferences("picocluster", MODE_PRIVATE);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        web = new WebView(this);
+        web.setBackgroundColor(Color.rgb(11, 13, 26));
+        setContentView(web);
+        telaCheia();
+
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);      // musica dos cartuchos comeca sozinha
+        s.setAllowFileAccess(true);                          // so para a tela de endereco (inicio.html)
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        s.setUserAgentString(s.getUserAgentString() + " PicoClusterApp/1.0");
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
+        web.addJavascriptInterface(new Ponte(), "PicoApp");
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                Uri u = r.getUrl();
+                if ("file".equals(u.getScheme()) || mesmoServidor(u)) return false;
+                try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException e) { /* sem app para abrir */ }
+                return true;                                  // link de fora: abre no navegador
+            }
+            @Override
+            public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+                if (r.isForMainFrame() && !"file".equals(r.getUrl().getScheme()))
+                    v.loadUrl(INICIO + "?erro=1");             // servidor fora do ar / Tailscale desligado
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (arquivoCb != null) arquivoCb.onReceiveValue(null);
+                arquivoCb = cb;
+                try { startActivityForResult(p.createIntent(), ESCOLHER_ARQUIVO); }
+                catch (ActivityNotFoundException e) { arquivoCb = null; return false; }
+                return true;
+            }
+        });
+        web.setDownloadListener((url, ua, disp, mime, len) -> {
+            try {
+                DownloadManager.Request q = new DownloadManager.Request(Uri.parse(url));
+                String nome = URLUtil.guessFileName(url, disp, mime);
+                q.addRequestHeader("Cookie", CookieManager.getInstance().getCookie(url));
+                q.addRequestHeader("User-Agent", ua);
+                q.setTitle(nome);
+                q.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                q.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, nome);
+                ((DownloadManager) getSystemService(DOWNLOAD_SERVICE)).enqueue(q);
+                Toast.makeText(this, "Baixando " + nome, Toast.LENGTH_SHORT).show();
+            } catch (Exception e) {
+                Toast.makeText(this, "Não deu para baixar: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            }
+        });
+
+        if (b != null) web.restoreState(b);
+        else abrir();
+    }
+
+    void abrir() {
+        String url = prefs.getString("url", "");
+        web.loadUrl(url.isEmpty() ? INICIO : url);
+    }
+
+    boolean mesmoServidor(Uri u) {
+        Uri s = Uri.parse(prefs.getString("url", ""));
+        return s.getHost() != null && s.getHost().equalsIgnoreCase(u.getHost()) && s.getPort() == u.getPort();
+    }
+
+    /* tela cheia: some a barra de status e a de navegacao; arrastar da borda mostra por um instante */
+    void telaCheia() {
+        getWindow().setDecorFitsSystemWindows(true);
+        WindowInsetsController c = getWindow().getInsetsController();
+        if (c != null) {
+            c.hide(WindowInsets.Type.systemBars());
+            c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) telaCheia(); }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        if (req == ESCOLHER_ARQUIVO && arquivoCb != null) {
+            arquivoCb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
+            arquivoCb = null;
+            return;
+        }
+        super.onActivityResult(req, res, data);
+    }
+
+    /* Voltar: o PicoCluster fecha o que estiver aberto (window.__pcBack); se nao tinha nada, o app vai para o fundo */
+    @Override
+    public void onBackPressed() {
+        web.evaluateJavascript("(function(){try{return window.__pcBack?String(window.__pcBack()):'nao'}catch(e){return 'nao'}})()", r -> {
+            if (r != null && r.contains("true")) return;
+            if (web.getUrl() != null && web.getUrl().startsWith(INICIO) && !prefs.getString("url", "").isEmpty()) { abrir(); return; }
+            moveTaskToBack(true);
+        });
+    }
+
+    @Override protected void onPause() { super.onPause(); web.onPause(); CookieManager.getInstance().flush(); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); telaCheia(); }
+    @Override protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); web.saveState(o); }
+
+    /* o que a pagina pode pedir ao app (window.PicoApp) */
+    class Ponte {
+        @JavascriptInterface public String endereco() { return prefs.getString("url", ""); }
+        @JavascriptInterface public String versao() { return "1.0"; }
+        @JavascriptInterface public void salvar(String url) {
+            String u = url == null ? "" : url.trim();
+            while (u.endsWith("/")) u = u.substring(0, u.length() - 1);
+            prefs.edit().putString("url", u + "/").apply();
+            runOnUiThread(() -> abrir());
+        }
+        @JavascriptInterface public void trocar() { runOnUiThread(() -> web.loadUrl(INICIO + "?trocar=1")); }
+    }
+}

@@ -92,6 +92,20 @@
   boot();
   navStart();
 
+  /* ---------- app Android (android/, WebView): o botao Voltar do Android pergunta aqui o que fechar ----------
+     true = fechou algo; false = nada aberto na tela inicial (o app vai para o fundo) */
+  window.__pcBack = function () {
+    if (PC.filtersOpen()) { PC.filtersBack(); return true; }
+    if (PC.hmOpen()) { if (PC.HM.page !== 'main') PC.openPage('main'); else PC.closeMenu(); return true; }
+    var md = document.querySelector('.modal');
+    if (md) { var c = md.querySelector('[data-navback], [data-upclose], #ask-c'); if (c) c.click(); else md.remove(); return true; }
+    if (window.PicoPlayer.on) { var h = document.querySelector('#player [data-pl=home]'); if (h) h.click(); return true; }   // no jogo: abre o menu Home
+    if (S.sheetId) { PC.dismissSheet(); return true; }
+    if (S.user && PC.route().name !== 'lobby') { PC.go('#/lobby'); return true; }
+    return false;
+  };
+  if (window.PicoApp) document.documentElement.classList.add('app-android');
+
   /* usado pelos outros arquivos */
   PC.boot = boot;
 })(window.PC = window.PC || {});

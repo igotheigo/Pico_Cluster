@@ -1046,3 +1046,20 @@ Pedidos do Igor (parte 2 = musicas, depois).
   lenta: B fechando a ficha e RB trocando de aba demoraram mais que o tempo fixo). Sozinha: 45 OK 4 vezes. O teste agora
   espera a condicao (ate 5 s) em vez de um tempo fixo; duas rodadas completas seguidas: 454 OK / 0 FALHA. O app nao mudou:
   o bloco continua o 212b738.
+
+### 2026-12-21 20:00 - App Android (APK) - em andamento
+Pedido do Igor: "um apk simples so para linkar com o servidor".
+- Pasta android/ (sem Gradle, sem bibliotecas): MainActivity.java (WebView em tela cheia, tela acesa, musica sem precisar
+  tocar, Voltar do Android pergunta ao PicoCluster o que fechar, escolher arquivo para enviar cartuchos, Baixar pelo
+  gerenciador de downloads, links de fora abrem no navegador, http liberado para o IP do Tailscale), assets/inicio.html
+  (endereco do servidor na 1a vez / quando nao abre / trocar; confere /healthz antes de salvar), icone adaptavel a partir
+  do icone do PicoCluster, build.sh (aapt2, javac, d8, zipalign, apksigner).
+- Servidor: window.__pcBack (filtros, menu Home, janelas, jogo = abre o menu Home, ficha, outra aba = Lobby, Lobby = app
+  vai para o fundo); Ajustes mostra "App Android > Servidor > Trocar" so dentro do app.
+- Compilar: este ambiente nao baixa de dl.google.com (SDK do Android). Tentei preparar a compilacao pelo GitHub (criar
+  segredo com a chave de assinatura pela API): o modo automatico bloqueou (sessao nao deve mexer em segredos/Actions).
+  Igor escolheu liberar os sites do Android em claude.ai; com o build.sh sem Gradle, so dl.google.com e preciso.
+- Chave de assinatura: gerada FORA do repositorio (/home/claude/work/apk-chave, RSA 3072, 50 anos; SHA-256
+  56:9B:FE:5A:...:29:C0). Atualizacoes do APK precisam da mesma chave.
+- Testes: e2e contas_tv com window.PicoApp de mentira (Voltar em cada caso, Ajustes, Trocar). Teste do tema Candy com
+  modo escuro forcado deixou de olhar 1 pixel exato (bolhas animadas) e passou a medir luminancia. e2e 464 OK / 0 FALHA.
