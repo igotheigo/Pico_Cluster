@@ -1141,3 +1141,4 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
 - APK 1.3 (versionCode 4) em static/PicoCluster.apk; copia em /home/claude/work/PicoCluster-android-1.3.apk.
 - Testes novos (contas_tv): botao preso ao abrir, Start/Select+Start pelo app, assistente com tecla do app e Voltar,
   Testar controle, aviso de versao, som 4096 em 4 pedacos de 1024 na TV e tamanho normal no PC. e2e 509 OK / 0 FALHA.
+- Bloco 2c1b25a (1.11.0): instalador 22 OK; tarball conferido com o APK 1.3 (TODOS OK).
