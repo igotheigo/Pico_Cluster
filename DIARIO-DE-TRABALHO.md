@@ -1197,5 +1197,6 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
 - Som em fila: pedacos de 21 ms (antes 43), folga recomeca em 200 ms (chave pc.tvsom.folga2) e diminui 40 ms por minuto sem falha
   para o jogo seguinte. Jogando na TV, a tela de tras nao e desenhada. Ajustes mostra "modo leve" ou "modo normal".
 - Bloco: o teste 5/5 tambem exporta com -w e diz se o modo leve funciona em cada PICO-8 (se nao, so avisa).
-- e2e 541 OK / 0 FALHA; pytest 135 OK. NAO testado com o PICO-8 de verdade (nao fica aqui) nem numa Mi Box: a linha do bloco e
+- e2e: 540 OK e 1 falha, que era do proprio teste (erro provocado de proposito); corrigida e contas_tv refeito, 0 FALHA. pytest 135 OK. NAO testado com o PICO-8 de verdade (nao fica aqui) nem numa Mi Box: a linha do bloco e
   os numeros de Ajustes sao a prova que falta.
+- Bloco 78e4f1a (1.12.2): instalador 24 OK; tarball conferido (TODOS OK).
