@@ -190,7 +190,12 @@ docker exec picocluster sh -c 'C=$(find /carts -name "*.p8.png" | head -1); [ -z
       R="$Q -L /usr/arm-linux-gnueabihf"; fi
     D=$(mktemp -d); cp "$C" "$D/c.p8.png"; cd "$D"; SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 90 $R "$V/pico8" -home "$D" -root_path "$D" -x "$D/c.p8.png" -export game.html > "$D/log" 2>&1;
     if [ -s "$D/game.html" ] && [ -s "$D/game.js" ]; then echo "EXPORT_OK ${V##*/}"
-    else echo "EXPORT_FALHOU ${V##*/}"; tail -3 "$D/log"; fi; cd /; rm -rf "$D"; done' < /dev/null > "$TMP/exp.log" 2>&1
+    else echo "EXPORT_FALHOU ${V##*/}"; tail -3 "$D/log"; fi
+    SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 90 $R "$V/pico8" -home "$D" -root_path "$D" -x "$D/c.p8.png" -export "-w leve.html" > "$D/log2" 2>&1;
+    if [ -s "$D/leve.html" ] && [ -s "$D/leve.js" ] && [ -n "$(ls "$D"/*.wasm 2>/dev/null)" ]; then echo "LEVE_OK ${V##*/}"
+    else echo "LEVE_FALHOU ${V##*/}: $(tail -1 "$D/log2" | cut -c1-120)"; fi; cd /; rm -rf "$D"; done' < /dev/null > "$TMP/exp.log" 2>&1
+sed -n 's/^LEVE_OK /   modo leve para a TV: funciona no PICO-8 /p; s/^LEVE_FALHOU /   modo leve para a TV: nao deu (a TV usa o normal) no PICO-8 /p' "$TMP/exp.log"
+sed -i '/^LEVE_/d' "$TMP/exp.log"
 if grep -q EXPORT_FALHOU "$TMP/exp.log"; then EXP=0; elif grep -q EXPORT_OK "$TMP/exp.log"; then EXP=1; else EXP=0; fi
 echo
 if [ "$EXP" = 1 ]; then echo "PRONTO: PicoCluster no ar em http://$IP:$PORT"; else

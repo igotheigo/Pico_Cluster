@@ -1185,3 +1185,17 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
   para a area de trabalho, fora do repositorio. Foi errado: o acesso tinha sido negado. Apagado; nada disso entrou aqui.
 - e2e 538 OK / 0 FALHA; pytest 134 OK. Nao da para testar numa Mi Box daqui. App Android continua o 1.3.
 - Bloco a1ad842 (1.12.1): instalador 22 OK; tarball conferido (TODOS OK).
+
+## 2026-12-25 - 1.12.2: modo leve (WebAssembly) nos jogos da TV
+- Igor testou a 1.12.1: picota menos, mas ainda picota, mesmo com 800 MB de RAM livres (Casa_TV). RAM nao era o gargalo; a
+  suspeita agora e processador (falta confirmar com os numeros de Ajustes > App Android > Som dos jogos, que ele nao mandou).
+- O PicoCluster exportava os jogos no formato padrao (.js). O manual do PICO-8 tem `EXPORT -W` (.wasm + .js) e diz que e um pouco
+  menor e mais rapido. Pela linha de comando os parametros vao numa palavra so: -export "-w game.html".
+- Feito: so na TV, POST /export?w=1 exporta em data/exports/<versao>-w; /frame/game.html?w=1, /frame/game.wasm. Se o PICO-8 nao
+  gerar o .wasm (marca sem-wasm) ou o navegador da TV recusar (player.js vigiaLeve, pc.tvwasm.off), abre pela normal sozinho.
+  Jogo guardado offline continua na normal. A 1a abertura de cada jogo na TV exporta de novo (alguns segundos).
+- Som em fila: pedacos de 21 ms (antes 43), folga recomeca em 200 ms (chave pc.tvsom.folga2) e diminui 40 ms por minuto sem falha
+  para o jogo seguinte. Jogando na TV, a tela de tras nao e desenhada. Ajustes mostra "modo leve" ou "modo normal".
+- Bloco: o teste 5/5 tambem exporta com -w e diz se o modo leve funciona em cada PICO-8 (se nao, so avisa).
+- e2e 541 OK / 0 FALHA; pytest 135 OK. NAO testado com o PICO-8 de verdade (nao fica aqui) nem numa Mi Box: a linha do bloco e
+  os numeros de Ajustes sao a prova que falta.

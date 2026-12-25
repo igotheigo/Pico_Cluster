@@ -386,6 +386,8 @@ with navegador() as (pw, br):
     pv.goto(URL + "/#/biblioteca"); pv.wait_for_selector(".grid .card"); pv.locator(".card", has_text="Dank Tomb").click(); pv.wait_for_selector("#sheet.on"); pv.click("#sheet [data-play]")
     pv.wait_for_selector("#player.on"); pv.wait_for_timeout(1500)
     fr = [f for f in pv.frames if f != pv.main_frame][0]
+    lv = fr.evaluate("[location.search.includes('&w=1'), window.__pcWasm, window.__leve || false, window.__ready]")
+    check(lv == [True, "ok", True, True], "TV: o jogo abre no modo leve (WebAssembly) e carrega (%s)" % lv)
     au = fr.evaluate("(() => { const c = new AudioContext(); const r = [window.__pcAudioTV || 0, c instanceof AudioContext, typeof c.createGain]; c.close(); return r; })()")
     check(au == [1, True, "function"], "TV: o jogo abre o som com folga maior e o AudioContext continua normal (%s)" % au)
     # som em fila (somfila.js): o jeito do PICO-8 oficial (ScriptProcessor de 1 canal que le data.length) toca de verdade
@@ -404,17 +406,17 @@ with navegador() as (pw, br):
         const c = { state: 'running', sampleRate: 48000, currentTime: 1, baseLatency: 0, createBuffer: (k, l, sr) => new AudioBuffer({ numberOfChannels: k, length: l, sampleRate: sr }),
           createBufferSource: () => ({ connect() {}, start(t) { st.push(t); } }) };
         const n = window.PicoSomFila.fila(c, 1024, 1); n.onaudioprocess = e => e.outputBuffer.getChannelData(0).fill(0.5); n.connect({}); await esp(150);
-        const colado = a => a.every((t, i) => !i || Math.abs(t - a[i - 1] - 2048 / 48000) < 1e-6);
-        const r = { ini: st.length, fim: st[st.length - 1] + 2048 / 48000, colado: colado(st) };
+        const colado = a => a.every((t, i) => !i || Math.abs(t - a[i - 1] - 1024 / 48000) < 1e-6);
+        const r = { ini: st.length, fim: st[st.length - 1] + 1024 / 48000, colado: colado(st) };
         c.currentTime = 1.15; await esp(120); r.segue = colado(st) && st.length > r.ini;
         c.state = 'suspended'; const p0 = st.length; await esp(120); r.pausa = st.length === p0; c.state = 'running'; await esp(120); r.volta = colado(st);
-        c.currentTime = 9; await esp(120); r.faltas = window.PicoSomFila.info.faltas - antes; r.folga = parent.localStorage.getItem('pc.tvsom.folga');
-        r.depois = st[st.length - 1] > 9.2; n.disconnect(); parent.localStorage.removeItem('pc.tvsom.folga'); return r; }""")
+        c.currentTime = 9; await esp(120); r.faltas = window.PicoSomFila.info.faltas - antes; r.folga = parent.localStorage.getItem('pc.tvsom.folga2');
+        r.depois = st[st.length - 1] > 9.2; n.disconnect(); parent.localStorage.removeItem('pc.tvsom.folga2'); return r; }""")
     check(fl["colado"] and fl["segue"] and fl["fim"] >= 1.2 and fl["pausa"] and fl["volta"], "TV: fila do som com 200 ms prontos, pedacos colados, e a pausa nao perde nem repete som (%s)" % fl)
     check(fl["faltas"] == 1 and fl["folga"] == "0.26" and fl["depois"], "TV: faltou som, a folga aumenta e fica guardada neste aparelho (%s)" % fl)
     pv.wait_for_timeout(2200)
     inf = pv.evaluate("JSON.parse(localStorage.getItem('pc.tvsom.info') || 'null')")
-    check(inf is not None and "faltas" in inf and inf["folga"] >= 200, "TV: o jogo guarda como foi o som (faltas e folga) neste aparelho (%s)" % inf)
+    check(inf is not None and inf["leve"] is True and "faltas" in inf and inf["folga"] >= 200, "TV: o jogo guarda como foi o som (faltas e folga) neste aparelho (%s)" % inf)
     pv.evaluate("window.__pcBack()"); pv.wait_for_selector("#player .homemenu.on"); pv.wait_for_timeout(400); pv.click("[data-pl=exit]"); pv.wait_for_selector("#sheet.on")
     pv.evaluate("window.__pcBack()"); pv.wait_for_selector("#sheet", state="detached"); pv.wait_for_timeout(200)
     pv.goto(URL + "/#/ajustes"); pv.wait_for_selector("#tvsom")
@@ -428,7 +430,20 @@ with navegador() as (pw, br):
     fr3 = [f for f in pv.frames if f != pv.main_frame][0]
     nm = fr3.evaluate("(() => { const c = new AudioContext(), n = c.createScriptProcessor(1024, 1, 1), r = [n instanceof ScriptProcessorNode, window.__pcAudioTV || 0]; c.close(); return r; })()")
     check(nm == [True, 1], "TV com som Normal: o ScriptProcessor e o de verdade, com a folga na saida (%s)" % nm)
-    pv.evaluate("window.__pcBack()"); pv.wait_for_timeout(300)
+    pv.evaluate("window.__pcBack()"); pv.wait_for_selector("#player .homemenu.on"); pv.wait_for_timeout(400); pv.click("[data-pl=exit]"); pv.wait_for_selector("#sheet.on")
+    pv.evaluate("window.__pcBack()"); pv.wait_for_selector("#sheet", state="detached"); pv.wait_for_timeout(200)
+    # navegador da TV que recusa o WebAssembly deste jogo: abre sozinho pelo modo normal e nao tenta de novo
+    pv.add_init_script("if (location.search.includes('w=1')) { WebAssembly.instantiate = WebAssembly.instantiateStreaming = () => Promise.reject(new Error('recusado')); }")
+    pv.locator(".card", has_text="Driftmania").click(); pv.wait_for_selector("#sheet.on"); pv.click("#sheet [data-play]")
+    ok_n = False
+    for _ in range(60):
+        f4 = [f for f in pv.frames if "/frame/game.html" in f.url]
+        if f4 and "w=1" not in f4[0].url and f4[0].evaluate("window.__ready === true"):
+            ok_n = True; break
+        pv.wait_for_timeout(250)
+    errors[:] = [e for e in errors if e != "recusado"]   # so o erro que este teste provoca de proposito
+    desl = pv.evaluate("JSON.parse(localStorage.getItem('pc.tvwasm.off') || '[]').length")
+    check(ok_n and desl == 1, "TV: jogo que nao abre no modo leve volta sozinho para o normal, e isso fica lembrado (%s, %s)" % (ok_n, desl))
     cv.close()
 
     # ---------- Layout da TV (estilo Apple TV): liga sozinho no app da TV (pedido do Igor 25/12) ----------
@@ -522,6 +537,7 @@ with navegador() as (pw, br):
     check(not pp.evaluate("document.documentElement.classList.contains('padnav')"), "PC no navegador: setas nao viram controle de TV")
     pp.locator(".card", has_text="Dank Tomb").click(); pp.wait_for_selector("#sheet.on"); pp.click("#sheet [data-play]"); pp.wait_for_selector("#player.on"); pp.wait_for_timeout(1500)
     fr2 = [f for f in pp.frames if f != pp.main_frame][0]
+    check(fr2.evaluate("[location.search.includes('w=1'), typeof window.__pcWasm]") == [False, "undefined"], "PC no navegador: continua na exportacao normal")
     check(fr2.evaluate("[window.__pcAudioTV || 0, window.__pcAudioFila || 0, !!window.PicoSomFila]") == [0, 0, True], "PC no navegador: o som do jogo nao muda")
     check(fr2.evaluate("(() => { const c = new AudioContext(), n = c.createScriptProcessor(1024, 0, 2), r = n.bufferSize; c.close(); return r; })()") == 1024,
           "PC no navegador: o ScriptProcessor continua do tamanho pedido")

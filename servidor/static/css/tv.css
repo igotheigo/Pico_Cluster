@@ -163,3 +163,5 @@ html.tv[data-theme="1996"] .mplayer { top: auto; bottom: calc(var(--safe-b) + 4.
 html.tv[data-theme="1996"].tv-abas-fora .mplayer { transform: none; opacity: 1; pointer-events: auto; }
 html.tv[data-theme="1996"] #toast { bottom: calc(var(--safe-b) + 7rem); }
 html.tv[data-theme="1996"] #page :focus { scroll-margin-bottom: 7.6rem; }   /* a pilula fica logo acima da barra de tarefas */
+/* jogando: a tela de tras (capas, vidro) nao e desenhada, sobra processador para o jogo */
+html.tv.playing #app { visibility: hidden; }

@@ -130,7 +130,7 @@
     try { inf = JSON.parse(localStorage.getItem('pc.tvsom.info') || 'null'); } catch (e) { inf = null; }
     var txt = m === 'fila' ? 'Fila: o som fica pronto um pouco antes, para não picotar (sai uma fração de segundo atrasado).' : 'Normal: como no celular e no PC.';
     if (inf && m === 'fila') txt += ' Último jogo: ' + (inf.faltas ? 'o som faltou ' + inf.faltas + (inf.faltas > 1 ? ' vezes' : ' vez') : 'nenhuma falha no som') + ' · folga de ' + inf.folga + ' ms' +
-      (inf.fps ? ' · ' + inf.fps + ' quadros por segundo' : '') + (inf.espera ? ' · maior travada de ' + inf.espera + ' ms' : '') + ' · som usa ' + (inf.carga || 0) + '% do tempo.';
+      (inf.fps ? ' · ' + inf.fps + ' quadros por segundo' : '') + (inf.espera ? ' · maior travada de ' + inf.espera + ' ms' : '') + ' · som usa ' + (inf.carga || 0) + '% do tempo' + (inf.nucleo ? '' : inf.leve ? ' · modo leve' : ' · modo normal') + '.';
     return '<div class="li"><div><span>Som dos jogos</span><div class="small" id="tvsom-info">' + esc(txt) + '</div></div>' +
       '<div class="seg" id="tvsom" role="group" aria-label="Som dos jogos">' + [['fila', 'Fila'], ['normal', 'Normal']].map(function (o) {
         return '<button data-tvsom="' + o[0] + '" aria-pressed="' + (m === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div></div>';

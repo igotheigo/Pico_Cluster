@@ -46,6 +46,7 @@ def test_fresh_install(env):
     tmp, _ = env
     out = run(env)
     assert "PRONTO" in out and "exportacao de um cartucho real" in out, out
+    assert "modo leve para a TV: funciona no PICO-8 0.2.5g" in out and "LEVE_" not in out
     pc = tmp / "pc"
     assert (pc / "app" / "app.py").is_file() and (pc / "app" / "static" / "player.js").is_file()
     v = pc / "pico8" / "0.2.5g"                                   # uma pasta por versao do PICO-8
@@ -218,6 +219,28 @@ def test_pico8_de_arm_pocketchip(env):
     assert "pico-8_0.2.5g_chip.zip: a versao 0.2.5g ja veio do zip de PC" in out and "Versoes do PICO-8: 0.2.5g 0.2.6b(ARM)" in out
     assert 'P8_ARM: "1"' in (tmp / "pc" / "app" / "docker-compose.yml").read_text()
     assert "exportacao de um cartucho real em cada versao" in out and leftovers(tmp) == []
+
+
+def test_modo_leve_que_falha_nao_e_erro(env):
+    """Sem a exportacao em WebAssembly a TV usa a normal: so avisa, a instalacao continua PRONTA."""
+    out = run(env, FAKE_LEVEFAIL="1")
+    assert "PRONTO" in out and "modo leve para a TV: nao deu (a TV usa o normal) no PICO-8 0.2.5g: erro x" in out, out
+
+
+def test_teste_de_exportacao_do_container(tmp_path):
+    """O script que roda DENTRO do container, com um PICO-8 de mentira: acha o .wasm do modo leve e avisa quando nao vem."""
+    m = SCRIPT.index("docker exec picocluster sh -c '") + len("docker exec picocluster sh -c '")
+    sc = SCRIPT[m:SCRIPT.index("' < /dev/null > \"$TMP/exp.log\"", m)]
+    assert "'" not in sc
+    (tmp_path / "carts").mkdir(); (tmp_path / "carts" / "a.p8.png").write_text("x")
+    for ver, leve in (("0.2.4", 0), ("0.2.5g", 1)):
+        d = tmp_path / "pico8" / ver; d.mkdir(parents=True)
+        (d / "pico8").write_text('#!/bin/bash\nA="${@: -1}"\ncase "$A" in "-w "*) B="${A#-w }"; [ %d = 1 ] || { echo "nao conheco -w"; exit 0; }; echo w > "${B%%.html}.wasm";; *) B="$A";; esac\n'
+                                 'echo h > "$B"; echo j > "${B%%.html}.js"\n' % leve)
+        (d / "pico8").chmod(0o755); (d / "ARQ").write_text("amd64")
+    sc = sc.replace("/pico8/*/", str(tmp_path / "pico8") + "/*/").replace("find /carts", "find " + str(tmp_path / "carts"))
+    out = subprocess.run(["sh", "-c", sc], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).stdout.split("\n")
+    assert out[:4] == ["EXPORT_OK 0.2.4", "LEVE_FALHOU 0.2.4: nao conheco -w", "EXPORT_OK 0.2.5g", "LEVE_OK 0.2.5g"], out
 
 
 def test_export_falha_em_uma_versao_avisa(env):

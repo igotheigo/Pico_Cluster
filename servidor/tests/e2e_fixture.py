@@ -55,6 +55,15 @@ FAKE_JS = r"""
   loop();
 })();
 """
+# exportacao em WebAssembly (-w): antes do jogo, busca o game.wasm pelo nome, como o Emscripten (streaming e, se falhar, o jeito antigo)
+FAKE_WASM_JS = r"""
+(function(){
+  var imp={},nome=(document.currentScript&&document.currentScript.src||'').replace(/[^/]*$/,'')+'game.wasm';
+  WebAssembly.instantiateStreaming(fetch(nome,{credentials:'same-origin'}),imp).catch(function(){
+    return fetch(nome,{credentials:'same-origin'}).then(function(r){return r.arrayBuffer();}).then(function(b){return WebAssembly.instantiate(b,imp);});
+  }).then(function(){window.__leve=true;JOGO});
+})();
+"""
 FAKE_HTML = ('<!DOCTYPE html><html><head><meta charset="utf-8"><title>cart</title></head><body style="margin:0;background:#000">'
              '<div id="p8_container" style="background:#222;padding:40px;display:table;margin:auto"><div id="p8_playarea" style="position:relative">'
              '<canvas id="canvas" width="128" height="128" style="width:576px;height:576px"></canvas>'
@@ -76,9 +85,12 @@ def build(base: Path):
                                     + "\n__music__\n01 00414243\n02 00414243\n")
     (pbin / "game.html.tpl").write_text(FAKE_HTML)
     (pbin / "game.js.tpl").write_text(FAKE_JS)
+    (pbin / "gamew.js.tpl").write_text(FAKE_WASM_JS.replace("JOGO", FAKE_JS))
+    (pbin / "game.wasm.tpl").write_bytes(b"\0asm\1\0\0\0")
     exe = pbin / "pico8"
     exe.write_text('#!/bin/bash\nD="$(dirname "$0")"\nfor a in "$@"; do [ "$a" = "-export" ] && X=1; done\n'
-                   'if [ -n "$X" ]; then cp "$D/game.html.tpl" "$PWD/game.html"; cp "$D/game.js.tpl" "$PWD/game.js"; fi\n')
+                   'if [ -n "$X" ]; then cp "$D/game.html.tpl" "$PWD/game.html"; cp "$D/game.js.tpl" "$PWD/game.js"; fi\n'
+                   'case "$*" in *"-export -w game.html"*) cp "$D/gamew.js.tpl" "$PWD/game.js"; cp "$D/game.wasm.tpl" "$PWD/game.wasm";; esac\n')
     exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
     (pbin / "pico8.dat").write_text("x")
     return carts, pbin

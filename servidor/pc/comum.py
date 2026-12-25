@@ -50,6 +50,16 @@ FRAME_JS = ("<script id=\"pc-bbs\">(function(){function m(u){try{var s=String(u)
             "})();</script>"
             # TV box (app Android na TV): som em fila (static/somfila.js), carregado antes do jogo. Fora da TV nao faz nada.
             "<script src=\"/static/somfila.js\"></script>")
+# Jogo em WebAssembly (so a TV pede, ?w=1): o game.js procura o .wasm pelo nome, na pasta da pagina; o pedido vai para o
+# endereco do jogo certo. window.__pcWasm = "ok" quando o jogo carregou ("erro" se o navegador recusou: o player.js abre o normal).
+FRAME_WASM = ("<script id=\"pc-wasm\">(function(){var E='/frame/game.wasm?g=%s';window.__pcWasm='';"
+              "function m(u){try{return /\\.wasm([?#]|$)/.test(String(u))?E:null;}catch(e){return null;}}"
+              "var o=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(a,u){var n=m(u);if(n)arguments[1]=n;return o.apply(this,arguments);};"
+              "var f=window.fetch;if(f)window.fetch=function(r,i){var n=m(typeof r==='string'?r:(r&&r.url));return f.call(this,n||r,i);};"
+              "var W=window.WebAssembly;if(!W){window.__pcWasm='erro';return;}"
+              "['instantiate','instantiateStreaming'].forEach(function(k){var g=W[k];if(!g)return;W[k]=function(){var p=g.apply(W,arguments);"
+              "p.then(function(){window.__pcWasm='ok';},function(){if(k==='instantiate'&&window.__pcWasm!=='ok')window.__pcWasm='erro';});return p;};});"
+              "})();</script>")
 FRAME_CSS = ("<style id=\"pc-frame\">html,body{margin:0 !important;padding:0 !important;width:100%;height:100%;overflow:hidden !important;"
              "background:#000 !important}body *{visibility:hidden !important}"
              "#canvas{visibility:visible !important;position:fixed !important;inset:0 !important;margin:auto !important;"

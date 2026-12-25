@@ -18,6 +18,9 @@
 | `pc/saves.py` | saves por usuario e jogo (copias de seguranca e conflito) |
 | `pc/inicio.py` | pagina do app, arquivos da tela, healthz e o que liga ao subir (varredura, vigia, procura das 3h) |
 
+Exportacao: `data/exports/<versao>/<jogo>` (normal) e `data/exports/<versao>-w/<jogo>` (WebAssembly, `-export "-w game.html"`, so a TV
+pede com `?w=1`; `sem-wasm` = nao deu). `FRAME_WASM` em comum.py aponta o pedido do .wasm; player.js volta para a normal se falhar.
+
 Cada parte tem `registrar(ctx)`. No comeco, `x = ctx.x` = o que ela usa das partes registradas antes; `ctx.x(...)` no meio do
 codigo = algo de uma parte registrada depois; no fim, `ctx.x = x` = o que as outras partes usam. Arquivo novo em `pc/`: entra
 sozinho no Docker (`COPY pc ./pc`) e no instalador (`servidor/pc/*`).

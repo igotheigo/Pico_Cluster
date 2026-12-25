@@ -43,7 +43,7 @@
     if (D.fav) return favToggle(D.fav, t);
     if (D.appserver && window.PicoApp) return window.PicoApp.trocar();   // app Android: tela do endereco do servidor
     if (D.tvsom) {   // Ajustes > App Android > Som dos jogos (so na TV, neste aparelho): vale no proximo jogo aberto
-      try { localStorage.setItem('pc.tvsom', D.tvsom); localStorage.removeItem('pc.tvsom.info'); localStorage.removeItem('pc.tvsom.folga'); } catch (er) { /* ok */ }
+      try { localStorage.setItem('pc.tvsom', D.tvsom); localStorage.removeItem('pc.tvsom.info'); localStorage.removeItem('pc.tvsom.folga2'); } catch (er) { /* ok */ }
       $$('#tvsom [data-tvsom]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === t)); });
       toast(D.tvsom === 'fila' ? 'Som em fila: vale no próximo jogo.' : 'Som normal: vale no próximo jogo.'); return;
     }

@@ -456,6 +456,27 @@
     l.innerHTML = msg ? '<div>' + (spin ? '<div class="spin"></div>' : '') + '<div>' + msg + '</div></div>' : '';
   }
 
+  /* TV box (app Android na TV): o PICO-8 oficial abre na exportacao em WebAssembly (modo leve), que pesa menos no processador.
+     Jogo guardado para usar sem internet continua na exportacao normal (e a que esta no aparelho). Se o navegador da TV recusar
+     o WebAssembly de um jogo, ele abre pela exportacao normal e isso fica lembrado neste aparelho. */
+  function naTV() { try { var A = window.PicoApp; return !!(A && A.tv && A.tv()); } catch (e) { return false; } }
+  function semLeve(id, marca) {
+    var l = []; try { l = JSON.parse(localStorage.getItem('pc.tvwasm.off') || '[]'); } catch (e) { l = []; }
+    if (marca && l.indexOf(id) < 0) { l.push(id); try { localStorage.setItem('pc.tvwasm.off', JSON.stringify(l.slice(-200))); } catch (e) { /* ok */ } }
+    return l.indexOf(id) >= 0;
+  }
+  function vigiaLeve(game, base) {
+    var t0 = Date.now(), tm = setInterval(function () {
+      var w = win(), st = w && w.__pcWasm;
+      if (!P.on || P.game !== game || !P.leve || st === 'ok') return clearInterval(tm);
+      if (st !== 'erro' && (Date.now() - t0 < 45000 || P.snapshot())) return;
+      clearInterval(tm); P.leve = false; semLeve(game.id, true); status('Preparando o jogo…', true);
+      P.api(base + '/export', { method: 'POST' }).then(function () { if (P.on && P.game === game) P.frame.src = '/frame/game.html?g=' + encodeURIComponent(game.id); })
+        .catch(function (e) { status('Nao foi possivel abrir o jogo: ' + (e.message || e)); });
+    }, 500);
+    P.timers.push(tm);
+  }
+
   P.start = function (game, onExit) {
     var el = stage();
     P.game = game; P.onExit = onExit; P.on = true; P.muted = false; P.paused = false; P.suspended = []; P.padActive = false; P.menuOpen = false; P.touchBits = 0; P.padBits = []; P.written = []; P.padsBlocked = false; P.latch = {}; P.pad = { dir: 0, a: false, b: false, at: false, bt: false, st: false }; turboStop();
@@ -473,7 +494,15 @@
     P.core = game.core && game.core !== 'nativo' && game.core.indexOf('p8-') !== 0 ? game.core : '';   // p8-<versao> = PICO-8 oficial (outra versao)
     var O = window.PicoOffline, pend0 = O && O.pendingSave(game.id);
     P.offWarned = false;
-    (pend0 && O.online() ? O.flush() : Promise.resolve()).then(function () { return P.api(base); }).then(function (g) { return P.core || g.exported ? null : (status('Exportando pela primeira vez. Isso pode levar alguns segundos…', true), P.api(base + '/export', { method: 'POST' })); })
+    P.leve = !P.core && naTV() && !(O && O.isOn(game.id)) && !semLeve(game.id);
+    (pend0 && O.online() ? O.flush() : Promise.resolve()).then(function () { return P.api(base); }).then(function (g) {
+      if (P.core || (g.exported && !P.leve)) return null;
+      status(g.exported ? 'Preparando o jogo…' : 'Exportando pela primeira vez. Isso pode levar alguns segundos…', true);
+      return P.api(base + '/export' + (P.leve ? '?w=1' : ''), { method: 'POST' }).then(function (r) { P.leve = !!(P.leve && r && r.wasm); }, function (e) {
+        if (!(P.leve && g.exported)) throw e;   // o modo leve falhou, mas a exportacao normal ja existe
+        P.leve = false;
+      });
+    })
       .then(function () { status('Carregando seu save…', true); return P.api(base + '/save'); })
       .then(function (save) {
         var pend = O && O.pendingSave(game.id);   // jogou sem internet e ainda nao subiu: o deste aparelho e o mais novo
@@ -485,7 +514,8 @@
         var f = el.querySelector('iframe'); P.frame = f;
         f.allow = 'autoplay; gamepad; fullscreen';
         f.onload = function () { if (!P.on) return; status(''); setTimeout(kick, 400); P.applyFilter(); if (P.core) whenCoreReady(offerResume); };
-        f.src = P.core ? '/frame/core.html?core=' + encodeURIComponent(P.core) + '&g=' + encodeURIComponent(game.id) : '/frame/game.html?g=' + encodeURIComponent(game.id);
+        f.src = P.core ? '/frame/core.html?core=' + encodeURIComponent(P.core) + '&g=' + encodeURIComponent(game.id) : '/frame/game.html?g=' + encodeURIComponent(game.id) + (P.leve ? '&w=1' : '');
+        if (P.leve) vigiaLeve(game, base);
         P.timers.push(setInterval(function () { if (document.visibilityState === 'visible') flushSave(false); }, 15000));
         P.timers.push(setInterval(function () { if (document.visibilityState === 'visible') sendPlay(game.id, 30); P.lastSeen = Date.now(); }, 30000));
         P.lastSeen = Date.now();

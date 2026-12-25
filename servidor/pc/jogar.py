@@ -17,13 +17,15 @@ def registrar(ctx):
 
     # ---------------- exportacao (PICO-8 nativo, sem tela) ----------------
     # Cada versao do PICO-8 exporta para a sua pasta: data/exports/<versao>/<jogo>.
-    def export_dir(gid, v=None):
+    # rapido=True: exportacao em WebAssembly (export -w), mais leve para aparelho fraco; so a TV pede. Fica a parte, em
+    # data/exports/<versao>-w/<jogo>. Se o PICO-8 nao conseguir, fica um arquivo "sem-wasm" la e o jogo abre pelo normal.
+    def export_dir(gid, v=None, rapido=False):
         v = v or ctx.versao_de("nativo")
-        return data / "exports" / (v["ver"] if v else "nenhuma") / gid
+        return data / "exports" / ((v["ver"] if v else "nenhuma") + ("-w" if rapido else "")) / gid
 
-    def export_ready(gid, v=None):
-        d = export_dir(gid, v)
-        return (d / "game.html").is_file() and (d / "game.js").is_file()
+    def export_ready(gid, v=None, rapido=False):
+        d = export_dir(gid, v, rapido)
+        return (d / "game.html").is_file() and (d / "game.js").is_file() and (not rapido or (d / "game.wasm").is_file())
 
     def export_clear(gid):
         """Conteudo novo do cartucho: os HTML exportados antigos (de todas as versoes) nao servem mais."""
@@ -35,17 +37,20 @@ def registrar(ctx):
         r = db().execute("SELECT core FROM user_games WHERE user_id=? AND game_id=?", (u["id"], gid)).fetchone()
         return ctx.versao_de((r["core"] if r else "") or "nativo")
 
-    def do_export(r, v=None):
+    def do_export(r, v=None, rapido=False):
         gid = r["id"]
         v = v or ctx.versao_de("nativo")
         if v is None:
             return "Binario do PICO-8 nao encontrado em %s." % app.config["BIN"]
-        if export_ready(gid, v):
+        if export_ready(gid, v, rapido):
             return None
+        marca = export_dir(gid, v, True) / "sem-wasm"
+        if rapido and marca.is_file():
+            return "Este jogo nao tem a versao em WebAssembly."
         with glock:
             lk = locks.setdefault((gid, v["ver"]), threading.Lock())
         with lk:
-            if export_ready(gid, v):
+            if export_ready(gid, v, rapido):
                 return None
             cmd = ctx.comando_pico8(v)
             if not cmd:
@@ -65,9 +70,11 @@ def registrar(ctx):
                 variants = [fut + ["-x", str(work / cart), "-export", "game.html"],
                             fut + [str(work / cart), "-export", "game.html"],
                             fut + ["-x", str(work / cart), "-export", str(work / "game.html")]]
+                if rapido:   # os parametros do export vao numa palavra so (manual do PICO-8: -export "-w game.html")
+                    variants = [fut + ["-x", str(work / cart), "-export", "-w game.html"], fut + [str(work / cart), "-export", "-w game.html"]]
                 log = ""
                 for va in variants:
-                    for f in list(work.glob("*.html")) + list(work.glob("*.js")):
+                    for f in list(work.glob("*.html")) + list(work.glob("*.js")) + list(work.glob("*.wasm")):
                         f.unlink()
                     try:
                         p = subprocess.run(cmd + ["-home", str(home), "-root_path", str(work)] + va, cwd=str(work), env=env,
@@ -75,17 +82,25 @@ def registrar(ctx):
                         log = p.stdout.decode("utf8", "replace")[-400:]
                     except subprocess.TimeoutExpired:
                         log = "tempo esgotado"
-                    if (work / "game.html").is_file() and (work / "game.js").is_file():
-                        out = export_dir(gid, v)
+                    wasm = sorted(work.glob("*.wasm")) if rapido else []
+                    if (work / "game.html").is_file() and (work / "game.js").is_file() and (wasm or not rapido):
+                        out = export_dir(gid, v, rapido)
                         out.parent.mkdir(parents=True, exist_ok=True)
                         tmpo = out.with_name(gid + ".part")
                         shutil.rmtree(tmpo, ignore_errors=True)
                         tmpo.mkdir(parents=True)
                         shutil.copy(work / "game.html", tmpo / "game.html")
                         shutil.copy(work / "game.js", tmpo / "game.js")
+                        if wasm:
+                            shutil.copy(wasm[0], tmpo / "game.wasm")
                         shutil.rmtree(out, ignore_errors=True)
                         tmpo.rename(out)
                         return None
+                if rapido:
+                    if log != "tempo esgotado":      # demorou demais = a VM estava ocupada: tenta de novo na proxima vez
+                        marca.parent.mkdir(parents=True, exist_ok=True)
+                        marca.write_text(log, "utf8")
+                    return "A exportacao em WebAssembly falhou. %s" % log
                 if "future version" in log:
                     return ("Este cartucho foi feito numa versao mais nova do PICO-8 do que a %s, usada neste jogo. " % v["ver"] +
                             "Escolha outra versao do PICO-8 na pagina do jogo, ou atualize o PICO-8 (baixe o zip amd64 mais novo "
@@ -98,10 +113,13 @@ def registrar(ctx):
     def game_export(gid):
         u = need_user()
         r = game_row(gid)
-        e = do_export(r, versao_do_usuario(u, gid))
+        v = versao_do_usuario(u, gid)
+        if request.args.get("w") == "1" and do_export(r, v, True) is None:   # TV: WebAssembly; se nao der, a exportacao normal
+            return jsonify({"ok": True, "wasm": True})
+        e = do_export(r, v)
         if e:
             abort(500, e)
-        return jsonify({"ok": True})
+        return jsonify({"ok": True, "wasm": False})
 
     @app.errorhandler(500)
     def err500(e):
@@ -114,13 +132,14 @@ def registrar(ctx):
         gid = request.args.get("g", "")
         game_row(gid)
         v = versao_do_usuario(u, gid)          # a versao do PICO-8 escolhida para este jogo (o endereco nao muda)
-        if not export_ready(gid, v):
+        w = request.args.get("w") == "1" and export_ready(gid, v, True)      # w=1: a versao em WebAssembly (TV)
+        if not export_ready(gid, v, w):
             abort(404, "Jogo ainda nao exportado.")
-        html = (export_dir(gid, v) / "game.html").read_text("utf8", "replace")
-        html = re.sub(r"""(["'])(?:\./)?game\.js\1""", lambda m: m.group(1) + "/frame/game.js?g=" + gid + m.group(1), html)
+        html = (export_dir(gid, v, w) / "game.html").read_text("utf8", "replace")
+        html = re.sub(r"""(["'])(?:\./)?game\.js\1""", lambda m: m.group(1) + "/frame/game.js?g=" + gid + ("&w=1" if w else "") + m.group(1), html)
         # Mostra so a tela do jogo: esconde a moldura cinza, a coluna de botoes e os controles de toque do proprio PICO-8
         # (os controles sao os nossos, de vidro) e tira as barras de rolagem.
-        inject = FRAME_CSS + FRAME_JS
+        inject = FRAME_CSS + FRAME_JS + (FRAME_WASM % gid if w else "")
         html = inject + html if "<head" not in html.lower() else re.sub(r"(<head[^>]*>)", lambda m: m.group(1) + inject, html, count=1, flags=re.I)
         return Response(html, mimetype="text/html", headers={"Cache-Control": "no-store"})
 
@@ -239,10 +258,21 @@ def registrar(ctx):
         gid = request.args.get("g", "")
         game_row(gid)
         v = versao_do_usuario(u, gid)
-        if not export_ready(gid, v):
+        w = request.args.get("w") == "1"
+        if not export_ready(gid, v, w):
             abort(404)
         # max_age 0: o endereco e o mesmo para todas as versoes; o navegador confere (ETag) e baixa de novo se trocou
-        return send_file(export_dir(gid, v) / "game.js", mimetype="text/javascript", max_age=0)
+        return send_file(export_dir(gid, v, w) / "game.js", mimetype="text/javascript", max_age=0)
+
+    @app.get("/frame/game.wasm")
+    def frame_wasm():
+        u = need_user()
+        gid = request.args.get("g", "")
+        game_row(gid)
+        v = versao_do_usuario(u, gid)
+        if not export_ready(gid, v, True):
+            abort(404)
+        return send_file(export_dir(gid, v, True) / "game.wasm", mimetype="application/wasm", max_age=0)
 
     ctx.export_dir = export_dir
     ctx.export_ready = export_ready

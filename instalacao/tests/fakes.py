@@ -18,7 +18,8 @@ if [ "$1" = compose ]; then
   esac
 fi
 if [ "$1" = exec ]; then [ -n "$FAKE_EXPFAIL" ] && { echo EXPORT_FALHOU; echo "libX nao achada"; exit 0; }
-  [ -n "$FAKE_EXPPARCIAL" ] && { echo "EXPORT_OK 0.2.5g"; echo "EXPORT_FALHOU 0.2.6b: sem o tradutor qemu-arm"; exit 0; }; echo EXPORT_OK; exit 0; fi
+  [ -n "$FAKE_EXPPARCIAL" ] && { echo "EXPORT_OK 0.2.5g"; echo "EXPORT_FALHOU 0.2.6b: sem o tradutor qemu-arm"; exit 0; }
+  echo EXPORT_OK; if [ -n "$FAKE_LEVEFAIL" ]; then echo "LEVE_FALHOU 0.2.5g: erro x"; else echo "LEVE_OK 0.2.5g"; fi; exit 0; fi
 if [ "$1" = logs ]; then echo "log do container"; exit 0; fi
 exit 0
 '''

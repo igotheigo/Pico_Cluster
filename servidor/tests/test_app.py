@@ -212,6 +212,38 @@ def test_export_and_frame_path(env):
     assert anon.get("/frame/game.html?g=" + g).status_code == 401
 
 
+def test_modo_leve_em_webassembly(env):
+    """TV: exporta com -w (parametro numa palavra so), numa pasta a parte; sem .wasm volta para a exportacao normal e nao tenta de novo."""
+    app, c, tmp = env
+    setup_admin(c)
+    g = gid(c)
+    exe, log = tmp / "bin" / "pico8", tmp / "args.log"
+    def finge(leve):
+        exe.write_text('#!/bin/bash\nA="${@: -1}"\necho "$A" >> %s\nT=normal\ncase "$A" in "-w "*) [ %d = 1 ] || { echo "erro x"; exit 0; }; T=leve; A="${A#-w }"; printf WASM > "${A%%.html}.wasm";; esac\n'
+                       'echo \'<html><head></head><script src="game.js"></script></html>\' > "$A"; echo "js $T" > "${A%%.html}.js"\n' % (log, leve))
+    finge(1)
+    assert c.get("/frame/game.wasm?g=" + g).status_code == 404
+    assert c.post("/api/games/%s/export?w=1" % g, headers=H).get_json() == {"ok": True, "wasm": True}
+    assert log.read_text() == "-w game.html\n"
+    assert c.get("/api/games/%s" % g).get_json()["exported"] is False            # a normal (celular e PC) continua separada
+    h = c.get("/frame/game.html?w=1&g=" + g).get_data(as_text=True)
+    assert '/frame/game.js?g=%s&w=1"' % g in h and "/frame/game.wasm?g=" + g in h and 'id="pc-wasm"' in h
+    assert c.get("/frame/game.js?w=1&g=" + g).get_data(as_text=True).strip() == "js leve"
+    r = c.get("/frame/game.wasm?g=" + g)
+    assert r.data == b"WASM" and r.mimetype == "application/wasm"
+    assert app.test_client().get("/frame/game.wasm?g=" + g).status_code == 401
+    assert c.post("/api/games/%s/export" % g, headers=H).get_json() == {"ok": True, "wasm": False}
+    h = c.get("/frame/game.html?g=" + g).get_data(as_text=True)
+    assert "pc-wasm" not in h and "&w=1" not in h and c.get("/frame/game.js?g=" + g).get_data(as_text=True).strip() == "js normal"
+    # outro jogo, PICO-8 que nao gera o .wasm: abre pelo normal, e a tentativa nao se repete
+    finge(0); log.write_text("")
+    g2 = [x["id"] for x in c.get("/api/games").get_json()["games"] if x["id"] != g][0]
+    for _ in range(2):
+        assert c.post("/api/games/%s/export?w=1" % g2, headers=H).get_json() == {"ok": True, "wasm": False}
+    assert log.read_text().count("-w ") == 2 and log.read_text().count("\ngame.html") + log.read_text().startswith("game.html") == 1   # 2 jeitos de chamar, uma vez so
+    assert "pc-wasm" not in c.get("/frame/game.html?w=1&g=" + g2).get_data(as_text=True)
+
+
 def test_export_failure_reports_error(env, monkeypatch):
     app, c, _ = env
     setup_admin(c)
