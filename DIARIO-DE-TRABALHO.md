@@ -1169,3 +1169,4 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
   e o que tem nela, volta ao mesmo jogo, Lobby em fileiras, Admin, opcao em Ajustes, busca, PC com o layout ligado); os
   testes antigos do motor de foco rodam com o layout da TV desligado. Fotos 960x540 nos 7 temas conferidas.
   e2e 532 OK / 0 FALHA; pytest 134 OK.
+- Bloco 43032ff (1.12.0): instalador 22 OK; tarball conferido (TODOS OK). App Android continua o 1.3 (nao mudou).
