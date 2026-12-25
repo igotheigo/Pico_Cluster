@@ -388,15 +388,46 @@ with navegador() as (pw, br):
     fr = [f for f in pv.frames if f != pv.main_frame][0]
     au = fr.evaluate("(() => { const c = new AudioContext(); const r = [window.__pcAudioTV || 0, c instanceof AudioContext, typeof c.createGain]; c.close(); return r; })()")
     check(au == [1, True, "function"], "TV: o jogo abre o som com folga maior e o AudioContext continua normal (%s)" % au)
-    sp = fr.evaluate("""(() => { const c = new AudioContext(), n = c.createScriptProcessor(1024, 0, 2), lens = [];
-        let k = 0; n.onaudioprocess = e => { k++; const ob = e.outputBuffer;
-          for (let ch = 0; ch < ob.numberOfChannels; ch++) { const d = ob.getChannelData(ch);
-            if (d.length !== 1024) throw 'tamanho'; d.fill(k); } lens.push(ob.length); };
-        const real = Object.getOwnPropertyDescriptor(ScriptProcessorNode.prototype, 'onaudioprocess').get.call(n);
-        const buf = c.createBuffer(2, 4096, c.sampleRate); real({outputBuffer: buf, playbackTime: 0});
-        const d = buf.getChannelData(1), r = [n.bufferSize, lens, d[0], d[1023], d[1024], d[4095], typeof n.onaudioprocess];
-        c.close(); return r; })()""")
-    check(sp == [4096, [1024] * 4, 1, 1, 2, 4, "function"], "TV: som do PICO-8 com bloco de 4096, o SDL recebe 4 pedacos de 1024 em ordem (%s)" % sp)
+    # som em fila (somfila.js): o jeito do PICO-8 oficial (ScriptProcessor de 1 canal que le data.length) toca de verdade
+    fila = fr.evaluate("""async () => { const API = window.AudioContext, c = new API(), n = c.createScriptProcessor(1024, 1, 1), lens = [];
+        let k = 0; n.onaudioprocess = function (e) { k++; const d = e.outputBuffer.getChannelData(0); lens.push(d.length); for (let j = 0; j < d.length; j++) d[j] = 0.5; };
+        const an = c.createAnalyser(); an.fftSize = 2048; an.connect(c.destination); n.connect(an);
+        await c.resume(); await new Promise(r => setTimeout(r, 900));
+        const t = new Float32Array(2048); an.getFloatTimeDomainData(t); let mx = 0; for (const v of t) mx = Math.max(mx, v);
+        const r = { fila: window.__pcAudioFila || 0, real: n instanceof ScriptProcessorNode, k: k, lens: [...new Set(lens)], som: Math.round(mx * 100) / 100,
+          pedacos: window.PicoSomFila.info.pedacos, faltas: window.PicoSomFila.info.faltas, estado: c.state };
+        n.disconnect(); c.close(); return r; }""")
+    check(fila["fila"] == 1 and not fila["real"] and fila["lens"] == [1024] and fila["k"] >= 20 and fila["som"] == 0.5 and fila["pedacos"] > 5,
+          "TV: som do PICO-8 vai em fila (pedacos prontos com hora marcada) e chega na saida (%s)" % fila)
+    # a fila com um relogio de mentira: pedacos colados, buraco aumenta a folga (e guarda), pausa nao perde nem repete nada
+    fl = fr.evaluate("""async () => { const st = [], esp = ms => new Promise(r => setTimeout(r, ms)), antes = window.PicoSomFila.info.faltas;
+        const c = { state: 'running', sampleRate: 48000, currentTime: 1, baseLatency: 0, createBuffer: (k, l, sr) => new AudioBuffer({ numberOfChannels: k, length: l, sampleRate: sr }),
+          createBufferSource: () => ({ connect() {}, start(t) { st.push(t); } }) };
+        const n = window.PicoSomFila.fila(c, 1024, 1); n.onaudioprocess = e => e.outputBuffer.getChannelData(0).fill(0.5); n.connect({}); await esp(150);
+        const colado = a => a.every((t, i) => !i || Math.abs(t - a[i - 1] - 2048 / 48000) < 1e-6);
+        const r = { ini: st.length, fim: st[st.length - 1] + 2048 / 48000, colado: colado(st) };
+        c.currentTime = 1.15; await esp(120); r.segue = colado(st) && st.length > r.ini;
+        c.state = 'suspended'; const p0 = st.length; await esp(120); r.pausa = st.length === p0; c.state = 'running'; await esp(120); r.volta = colado(st);
+        c.currentTime = 9; await esp(120); r.faltas = window.PicoSomFila.info.faltas - antes; r.folga = parent.localStorage.getItem('pc.tvsom.folga');
+        r.depois = st[st.length - 1] > 9.2; n.disconnect(); parent.localStorage.removeItem('pc.tvsom.folga'); return r; }""")
+    check(fl["colado"] and fl["segue"] and fl["fim"] >= 1.2 and fl["pausa"] and fl["volta"], "TV: fila do som com 200 ms prontos, pedacos colados, e a pausa nao perde nem repete som (%s)" % fl)
+    check(fl["faltas"] == 1 and fl["folga"] == "0.26" and fl["depois"], "TV: faltou som, a folga aumenta e fica guardada neste aparelho (%s)" % fl)
+    pv.wait_for_timeout(2200)
+    inf = pv.evaluate("JSON.parse(localStorage.getItem('pc.tvsom.info') || 'null')")
+    check(inf is not None and "faltas" in inf and inf["folga"] >= 200, "TV: o jogo guarda como foi o som (faltas e folga) neste aparelho (%s)" % inf)
+    pv.evaluate("window.__pcBack()"); pv.wait_for_selector("#player .homemenu.on"); pv.wait_for_timeout(400); pv.click("[data-pl=exit]"); pv.wait_for_selector("#sheet.on")
+    pv.evaluate("window.__pcBack()"); pv.wait_for_selector("#sheet", state="detached"); pv.wait_for_timeout(200)
+    pv.goto(URL + "/#/ajustes"); pv.wait_for_selector("#tvsom")
+    tx = pv.inner_text("#tvsom-info")
+    check("Último jogo" in tx and pv.get_attribute("[data-tvsom=fila]", "aria-pressed") == "true", "Ajustes (TV): Som dos jogos em Fila e como foi o ultimo jogo (%s)" % tx)
+    pv.locator("#tvsom").locator("xpath=ancestor::section").screenshot(path=str(SHOTS / "61-som-dos-jogos-tv.png"))
+    pv.click("[data-tvsom=normal]"); pv.wait_for_timeout(200)
+    check(pv.evaluate("localStorage.getItem('pc.tvsom')") == "normal", "Ajustes (TV): Som Normal fica salvo neste aparelho")
+    pv.goto(URL + "/#/biblioteca"); pv.wait_for_selector(".grid .card"); pv.locator(".card", has_text="Dank Tomb").click(); pv.wait_for_selector("#sheet.on"); pv.click("#sheet [data-play]")
+    pv.wait_for_selector("#player.on"); pv.wait_for_timeout(1500)
+    fr3 = [f for f in pv.frames if f != pv.main_frame][0]
+    nm = fr3.evaluate("(() => { const c = new AudioContext(), n = c.createScriptProcessor(1024, 1, 1), r = [n instanceof ScriptProcessorNode, window.__pcAudioTV || 0]; c.close(); return r; })()")
+    check(nm == [True, 1], "TV com som Normal: o ScriptProcessor e o de verdade, com a folga na saida (%s)" % nm)
     pv.evaluate("window.__pcBack()"); pv.wait_for_timeout(300)
     cv.close()
 
@@ -491,7 +522,7 @@ with navegador() as (pw, br):
     check(not pp.evaluate("document.documentElement.classList.contains('padnav')"), "PC no navegador: setas nao viram controle de TV")
     pp.locator(".card", has_text="Dank Tomb").click(); pp.wait_for_selector("#sheet.on"); pp.click("#sheet [data-play]"); pp.wait_for_selector("#player.on"); pp.wait_for_timeout(1500)
     fr2 = [f for f in pp.frames if f != pp.main_frame][0]
-    check(fr2.evaluate("window.__pcAudioTV || 0") == 0, "PC no navegador: o som do jogo nao muda")
+    check(fr2.evaluate("[window.__pcAudioTV || 0, window.__pcAudioFila || 0, !!window.PicoSomFila]") == [0, 0, True], "PC no navegador: o som do jogo nao muda")
     check(fr2.evaluate("(() => { const c = new AudioContext(), n = c.createScriptProcessor(1024, 0, 2), r = n.bufferSize; c.close(); return r; })()") == 1024,
           "PC no navegador: o ScriptProcessor continua do tamanho pedido")
     cp2.close()

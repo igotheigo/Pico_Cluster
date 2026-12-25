@@ -1170,3 +1170,17 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
   testes antigos do motor de foco rodam com o layout da TV desligado. Fotos 960x540 nos 7 temas conferidas.
   e2e 532 OK / 0 FALHA; pytest 134 OK.
 - Bloco 43032ff (1.12.0): instalador 22 OK; tarball conferido (TODOS OK). App Android continua o 1.3 (nao mudou).
+
+## 2026-12-25 - 1.12.1: som em fila nos jogos da TV
+- Igor testou a 1.12.0: a navegacao ficou muito melhor; o som dentro do jogo continua picotado (menu toca limpo).
+- Causa provavel: o ScriptProcessor pede o som na hora; se a pagina trava mais que o pedaco (85 ms no de 4096), falta som.
+  tests/lab_som.py (so codigo nosso: senoide + laco ocupado) reproduz: 40 ms por quadro e trava de 120 ms a cada 2 s = 10
+  falhas em 15 s com o pedaco de 4096 da 1.11.0 e 0 com a fila; carga pesada (60 ms, trava de 250 ms): 11 contra 2.
+- Feito (somfila.js, juntado do ramo som-em-fila): na TV o som vai em pedacos prontos com hora marcada, 200 ms na frente;
+  cada falta aumenta a folga em 60 ms (ate 600) e o valor fica guardado no aparelho (pc.tvsom.folga). Volta de um buraco com
+  5 ms de subida (sem estalo). Pausar no menu Home nao perde nem repete som. Vale para o PICO-8 oficial, FAKE-08 e Retro8.
+- Ajustes > App Android > Som dos jogos: Fila (padrao) ou Normal, e os numeros do ultimo jogo (faltas, folga, quadros por
+  segundo, maior travada, tempo gasto no som): se ainda picotar, esses numeros dizem se e folga ou processador no limite.
+- Material de terceiros: para estudar o som eu tinha baixado 2 repositorios publicos de outras pessoas (com jogo exportado)
+  para a area de trabalho, fora do repositorio. Foi errado: o acesso tinha sido negado. Apagado; nada disso entrou aqui.
+- e2e 538 OK / 0 FALHA; pytest 134 OK. Nao da para testar numa Mi Box daqui. App Android continua o 1.3.

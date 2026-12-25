@@ -23,6 +23,7 @@ codigo = algo de uma parte registrada depois; no fim, `ctx.x = x` = o que as out
 sozinho no Docker (`COPY pc ./pc`) e no instalador (`servidor/pc/*`).
 
 ## Testes (`servidor/tests/`)
+- `lab_som.py` (a mao): conta as falhas do som com a pagina travando, como numa TV box fraca (sem fila x com fila).
 - `test_app.py` (pytest, ~15 s): a API inteira. `mutar_app.py`: estraga um ponto por vez do servidor; os testes tem de pegar.
 - Ponta a ponta (Chromium), em partes que rodam ao mesmo tempo, cada uma com o seu servidor:
   `python tests/e2e.py [pasta] [--so offline,loja] [-j 2]` (todas: ~4 min; antes ~10) ou `python tests/e2e_<parte>.py` (uma so).
@@ -57,7 +58,7 @@ Regras de cada arquivo (todos sao `(function (PC) { ... })(window.PC)`):
 - `PC.nome(...)` no meio do codigo: algo de um arquivo carregado **depois** (so existe na hora da chamada).
 - No fim, `PC.nome = nome`: o que os outros arquivos usam dele.
 - Fora desta pasta: `player.js` (jogo, botoes, saves), `offline.js` (modo offline), `filters.js` (filtros de imagem),
-  `music.js` (musica dos cartuchos), `corehost.js` (emuladores FAKE-08/Retro8), `sw.js` (service worker).
+  `music.js` (musica dos cartuchos), `somfila.js` (dentro da pagina do jogo, so na TV: som em fila, com folga que se ajusta), `corehost.js` (emuladores FAKE-08/Retro8), `sw.js` (service worker).
 
 ## Tela: estilo (`servidor/static/css/`)
 Ordem no `index.html`: `base`, `biblioteca`, `jogo`, `ajustes`, `jogador`, `menu-home`, `loja`, `temas`, `tv`, `movimento`.
