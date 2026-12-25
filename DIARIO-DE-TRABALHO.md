@@ -1142,3 +1142,14 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
 - Testes novos (contas_tv): botao preso ao abrir, Start/Select+Start pelo app, assistente com tecla do app e Voltar,
   Testar controle, aviso de versao, som 4096 em 4 pedacos de 1024 na TV e tamanho normal no PC. e2e 509 OK / 0 FALHA.
 - Bloco 2c1b25a (1.11.0): instalador 22 OK; tarball conferido com o APK 1.3 (TODOS OK).
+
+## 2026-12-25 - Layout proprio da TV (em andamento)
+- Igor: mesmo com a navegacao nova, usar o PicoCluster na TV continua ruim pelo design da tela (e o do PC). Pediu um padrao
+  proprio, mais simples e otimizado para a TV, como o celular em pe tem o dele. Disse tambem que ainda NAO testou o som da
+  1.11.0; o rascunho do "som em fila" ficou guardado no ramo som-em-fila (nao entregue, nao testado).
+- Respostas dele: estilo Apple TV (abas grandes em cima que somem ao descer, tudo em fileiras); na TV ficam Loja e Ajustes
+  completos (Admin e Anotacoes nao); na ficha do jogo: Jogar, Favoritar, Status, Emulador e Colecoes; liga sozinho no app da
+  TV e tem opcao em Ajustes para ligar/desligar em qualquer aparelho.
+- Plano: classe html.tv (nucleo.js, P.dev.tvui auto/on/off), tv.css (depois de temas.css), app/tv.js (abas que somem,
+  foco inicial, carregar mais sozinho), Lobby com fileiras (Jogando, Favoritos, Quero jogar, Concluidos, Todos de A a Z),
+  ficha em tela cheia, cartoes sem vidro (pesa na Mi Box), foco como no Apple TV (cresce e clareia).
