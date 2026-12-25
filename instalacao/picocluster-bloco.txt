@@ -1,7 +1,7 @@
 # PicoCluster - instala o servico na VM (porta 8097 no Tailscale). Cole tudo e de Enter.
 bash <<'INSTALAR'
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=43032ff424ce988b8c3697ca8d41b81bb89af0f4
+REV=a1ad84292a4ac23d5bf93a00cc9f277021edb2e0
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
@@ -48,10 +48,10 @@ f0b8db947580d2f57e196f6b7983c567085964aa67f7aeeed0dfa5670e686582  pc/__init__.py
 ae58c69c5e390761bd86c0743e465a0e50edfdfd2dbfab31467d239f8f471ece  pc/admin.py
 afdf9da93b1e419b80ab36dad4eff3dc60fe1a52ea03bc0932f949f288d7e3ae  pc/banco.py
 9d288027653b7546e8468612e0e490ebebfca85461a0e4872887f8fda41d5b97  pc/biblioteca.py
-cfda4a9c67f5e0c84fb91b999bfd9890a6ba8b92146d06301bdfbe830b91ed63  pc/comum.py
+b820ddf086f346653b0a0a1a300b7f0bcc917e79f6ef93cab4d9d245296bfa0b  pc/comum.py
 b58146d84600e159acf049eafe6a8a77a3e6e7f1f103af8e9b3026364379a2f3  pc/contas.py
 3e880b4d06b3239c0559f37db9fb82839e4dd3582b1d4b3745c217366394849c  pc/inicio.py
-91ecb6a22dc229528ab140e5e849f24f181f5016351abfe637226a18c0f634bf  pc/jogar.py
+1b54748a77ca4f4631088eb15e2123576ad7f0412990e2bc28bffda6c6e726d8  pc/jogar.py
 060fbe63276f732fa7a6460222c64bb1a5cca73ae43756e6151daf5ae72b43f7  pc/jogos.py
 0dba9ba1f6b4c6a68c6ef2a63aa4e5b0dde19855a081fb694b94431c736aaa92  pc/loja.py
 7e03b3dce008c16fafff9a9ecb9016b687550929593fcd1d95db9d7d96f67703  pc/pequenos.py
@@ -60,11 +60,11 @@ c9fc74c45430c014aca5f510be89501c3d125a6542b53ecd02b287bbd6576cb1  pc/saves.py
 c391d5db196a50e81b6ce7a9fdeba333ef3a9f44e61611abe7490c96f17ca591  requirements.txt
 fdb74742b3cf2c6596fb7c857dc338fd488a9e53e3a87222d49843c93a300d37  static/PicoCluster.apk
 bde271885171616e923ea225fe7ed051084a26466222a48ad7a37bd6ae032fd9  static/app/admin.js
-deaf2f6c6dcea072c124e23f615e68af7d6122da6b9068eb5ced2b09d550f642  static/app/ajustes.js
+4a3d558ca46e01afb2af080af7bb760368b5f790825043ee3b1deed7726ef90b  static/app/ajustes.js
 5f896503a80ede1813e901b13a438197a3286c0f6da8680c080bba4a7680f082  static/app/biblioteca.js
 79f521ae0b34fef2aced8feb026ecd9ba9ec104ccc560335132dd70776812d93  static/app/casca.js
 cc47b52882bfa6e5d8ef2d7506fc4c031079708196dc930d00fedf215c2e3dcf  static/app/cenas.js
-6935849d951216e2e80abab33e163883528946724ed22754378ea8a01bdf76a4  static/app/cliques.js
+dbf115edb29ee236c450007e3cb5e9fb9417ca36adb52efacf1b0f219366b111  static/app/cliques.js
 f4be3550c2380e8f291c53cd719c10206c02dbad063204850b9ee6b6cfb24e82  static/app/filtros.js
 d939fc20883338626e0bdd38ee6c28d3fba5750acdc94e67416a8e822ff7c4c0  static/app/inicio.js
 a04dc643c6a22f3250ff5c31bdceb9f898e63937b47d29e34992252938ea6f14  static/app/jogo.js
@@ -75,7 +75,7 @@ a04dc643c6a22f3250ff5c31bdceb9f898e63937b47d29e34992252938ea6f14  static/app/jog
 f98c4842a7f2242069d6c6ea3cf0c23f090fccea49c59572849d5605154af5a6  static/app/tv.js
 b3564bc6ba9493d483ac7290c2d0114fb68b7c9c0dc73e8ee100427d64f77b9c  static/awake.mp4
 5f02a2686bf765a25a2f1107c9171b288cb92a3d5a11c2b8eadee610f48015e0  static/awake.webm
-751a75c4287bbb1df45940f6e87d91c2883582e2055ee3b2571350f7a994033d  static/corehost.js
+eb4e9fe43f3c82a57a7892409625e465393b841dd88718d13d26c218ab7b9fb7  static/corehost.js
 d168488ac9e8a5db8eb9e9d5df0b9cc88d74f081ec28b5510cc2c1751e36574f  static/cores/BUILDINFO-fake08.txt
 ff71680c968203f2ab7c2abf3bcb2f951e12019d358a1a4cc281b8001cfc7188  static/cores/BUILDINFO-retro8.txt
 1884b0375588a1cbd536557991a037b2f747a2eda7f13bf93c3fd46e6b7ca139  static/cores/FAKE08-LICENSE.md
@@ -104,7 +104,8 @@ a0848e77688ce12e09778d77ecd4b9c65114ebdb6d7b4b9d763ac1ac25471e2b  static/index.h
 08002f28dae66c8d36073d22d6dc817022e31dc5456875129bcee7c9cc3e8d80  static/music.js
 f865e969e6c2519f98c7b0655f9ad6faab20a111bb577c828990af9a3ddc7cf0  static/offline.js
 3cd79ad2fdf816b9ec34220c13e582950af09675c775990f17265abd331241c8  static/player.js
-a21ad16b55a110c3b921e3b1501b67800e3d601ff305fc8c5a3c670475da90b4  static/sw.js
+b375c173e6df9e70c3b865228c19cf993976ee4fa410e551b776620a83a68d9f  static/somfila.js
+552a3888d6c3289c9e3a4f61a5b43068ddc7e4eb12b7473702aa2af7ac93efa9  static/sw.js
 MANIFESTO
 if (cd "$TMP/src" && sha256sum --quiet -c "$TMP/manifest" > "$TMP/chk" 2>&1); then :; else
   echo "ERRO: arquivos baixados nao conferem:"; head -5 "$TMP/chk"; echo "Nada foi alterado."; exit 1; fi

@@ -1184,3 +1184,4 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
 - Material de terceiros: para estudar o som eu tinha baixado 2 repositorios publicos de outras pessoas (com jogo exportado)
   para a area de trabalho, fora do repositorio. Foi errado: o acesso tinha sido negado. Apagado; nada disso entrou aqui.
 - e2e 538 OK / 0 FALHA; pytest 134 OK. Nao da para testar numa Mi Box daqui. App Android continua o 1.3.
+- Bloco a1ad842 (1.12.1): instalador 22 OK; tarball conferido (TODOS OK).
