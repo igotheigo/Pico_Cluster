@@ -33,7 +33,7 @@
 
   /* ---------- cliques (delegacao) ---------- */
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-go],[data-game],[data-play],[data-offline],[data-fav],[data-status],[data-core],[data-backups],[data-restore],[data-rename],[data-rencancel],[data-renauto],[data-upload],[data-coltoggle],[data-newcollfor],[data-colren],[data-coldel],[data-compat],[data-ucur],[data-ustore],[data-pick],[data-dev] button,[data-mrep],[data-appserver],[data-uadmin],[data-uactive],[data-upass],[data-padcfg],[data-padtest],[data-padreset],[data-haptest],#scan,#clear,#out,[data-pl]');
+    var t = e.target.closest('[data-go],[data-game],[data-play],[data-offline],[data-fav],[data-status],[data-core],[data-backups],[data-restore],[data-rename],[data-rencancel],[data-renauto],[data-upload],[data-coltoggle],[data-newcollfor],[data-colren],[data-coldel],[data-compat],[data-ucur],[data-ustore],[data-pick],[data-dev] button,[data-mrep],[data-tvsom],[data-appserver],[data-uadmin],[data-uactive],[data-upass],[data-padcfg],[data-padtest],[data-padreset],[data-haptest],#scan,#clear,#out,[data-pl]');
     if (!t) return;
     var D = t.dataset, P = window.PicoPlayer;
     if (D.go) return go('#/' + D.go);
@@ -42,6 +42,11 @@
     if (D.offline) return offToggle(D.offline);
     if (D.fav) return favToggle(D.fav, t);
     if (D.appserver && window.PicoApp) return window.PicoApp.trocar();   // app Android: tela do endereco do servidor
+    if (D.tvsom) {   // Ajustes > App Android > Som dos jogos (so na TV, neste aparelho): vale no proximo jogo aberto
+      try { localStorage.setItem('pc.tvsom', D.tvsom); localStorage.removeItem('pc.tvsom.info'); } catch (er) { /* ok */ }
+      $$('#tvsom [data-tvsom]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === t)); });
+      toast(D.tvsom === 'fila' ? 'Som em fila: vale no próximo jogo.' : 'Som normal: vale no próximo jogo.'); return;
+    }
     if (D.mrep !== undefined) {   // Ajustes > Musica > Repetir cada musica (da conta)
       var nrep = parseInt(D.mrep, 10); S.prefs.music_repeat = nrep; savePref('music_repeat', nrep); window.PicoMusic.setRepeat(nrep);
       $$('#mrep [data-mrep]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === t)); }); return;

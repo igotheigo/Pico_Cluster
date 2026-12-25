@@ -14,7 +14,7 @@
       '<div class="list glass" style="margin-top:14px"><div class="li"><span>Reduzir transparência</span><label class="switch"><input type="checkbox" id="rt"' + (p.reduce_transparency ? ' checked' : '') + ' aria-label="Reduzir transparência"></label></div>' +
       '<div class="li"><span>Reduzir movimento (pausa as estrelas e animações)</span><label class="switch"><input type="checkbox" id="rm"' + (p.reduce_motion ? ' checked' : '') + ' aria-label="Reduzir movimento"></label></div></div></section>' +
       (window.PicoApp ? '<section><h2 style="margin-bottom:.8rem">App Android</h2><div class="list glass"><div class="li"><div><span>Servidor</span><div class="small">' + esc(String(window.PicoApp.endereco() || '')) + '</div></div>' +
-        '<button class="btn sm" data-appserver="1">Trocar</button></div>' + appVersaoHtml() + '</div></section>' : '') +
+        '<button class="btn sm" data-appserver="1">Trocar</button></div>' + appVersaoHtml() + somTvHtml() + '</div></section>' : '') +
       '<section><h2 style="margin-bottom:.8rem">Música <span class="small">(da sua conta)</span></h2><div class="list glass">' +
       '<div class="li"><div><span>Música dos cartuchos no fundo</span><div class="small">Toca músicas dos jogos da biblioteca; começa no primeiro toque. Tocar no nome da música abre o jogo.</div></div><label class="switch"><input type="checkbox" id="mus"' + (p.music === false ? '' : ' checked') + ' aria-label="Música dos cartuchos no fundo"></label></div>' +
       '<div class="li"><div><span>Repetir cada música</span><div class="small">Quantas vezes a música toca antes de trocar sozinha. Música que não repete troca quando acaba.</div></div>' +
@@ -119,6 +119,18 @@
     var v = window.PicoApp.versao ? String(window.PicoApp.versao()) : '1.0', velho = verMenor(v, APP_ULTIMA);
     return '<div class="li" id="appver"><div><span>Versão do app</span><div class="small">' + esc(v) + (velho ? ' · tem versão nova (' + APP_ULTIMA +
       '): instale de novo pelo Downloader com o endereço ' + esc(location.origin) + '/app.apk' : ' (a mais nova)') + '</div></div></div>';
+  }
+  /* Som dos jogos na TV (somfila.js): Fila (padrao) ou Normal. Mostra o que aconteceu no ultimo jogo, para comparar. */
+  function somTvHtml() {
+    var A = window.PicoApp; if (!(A.tv && A.tv())) return '';
+    var m = localStorage.getItem('pc.tvsom') === 'normal' ? 'normal' : 'fila', inf = null;
+    try { inf = JSON.parse(localStorage.getItem('pc.tvsom.info') || 'null'); } catch (e) { inf = null; }
+    var txt = m === 'fila' ? 'Fila: o som é preparado um pouco antes e entregue pronto (pode sair uma fração de segundo atrasado).' :
+      'Normal: como no celular e no PC.';
+    if (inf && m === 'fila') txt += ' Último jogo: ' + (inf.faltas ? 'faltou som ' + inf.faltas + (inf.faltas > 1 ? ' vezes' : ' vez') : 'sem falhas') + ', folga ' + inf.folga + ' ms.';
+    return '<div class="li"><div><span>Som dos jogos</span><div class="small" id="tvsom-info">' + esc(txt) + '</div></div>' +
+      '<div class="seg" id="tvsom" role="group" aria-label="Som dos jogos">' + [['fila', 'Fila'], ['normal', 'Normal']].map(function (o) {
+        return '<button data-tvsom="' + o[0] + '" aria-pressed="' + (m === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div></div>';
   }
   function verMenor(a, b) { a = String(a).split('.').map(Number); b = b.split('.').map(Number);
     for (var i = 0; i < 3; i++) { var x = a[i] || 0, y = b[i] || 0; if (x !== y) return x < y; } return false; }
