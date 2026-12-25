@@ -16,6 +16,7 @@
     if (r.name === 'jogar') { if (S.games.length) return PC.startPlay(r.arg); return; }
     if (window.PicoPlayer.on) window.PicoPlayer.stop(false);
     if (r.name === 'jogo') { if (!$('.nav')) renderShell('biblioteca'); return PC.openSheet(r.arg); }
+    if (r.name === 'admin' && PC.tvOn()) { history.replaceState(null, '', '#/lobby'); return onRoute(); }   // Admin fica so no PC e no celular
     if (r.name === 'busca' || (r.name === 'loja' && !S.user.can_store)) {   // a aba Busca virou Loja (a busca da biblioteca fica em Jogos)
       history.replaceState(null, '', S.user.can_store ? '#/loja' : '#/biblioteca'); return onRoute();
     }
@@ -53,9 +54,13 @@
   /* ---------- casca (navegacao de vidro) ---------- */
   function renderShell(view) {
     /* Jogos = tudo que esta na biblioteca (busca, filtros, Me surpreenda); Loja = Lexaloffle (so quem tem a permissao) */
-    var tabs = [['lobby', 'Lobby'], ['biblioteca', 'Jogos']].concat(S.user.can_store ? [['loja', 'Loja']] : []).concat([['favoritos', 'Favoritos']]);
-    if (S.user.is_admin) tabs.push(['admin', 'Admin']);
-    tabs.push(['ajustes', 'Ajustes']);
+    var tv = PC.tvOn(), tabs;
+    if (tv) tabs = [['lobby', 'Lobby'], ['biblioteca', 'Jogos'], ['favoritos', 'Favoritos']].concat(S.user.can_store ? [['loja', 'Loja']] : []).concat([['ajustes', 'Ajustes']]);   // TV: sem Admin
+    else {
+      tabs = [['lobby', 'Lobby'], ['biblioteca', 'Jogos']].concat(S.user.can_store ? [['loja', 'Loja']] : []).concat([['favoritos', 'Favoritos']]);
+      if (S.user.is_admin) tabs.push(['admin', 'Admin']);
+      tabs.push(['ajustes', 'Ajustes']);
+    }
     if (!$('.nav')) {
       $('#app').innerHTML = '<nav class="nav glass" aria-label="Principal"><div class="brand"><div class="logo-mark"><i></i><i></i><i></i><i></i></div>PicoCluster</div><div class="tabs" id="tabs"></div></nav><main class="page" id="page"></main><div id="layer"></div>';
     }
@@ -63,6 +68,7 @@
     var page = $('#page'); page.dataset.view = view; page.onclick = null;   // cada aba poe o seu
     var fn = { lobby: PC.viewLobby, biblioteca: function (p) { PC.viewLibrary(p, 'all'); }, loja: PC.viewStore, favoritos: function (p) { PC.viewLibrary(p, 'fav'); }, admin: PC.viewAdmin, ajustes: PC.viewSettings }[view] || PC.viewLobby;
     fn(page);
+    if (PC.tvAfterRender) PC.tvAfterRender(view);
   }
 
   /* selo na aba Loja: quantos jogos tem atualizacao na Loja (a procura roda sozinha todo dia as 3h, no servidor) */

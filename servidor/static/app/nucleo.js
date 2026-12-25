@@ -48,9 +48,20 @@
     var b = {}; b[k] = v; S.prefs[k] = v; applyPrefs();
     return api('/api/me/prefs', { method: 'PUT', body: b }).catch(function (e) { toast(e.message); });
   }
+  /* ---------- layout da TV (pedido do Igor 25/12: "um padrao diferente e mais simples e otimizado para a TV") ----------
+     Liga sozinho no app Android rodando numa TV (Android TV / TV box); em Ajustes > Este aparelho da para ligar ou desligar
+     em qualquer aparelho (ex.: um PC ligado na TV). Fica salvo so neste aparelho (P.dev.tvui: auto, on, off). */
+  function tvAuto() { try { var A = window.PicoApp; return !!(A && A.tv && A.tv()); } catch (e) { return false; } }
+  function tvOn() { var d = (window.PicoPlayer && window.PicoPlayer.dev) || {}, m = d.tvui || 'auto'; return m === 'on' || (m === 'auto' && tvAuto()); }
+  function applyTV() {   // true se mudou
+    var h = document.documentElement, on = tvOn();
+    if (h.classList.contains('tv') === on) return false;
+    h.classList.toggle('tv', on); return true;
+  }
+  applyTV();
   (function early() { try { S.prefs = JSON.parse(localStorage.getItem('pc.prefs') || '{}') || {}; } catch (e) { S.prefs = {}; } })();
 
   /* usado pelos outros arquivos */
   PC.$ = $; PC.$$ = $$; PC.ICONS = ICONS; PC.S = S; PC.STATUS = STATUS; PC.THEMES = THEMES; PC.api = api; PC.applyPrefs = applyPrefs; PC.esc = esc;
-  PC.fmtDate = fmtDate; PC.fmtTime = fmtTime; PC.savePref = savePref; PC.toast = toast;
+  PC.fmtDate = fmtDate; PC.fmtTime = fmtTime; PC.savePref = savePref; PC.toast = toast; PC.tvOn = tvOn; PC.tvAuto = tvAuto; PC.applyTV = applyTV;
 })(window.PC = window.PC || {});

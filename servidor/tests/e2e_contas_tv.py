@@ -179,22 +179,28 @@ with navegador() as (pw, br):
         press2(k)
     pt.click("#pw-skip"); pt.wait_for_timeout(80); pt.click("#pw-skip"); pt.wait_for_timeout(80)   # turbos: padrao
     def pressN(c):   # botao que so chega pelo app Android
+        pt.wait_for_timeout(200)   # o passo anterior (Pular) termina de trocar antes de ler o nome
         before = pt.inner_text("#padwiz .pw-name")
         pt.evaluate("c => window.__pcNKey(c, 1, 'BUTTON')", c)
         volta = pt.evaluate("c => c === 4 ? window.__pcBack() : null", c)   # o Voltar do Android vem junto quando e o BACK
-        for _ in range(40):
+        for _ in range(60):
             pt.wait_for_timeout(25)
             if not pt.locator("#padwiz").count() or pt.inner_text("#padwiz .pw-name") != before:
                 break
+        pt.wait_for_timeout(60)
         pt.evaluate("c => window.__pcNKey(c, 0, 'BUTTON')", c); pt.wait_for_timeout(300)
         return volta
     pressN(108)                              # Start pelo app (KEYCODE_BUTTON_START)
     volta = pressN(4)                        # Select que o controle manda como Voltar
     check(volta is True and pt.locator("#padwiz").count() == 1, "Voltar vindo do controle durante o assistente vira botao (nao fecha)")
     for _ in range(3):
-        pt.click("#pw-skip"); pt.wait_for_timeout(80)
+        pt.click("#pw-skip"); pt.wait_for_timeout(150)
     pt.wait_for_timeout(300)
-    saved = pt.evaluate("JSON.parse(localStorage.getItem('pc.padmaps'))['Controle Torto (Vendor: 0001)']")
+    try:   # o assistente fecha e grava depois do ultimo passo: espera gravar
+        pt.wait_for_function("!document.querySelector('#padwiz') && !!localStorage.getItem('pc.padmaps')", timeout=4000)
+    except Exception:
+        print("passo do assistente:", pt.inner_text("#padwiz .pw-name") if pt.locator("#padwiz").count() else "fechado")
+    saved = pt.evaluate("JSON.parse(localStorage.getItem('pc.padmaps') || '{}')['Controle Torto (Vendor: 0001)'] || {}")
     check(pt.locator("#padwiz").count() == 0 and saved and saved["o"] == [{"b": 2}] and saved["x"] == [{"b": 0}] and saved["start"] == [{"k": "n108"}] and saved["select"] == [{"k": "n4"}],
           "assistente salva o mapa deste controle neste aparelho (%s)" % saved)
     check("Voltar ao padrão" in pt.inner_text("#padlist"), "controle configurado aparece com Voltar ao padrao")
@@ -296,8 +302,10 @@ with navegador() as (pw, br):
     ca.close()
 
     # ---------- TV box (app Android na Mi Box S): controle remoto = setas + OK; Voltar pelo app ----------
+    # (aqui com o layout da TV DESLIGADO em Ajustes: confere o motor de foco no visual do PC; o layout da TV vem depois)
+    STUB_TV = "window.PicoApp = {endereco: function () { return 'http://100.80.17.50:8097/'; }, versao: function () { return '1.3'; }, salvar: function () {}, trocar: function () {}, insets: function () { return '0,0,0,0'; }, tv: function () { return true; }};"
     cv = br.new_context(viewport={"width": 960, "height": 540})
-    cv.add_init_script("window.PicoApp = {endereco: function () { return 'http://100.80.17.50:8097/'; }, versao: function () { return '1.2'; }, salvar: function () {}, trocar: function () {}, insets: function () { return '0,0,0,0'; }, tv: function () { return true; }};")
+    cv.add_init_script(STUB_TV + "localStorage.setItem('pc.dev', JSON.stringify({tvui: 'off'}));")
     pv = cv.new_page(); pv.on("pageerror", lambda e: errors.append(str(e))); login(pv, "igor", "segredo1")
     pv.goto(URL + "/#/biblioteca"); pv.wait_for_selector(".grid .card"); pv.wait_for_timeout(300)
     foco = lambda: pv.evaluate("(document.activeElement.dataset.game ? 'card:' + document.activeElement.dataset.game : document.activeElement.dataset.go ? 'tab:' + document.activeElement.dataset.go : document.activeElement.id || document.activeElement.className || document.activeElement.tagName)")
@@ -391,6 +399,92 @@ with navegador() as (pw, br):
     check(sp == [4096, [1024] * 4, 1, 1, 2, 4, "function"], "TV: som do PICO-8 com bloco de 4096, o SDL recebe 4 pedacos de 1024 em ordem (%s)" % sp)
     pv.evaluate("window.__pcBack()"); pv.wait_for_timeout(300)
     cv.close()
+
+    # ---------- Layout da TV (estilo Apple TV): liga sozinho no app da TV (pedido do Igor 25/12) ----------
+    ctv = br.new_context(viewport={"width": 960, "height": 540}); ctv.add_init_script(STUB_TV)
+    pt2 = ctv.new_page(); pt2.on("pageerror", lambda e: errors.append(str(e))); login(pt2, "igor", "segredo1")
+    pt2.evaluate("fetch('/api/games/' + (window.PC.S.games.find(g => g.title === 'Dank Tomb') || {}).id + '/state', {method: 'PUT', headers: {'X-PC': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({favorite: true})})")
+    pt2.evaluate("document.documentElement.classList.add('rm')")
+    t2 = lambda k: (pt2.keyboard.press(k), pt2.wait_for_timeout(200))
+    f2 = lambda: pt2.evaluate("(() => { const e = document.activeElement; return e.dataset.game ? 'card:' + e.dataset.game : e.dataset.go ? 'tab:' + e.dataset.go : e.dataset.play ? 'jogar' : e.id || e.className || e.tagName; })()")
+    fora = lambda: pt2.evaluate("document.documentElement.classList.contains('tv-abas-fora')")
+    pt2.goto(URL + "/#/biblioteca"); pt2.wait_for_selector("#gal .grid .card"); pt2.wait_for_timeout(500)
+    abas = pt2.evaluate("[...document.querySelectorAll('#tabs .tab')].map(t => t.dataset.go)")
+    check(pt2.evaluate("document.documentElement.classList.contains('tv')") and f2() == "tab:biblioteca" and abas == ["lobby", "biblioteca", "favoritos", "loja", "ajustes"],
+          "Layout TV: liga sozinho no app da TV, abas Lobby/Jogos/Favoritos/Loja/Ajustes (sem Admin) e comeca na aba atual (%s %s)" % (f2(), abas))
+    cols = pt2.evaluate("getComputedStyle(document.querySelector('#gal .grid')).gridTemplateColumns.split(' ').length")
+    vidro = pt2.evaluate("getComputedStyle(document.querySelector('#gal .card')).backdropFilter")
+    check(cols == 6 and vidro in ("none", ""), "Layout TV: grade de 6 capas por linha, sem vidro em cada capa (pesa na TV box) (%s, %s)" % (cols, vidro))
+    check(not pt2.locator("[data-upload]").count(), "Layout TV: sem Adicionar cartuchos (fica no PC e no celular)")
+    t2("ArrowDown")
+    check(pt2.evaluate("!!document.activeElement.closest('#page .toolbar')"), "Layout TV: abaixo das abas vem a barra da pagina (busca, Filtros) (%s)" % f2())
+    t2("ArrowDown"); c_a = f2()
+    check(c_a.startswith("card:") and fora(), "Layout TV: o foco entra nos jogos e as abas saem de cena (%s)" % c_a)
+    t2("ArrowRight"); c_b = f2()
+    try:
+        pt2.wait_for_function("new DOMMatrix(getComputedStyle(document.activeElement).transform).a > 1.05", timeout=2000)
+    except Exception:
+        pass
+    esc = pt2.evaluate("(() => { const m = new DOMMatrix(getComputedStyle(document.activeElement).transform); return m.a; })()")
+    check(c_b.startswith("card:") and c_b != c_a and esc > 1.05, "Layout TV: o jogo escolhido cresce, como no Apple TV (escala %.2f)" % esc)
+    pt2.screenshot(path=str(SHOTS / "63-tv-layout-jogos.png"))
+    t2("ArrowUp"); t2("ArrowUp")
+    check(f2() == "tab:biblioteca" and not fora(), "Layout TV: subindo ate o topo, as abas voltam (%s)" % f2())
+    if pt2.locator("#mplayer:not([hidden])").count():
+        for _ in range(6):
+            t2("ArrowRight")
+        check(pt2.evaluate("!!document.activeElement.closest('#mplayer')"), "Layout TV: a pilula da musica fica na fileira das abas (direita da ultima aba)")
+        t2("ArrowLeft")
+    # ficha em tela cheia: so Jogar, Favoritar, Status, Emulador e Colecoes; ao fechar, o foco volta para o mesmo jogo
+    pt2.goto(URL + "/#/biblioteca"); pt2.wait_for_selector("#gal .grid .card"); pt2.wait_for_timeout(400)
+    t2("ArrowDown"); t2("ArrowDown"); t2("ArrowDown"); t2("ArrowRight"); gsel = f2()
+    pt2.keyboard.press("Enter"); pt2.wait_for_selector("#sheet.tvs.on"); pt2.wait_for_timeout(500)
+    tela = pt2.evaluate("(() => { const r = document.querySelector('#sheet').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })()")
+    check(f2() == "jogar" and tela == [960, 540], "Layout TV: a ficha abre em tela cheia com o foco no Jogar (%s %s)" % (f2(), tela))
+    tem = pt2.evaluate("['[data-statusseg]', '[data-coreseg]', '#sh-cols', '[data-fav]', 'a[href$=\"/download\"]', '[data-offline]', '#notes', '[data-rename]', '[data-backups]'].map(q => !!document.querySelector('#sheet ' + q))")
+    check(tem == [True] * 4 + [False] * 5, "Layout TV: ficha com Jogar, Favoritar, Status, Emulador e Colecoes; sem Baixar, Offline, Anotacoes, Renomear e backups (%s)" % tem)
+    pt2.screenshot(path=str(SHOTS / "64-tv-layout-ficha.png"))
+    t2("ArrowDown"); t2("ArrowDown")
+    check(pt2.evaluate("!!document.activeElement.closest('#sheet')"), "Layout TV: na ficha o foco fica dentro dela")
+    check(pt2.evaluate("window.__pcBack()") is True, "Layout TV: Voltar fecha a ficha"); pt2.wait_for_timeout(900)
+    check(f2() == gsel, "Layout TV: fechando a ficha, o foco volta para o mesmo jogo (%s / %s)" % (f2(), gsel))
+    # Lobby em fileiras: Escolha do dia, Favoritos, Todos de A a Z
+    pt2.goto(URL + "/#/lobby"); pt2.wait_for_selector("#page .tv-row .card"); pt2.wait_for_timeout(500)
+    fil = pt2.evaluate("[...document.querySelectorAll('#page .tv-row h2')].map(h => h.textContent)")
+    check("Favoritos" in fil and "Todos de A a Z" in fil and pt2.locator("#page .tv-hero [data-play]").count() == 1 and not pt2.locator("#page .page-head").count(),
+          "Layout TV: Lobby com a Escolha do dia e fileiras (Favoritos, Todos de A a Z) (%s)" % fil)
+    t2("ArrowDown"); check(f2() == "jogar", "Layout TV: no Lobby, abaixo das abas vem o Jogar da Escolha do dia (%s)" % f2())
+    t2("ArrowDown"); check(f2().startswith("card:"), "Layout TV: depois vem a 1a fileira de jogos")
+    pt2.screenshot(path=str(SHOTS / "65-tv-layout-lobby.png"))
+    # Admin fica so no PC e no celular; Ajustes > Tela > Layout da TV liga/desliga neste aparelho
+    pt2.goto(URL + "/#/admin"); pt2.wait_for_timeout(500)
+    check(pt2.evaluate("location.hash") == "#/lobby", "Layout TV: Admin nao abre na TV (volta ao Lobby)")
+    pt2.goto(URL + "/#/ajustes"); pt2.wait_for_selector("[data-dev=tvui]")
+    pt2.click("[data-dev=tvui] [data-v=off]"); pt2.wait_for_timeout(400)
+    check(not pt2.evaluate("document.documentElement.classList.contains('tv')") and pt2.locator("#tabs [data-go=admin]").count() == 1
+          and pt2.evaluate("JSON.parse(localStorage.getItem('pc.dev')).tvui") == "off", "Ajustes: Layout da TV Desligado volta o visual do PC (com Admin), salvo neste aparelho")
+    pt2.click("[data-dev=tvui] [data-v=auto]"); pt2.wait_for_timeout(400)
+    check(pt2.evaluate("document.documentElement.classList.contains('tv')") and pt2.evaluate("document.activeElement.matches('[data-dev=tvui] [data-v=auto]')"),
+          "Ajustes: Layout da TV Automatico liga de novo na TV e o foco fica na opcao")
+    # busca: na ponta do texto a seta sai do campo (antes o remoto ficava preso na busca)
+    pt2.goto(URL + "/#/biblioteca"); pt2.wait_for_selector("#gal .grid .card"); pt2.wait_for_timeout(300)
+    pt2.focus("#q"); pt2.keyboard.type("ce"); t2("ArrowLeft")
+    check(f2() == "q", "Layout TV: no meio do texto a seta anda o cursor")
+    t2("ArrowRight"); t2("ArrowRight")
+    check(f2() != "q" and pt2.evaluate("document.activeElement.matches('[data-fopen]')"), "Layout TV: no fim do texto, a seta para a direita vai para Filtros (%s)" % f2())
+    pt2.fill("#q", "")
+    ctv.close()
+    # PC ligado na TV: o layout da TV ligado em Ajustes, as setas do teclado navegam como na TV
+    cpt = br.new_context(viewport={"width": 1280, "height": 720}); pp3 = cpt.new_page(); pp3.on("pageerror", lambda e: errors.append(str(e))); login(pp3, "igor", "segredo1")
+    pp3.goto(URL + "/#/ajustes"); pp3.wait_for_selector("[data-dev=tvui]")
+    check(not pp3.evaluate("document.documentElement.classList.contains('tv')"), "PC: o layout da TV comeca desligado (Automatico fora da TV)")
+    pp3.click("[data-dev=tvui] [data-v=on]"); pp3.wait_for_timeout(400)
+    pp3.goto(URL + "/#/biblioteca"); pp3.wait_for_selector("#gal .grid .card"); pp3.wait_for_timeout(400)
+    pp3.keyboard.press("ArrowDown"); pp3.wait_for_timeout(200); pp3.keyboard.press("ArrowDown"); pp3.wait_for_timeout(200)
+    raiz = pp3.evaluate("parseFloat(getComputedStyle(document.documentElement).fontSize)")
+    check(pp3.evaluate("document.documentElement.classList.contains('tv') && !!document.activeElement.closest('#gal .card')") and raiz > 20,
+          "PC com o layout da TV ligado: as setas navegam como na TV e tudo cresce com a tela (fonte %.1f px)" % raiz)
+    cpt.close()
     # fora do app (navegador do PC): as setas continuam rolando a pagina, sem foco de TV
     cp2 = br.new_context(viewport={"width": 1280, "height": 800}); pp = cp2.new_page(); login(pp, "igor", "segredo1")
     pp.goto(URL + "/#/biblioteca"); pp.wait_for_selector(".grid .card"); pp.keyboard.press("ArrowDown"); pp.wait_for_timeout(200)

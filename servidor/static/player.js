@@ -4,7 +4,7 @@
   'use strict';
   var BTN = { L: 1, R: 2, U: 4, D: 8, O: 16, X: 32, MENU: 64 };
   var DEV_KEY = 'pc.dev';
-  var DEFAULT_DEV = { ctl: 'auto', style: 'transparente', scale: 1, opacity: 0.9, swap: false, haptic: true, hapticMs: 30, awake: true, autoFull: true, stick: 'dpad', turbo: 'off', menuKey: 'select_start', filter: 'none', swapPlayers: false };
+  var DEFAULT_DEV = { ctl: 'auto', style: 'transparente', scale: 1, opacity: 0.9, swap: false, haptic: true, hapticMs: 30, awake: true, autoFull: true, stick: 'dpad', turbo: 'off', menuKey: 'select_start', filter: 'none', swapPlayers: false, tvui: 'auto' };
 
   function loadDev() {
     try { return Object.assign({}, DEFAULT_DEV, JSON.parse(localStorage.getItem(DEV_KEY) || '{}')); } catch (e) { return Object.assign({}, DEFAULT_DEV); }

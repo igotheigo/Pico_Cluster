@@ -14,7 +14,24 @@
     return '<svg class="fav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>' +
       '<span class="fav-lb"><span class="fav-a">Favoritar</span><span class="fav-b">Favorito</span></span>';   // as 2 palavras ocupam o mesmo lugar: o botao nao muda de largura
   }
+  /* Ficha na TV (tela cheia): capa grande a esquerda; Jogar e Favoritar, Status, Emulador (com a compatibilidade) e Colecoes.
+     Sem Baixar, Offline, Renomear, Anotacoes e backups (pedido do Igor: so o que se usa com o controle). */
+  function sheetTV(g) {
+    var tags = g.tags.filter(function (t) { return TAGS[t]; });
+    return '<img class="cover tvs-cover" alt="" src="/api/games/' + g.id + '/cover?v=' + (g.v || '') + '"><div class="tvs-info"><div id="sh-name">' + nameHtml(g) + '</div>' +
+      '<div class="muted small">Tempo jogado: <b>' + fmtTime(g.seconds) + '</b>' + (g.last_played ? ' · último: ' + fmtDate(g.last_played) : '') + '</div>' +
+      '<div class="actions tvs-main"><button class="btn primary" data-play="' + g.id + '">Jogar</button><button class="btn fav" data-fav="' + g.id + '" aria-pressed="' + g.favorite + '">' + favInner(g.favorite) + '</button></div>' +
+      '<div><div class="eyebrow tvs-lb">Status</div><div class="seg" data-statusseg>' + STATUS.map(function (x) { return '<button data-status="' + x[0] + '" aria-pressed="' + (g.status === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
+      '<div><div class="eyebrow tvs-lb">Emulador</div><div class="seg' + (CORE_LIST.length > 3 ? ' seg-grade' : '') + '" data-coreseg role="group" aria-label="Emulador">' +
+        CORE_LIST.map(function (c) { return '<button data-core="' + c[0] + '" aria-pressed="' + (PC.coreDe(g) === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>' +
+        '<div class="small" style="margin-top:.35rem">' + (CORE_NOTE[PC.coreDe(g)] || '') + '</div></div>' +
+      '<div id="sh-compat">' + compatHtml(g) + '</div>' +
+      '<div><div class="eyebrow tvs-lb">Coleções</div><div class="chips static-wrap" id="sh-cols">' + sheetColls(g) + '</div></div>' +
+      (g.top ? '<div class="top-line">🏆 <b>' + g.top + 'º</b> entre os Melhores da Lexaloffle</div>' : '') +
+      (tags.length ? '<div><div class="eyebrow tvs-lb">Tags automáticas</div><div class="chips static">' + tags.map(function (t) { return '<span class="chip on">' + TAGS[t] + '</span>'; }).join('') + '</div></div>' : '') + '</div>';
+  }
   function sheetHtml(g) {
+    if (PC.tvOn()) return sheetTV(g);
     return '<div class="grab" aria-hidden="true"></div><div class="sheet-head"><img class="cover" alt="" src="/api/games/' + g.id + '/cover?v=' + (g.v || '') + '"><div class="stack"><div id="sh-name">' + nameHtml(g) + '</div>' +
       '<div class="muted small">Tempo jogado: <b>' + fmtTime(g.seconds) + '</b>' + (g.last_played ? ' · último: ' + fmtDate(g.last_played) : '') + '</div>' +
       '<div class="actions"><button class="btn primary" data-play="' + g.id + '">Jogar</button><button class="btn fav" data-fav="' + g.id + '" aria-pressed="' + g.favorite + '">' + favInner(g.favorite) + '</button><a class="btn" href="/api/games/' + g.id + '/download">Baixar</a>' + offBtn(g) + (S.user.is_admin ? '<button class="btn" data-rename="' + g.id + '">Renomear</button>' : '') + '</div></div></div>' +
@@ -82,7 +99,7 @@
     if (best.core !== cur && PC.RANK_OF(best.level) > PC.RANK_OF(c.level))
       h += '<div class="compat-sug"><span>' + COMPAT[best.level][0] + ' ' + (best.level === 'perfeito' ? 'Funciona perfeito' : 'Funciona') + ' no <b>' + esc(CORE_NAME[best.core]) + '</b></span>' +
         '<button class="btn sm primary" data-core="' + best.core + '" data-coreuse="1">Usar</button></div>';
-    if (S.user.can_rate) {
+    if (S.user.can_rate && !PC.tvOn()) {   // avaliar pede digitar: fica no PC e no celular
       h += '<div class="small" style="margin-top:.7rem">Avaliar no ' + esc(CORE_NAME[cur]) + ':</div><div class="chips" style="margin-top:.35rem" role="group" aria-label="Avaliar compatibilidade no emulador escolhido">' +
         ['perfeito', 'falhas', 'nao_funciona', 'nao_testado'].map(function (l) {
           return '<button class="chip" data-compat="' + l + '" aria-pressed="' + (c.level === l) + '">' + COMPAT[l][0] + ' ' + COMPAT[l][1] + '</button>';
@@ -121,7 +138,7 @@
   function openSheet(id) {
     var g = gameById(id);
     if (!g) { return loadGames().then(function () { if (gameById(id)) openSheet(id); else go('#/biblioteca'); }); }
-    closeSheet(true); S.sheetId = id;
+    closeSheet(true); S.sheetId = id; document.documentElement.classList.add('ficha');
     var layer = $('#layer');
     layer.insertAdjacentHTML('beforeend', '<div class="scrim" id="scrim"></div><div class="sheet glass glass-thick" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t">' + sheetHtml(g) + '</div>');
     var sh = $('#sheet'), sc = $('#scrim');
@@ -129,11 +146,12 @@
     sc.onclick = function () { dismissSheet(); };
     attachDrag(sh);
     var notes = $('#notes'), t;
-    notes.oninput = function () { clearTimeout(t); t = setTimeout(function () { api('/api/games/' + id + '/state', { method: 'PUT', body: { notes: notes.value } }).then(function () { g.notes = notes.value; }).catch(function (e) { toast(e.message); }); }, 600); };
+    if (notes) notes.oninput = function () { clearTimeout(t); t = setTimeout(function () { api('/api/games/' + id + '/state', { method: 'PUT', body: { notes: notes.value } }).then(function () { g.notes = notes.value; }).catch(function (e) { toast(e.message); }); }, 600); };
     sh.focus && sh.setAttribute('tabindex', '-1');
+    if (PC.tvOn()) { sh.classList.add('tvs'); var jb = sh.querySelector('[data-play]'); if (jb) jb.focus({ preventScroll: true }); }   // TV: o foco ja comeca no Jogar
   }
   function closeSheet(now) {
-    var sh = $('#sheet'), sc = $('#scrim'); S.sheetId = null;
+    var sh = $('#sheet'), sc = $('#scrim'); S.sheetId = null; document.documentElement.classList.remove('ficha');
     if (sh) { if (now) { sh.remove(); } else { sh.classList.remove('on'); setTimeout(function () { sh.remove(); }, 450); } }
     if (sc) { if (now) sc.remove(); else { sc.classList.remove('on'); setTimeout(function () { sc.remove(); }, 400); } }
   }
@@ -141,7 +159,7 @@
   /* arrastar para baixo: acompanha o dedo 1:1, usa a velocidade para projetar o ponto de parada (APPLE.md, secoes 2, 5, 6) */
   function attachDrag(sh) {
     var grab = $('.grab', sh), y0 = 0, dy = 0, hist = [], drag = false;
-    if (!grab || matchMedia('(min-width: 900px)').matches) return;
+    if (!grab || matchMedia('(min-width: 900px)').matches || PC.tvOn()) return;
     grab.onpointerdown = function (e) { drag = true; y0 = e.clientY; dy = 0; hist = [[performance.now(), e.clientY]]; grab.setPointerCapture(e.pointerId); sh.style.transition = 'none'; };
     grab.onpointermove = function (e) {
       if (!drag) return; dy = e.clientY - y0; hist.push([performance.now(), e.clientY]); if (hist.length > 6) hist.shift();

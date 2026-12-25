@@ -85,7 +85,7 @@
      tela grande = balao preso embaixo do botao Filtros */
   function place() {
     if (!FM) return;
-    var p = FM.el.querySelector('.fm-panel'), W = innerWidth, H = innerHeight, mode = W < 700 ? 'bottom' : H < 560 ? 'side' : 'pop';
+    var p = FM.el.querySelector('.fm-panel'), W = innerWidth, H = innerHeight, mode = document.documentElement.classList.contains('tv') ? 'side' : W < 700 ? 'bottom' : H < 560 ? 'side' : 'pop';   // TV: painel do lado
     FM.el.dataset.mode = mode;
     if (mode !== 'pop') { p.style.left = p.style.top = p.style.maxHeight = p.style.transformOrigin = ''; return; }
     var a = FM.o.anchor && FM.o.anchor.isConnected ? FM.o.anchor.getBoundingClientRect() : { left: W - 360, right: W - 12, top: 60, bottom: 60, width: 0 };

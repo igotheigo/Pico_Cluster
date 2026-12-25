@@ -49,6 +49,7 @@
     if (D.core && (t.closest('[data-coreseg]') || D.coreuse)) {   // escolher o emulador (ou "Usar" da sugestao de compatibilidade)
       var gk = gameById(S.sheetId), prevCore = gk.core;
       gk.core = D.core; $('#sheet').innerHTML = sheetHtml(gk); attachDrag($('#sheet'));
+      if (PC.tvOn()) { var bk = $('#sheet [data-coreseg] [data-core="' + D.core + '"]'); if (bk) bk.focus({ preventScroll: true }); }   // TV: o foco fica no emulador escolhido
       return api('/api/games/' + gk.id + '/state', { method: 'PUT', body: { core: D.core } }).then(function () {
         toast('Este jogo vai abrir no ' + CORE_NAME[D.core] + '.');
         var cd = document.querySelector('.card[data-game="' + gk.id + '"]'); if (cd) cd.outerHTML = card(gk);
@@ -80,7 +81,7 @@
     if (D.ucur) return api('/api/admin/users/' + D.ucur, { method: 'PATCH', body: { curator: D.v === '1' } }).then(function () { onRoute(); }).catch(function (x) { toast(x.message); });
     if (D.coltoggle) {
       var gc = gameById(S.sheetId), cc = S.colls.filter(function (c) { return String(c.id) === D.coltoggle; })[0], on = cc.games.indexOf(gc.id) >= 0;
-      return api('/api/collections/' + cc.id + '/games/' + gc.id, { method: on ? 'DELETE' : 'PUT' }).then(loadColls).then(function () { $('#sh-cols').innerHTML = sheetColls(gc); }).catch(function (x) { toast(x.message); });
+      return api('/api/collections/' + cc.id + '/games/' + gc.id, { method: on ? 'DELETE' : 'PUT' }).then(loadColls).then(function () { $('#sh-cols').innerHTML = sheetColls(gc); var bc = $('#sh-cols [data-coltoggle="' + cc.id + '"]'); if (bc && PC.tvOn()) bc.focus({ preventScroll: true }); }).catch(function (x) { toast(x.message); });
     }
     if (D.newcollfor) { var gn2 = gameById(D.newcollfor); return newCollection(gn2.id).then(function () { if ($('#sh-cols')) $('#sh-cols').innerHTML = sheetColls(gn2); }); }
     if (D.colren) { var cr = S.colls.filter(function (c) { return String(c.id) === D.colren; })[0];
@@ -98,7 +99,12 @@
       P.dev[seg.dataset.dev] = t.dataset.v; $$('button', seg).forEach(function (b) { b.setAttribute('aria-pressed', b === t); });
       if (seg.dataset.dev === 'hapticMs') P.buzzTap();   // ja sente a forca escolhida
       if (seg.dataset.dev === 'turbo' && t.dataset.v === 'only') toast('Só turbo não é recomendado para jogos que pedem precisão (plataforma, ritmo, quebra-cabeça).');
-      return P.applyDev();
+      P.applyDev();
+      if (seg.dataset.dev === 'tvui' && PC.applyTV()) {   // layout da TV mudou: redesenha a tela e volta o foco para a mesma opcao
+        var v = t.dataset.v; onRoute();
+        setTimeout(function () { var b2 = document.querySelector('[data-dev=tvui] [data-v="' + v + '"]'); if (b2) PC.focusEl(b2); }, 60);
+      }
+      return;
     }
     if (D.uadmin) return api('/api/admin/users/' + D.uadmin, { method: 'PATCH', body: { is_admin: D.v === '1' } }).then(function () { onRoute(); }).catch(function (x) { toast(x.message); });
     if (D.uactive) return api('/api/admin/users/' + D.uactive, { method: 'PATCH', body: { active: D.v === '1' } }).then(function () { onRoute(); }).catch(function (x) { toast(x.message); });

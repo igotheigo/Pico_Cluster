@@ -104,7 +104,7 @@
     var md = document.querySelector('.modal');
     if (md) { var c = md.querySelector('[data-navback], [data-upclose], #ask-c'); if (c) c.click(); else md.remove(); return true; }
     if (window.PicoPlayer.on) { var h = document.querySelector('#player [data-pl=home]'); if (h) h.click(); return true; }   // no jogo: abre o menu Home
-    if (S.sheetId) { PC.dismissSheet(); return true; }
+    if (S.sheetId) { PC.voltarDaFicha(); return true; }
     if (S.user && PC.route().name !== 'lobby') { PC.go('#/lobby'); return true; }
     return false;
   };

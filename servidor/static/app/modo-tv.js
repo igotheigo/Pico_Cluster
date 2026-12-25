@@ -44,7 +44,9 @@
        mesmo passando por fileiras com menos itens).
      - Acabou a zona (topo ou fim da pagina): ai sim passa para a zona vizinha (abas: a aba atual; pagina: volta para o
        ultimo item escolhido nela). A ordem das zonas vem da tela: no celular as abas ficam embaixo e a musica em cima. */
-  function zoneOf(el) { return el.closest('.nav') ? 'abas' : el.closest('#mplayer') ? 'musica' : 'pagina'; }
+  function zoneOf(el) {   // no layout da TV a pilula da musica fica na fileira das abas (canto de cima): mesma zona
+    return el.closest('.nav') ? 'abas' : el.closest('#mplayer') ? (document.documentElement.classList.contains('tv') ? 'abas' : 'musica') : 'pagina';
+  }
   function zoneEl(z) { return z === 'abas' ? $('.nav') : z === 'musica' ? $('#mplayer') : $('#page'); }
   function zoneY(z) {   // altura da zona na tela, para saber quem fica em cima de quem
     var el = zoneEl(z); if (!el || !visible(el)) return null;
@@ -54,20 +56,39 @@
   function vOverlap(a, b) { return Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); }
   function midX(r) { return (r.left + r.right) / 2; }
   function midY(r) { return (r.top + r.bottom) / 2; }
-  function entrada(z, items, vindoDeCima) {
+  /* a fileira da ponta: o topo mais alto (descendo) ou o fundo mais baixo (subindo), e a altura de quem esta la */
+  function ponta(rs, desce) {
+    var k = 0;
+    rs.forEach(function (r, i) { if (desce ? r.top < rs[k].top : r.bottom > rs[k].bottom) k = i; });
+    return { v: desce ? rs[k].top : rs[k].bottom, h: rs[k].height };
+  }
+  function entrada(z, items, vindoDeCima, ref, cartoes) {
     var it = items.filter(function (el) { return zoneOf(el) === z; });
     if (!it.length) return null;
     if (z === 'abas') return $('#tabs [aria-current=page]') || it[0];
     var last = Nav.last[z];
     if (last && last.isConnected && it.indexOf(last) >= 0) return last;
     if (z === 'musica') return $('#mplayer [data-mp=open]') || it[0];
-    // pagina: o 1o cartao que aparece na tela (vindo de cima) ou o ultimo (vindo de baixo)
+    // pagina: o que aparece na tela na fileira mais perto do lado de onde se veio (de cima: a mais alta), na coluna mais
+    // perto de onde o foco estava. Sem foco nenhum ainda (cartoes=true): o 1o cartao que aparece.
     var top = 0, bot = innerHeight, nv = $('.nav'), mp = $('#mplayer');
     [nv, mp].forEach(function (x) { if (x && visible(x)) { var r = x.getBoundingClientRect(); if (midY(r) < innerHeight / 2) top = Math.max(top, r.bottom); else bot = Math.min(bot, r.top); } });
     var vis = it.filter(function (el) { var r = el.getBoundingClientRect(); return r.bottom > top + 4 && r.top < bot - 4; });
-    var cards = vis.filter(function (el) { return el.matches('.card'); });
-    var pool = cards.length ? cards : vis.length ? vis : it;
-    return vindoDeCima ? pool[0] : pool[pool.length - 1];
+    if (cartoes) {
+      var cards = vis.filter(function (el) { return el.matches('.card'); });
+      var pool = cards.length ? cards : vis.length ? vis : it;
+      return vindoDeCima ? pool[0] : pool[pool.length - 1];
+    }
+    if (!vis.length) vis = it;
+    var rs = vis.map(function (el) { return el.getBoundingClientRect(); });
+    var ed = ponta(rs, vindoDeCima), edge = ed.v, eh = ed.h;
+    var cx = ref ? midX(ref) : 0, best = null, bd = Infinity;
+    vis.forEach(function (el, k) {
+      var r = rs[k], tol = Math.min(r.height, eh) * 0.5;
+      if (vindoDeCima ? r.top > edge + tol : r.bottom < edge - tol) return;   // so a fileira da ponta
+      var d = Math.abs(midX(r) - cx); if (d < bd) { bd = d; best = el; }
+    });
+    return best || vis[0];
   }
   function navMove(dir) {
     var scope = navScope(); if (!scope) return;
@@ -76,7 +97,8 @@
     if (!items.length) return;
     if (!cur || items.indexOf(cur) < 0) {
       Nav.colX = null;
-      focusEl(inApp ? (entrada('pagina', items, true) || items[0]) : items[0]); return;
+      // sem foco ainda: no layout da TV o 1o item do alto (como o resto da TV); no PC o 1o cartao que aparece
+      focusEl(inApp ? (entrada('pagina', items, true, null, !document.documentElement.classList.contains('tv')) || items[0]) : items[0]); return;
     }
     if (cur.matches('input[type=range]') && (dir === 'left' || dir === 'right')) {
       var st = parseFloat(cur.step) || 1; cur.value = Math.min(parseFloat(cur.max), Math.max(parseFloat(cur.min), parseFloat(cur.value) + (dir === 'right' ? st : -st)));
@@ -103,11 +125,11 @@
     });
     if (cand.length) {
       var rs = cand.map(function (el) { return el.getBoundingClientRect(); });
-      var edge = down ? Math.min.apply(null, rs.map(function (r) { return r.top; })) : Math.max.apply(null, rs.map(function (r) { return r.bottom; }));
+      var ed = ponta(rs, down), edge = ed.v, eh = ed.h;
       var best2 = null, bd2 = Infinity;
       cand.forEach(function (el, k) {
-        var r = rs[k];
-        if (down ? r.top > edge + r.height * 0.5 : r.bottom < edge - r.height * 0.5) return;   // so a fileira mais perto
+        var r = rs[k], tol = Math.min(r.height, eh) * 0.5;   // tolerancia pelo MENOR (campo baixo ao lado de capa alta nao viram a mesma fileira)
+        if (down ? r.top > edge + tol : r.bottom < edge - tol) return;   // so a fileira mais perto
         var d = Math.abs(midX(r) - cx);
         if (d < bd2) { bd2 = d; best2 = el; }
       });
@@ -120,7 +142,7 @@
     var nz = zs[zs.indexOf(z) + (down ? 1 : -1)];
     if (!nz) return;
     Nav.colX = null;
-    focusEl(entrada(nz, items, down));
+    focusEl(entrada(nz, items, down, a));
   }
   /* lembra o ultimo item de cada zona (voltar das abas para a pagina cai onde estava) */
   document.addEventListener('focusin', function (e) {
@@ -132,7 +154,7 @@
     if (md) { var c = md.querySelector('[data-navback], [data-upclose], #ask-c'); if (c) c.click(); else md.remove(); return; }   // [data-navback]: menu de filtros (volta um nivel)
     var P = window.PicoPlayer;
     if (P.on) { if (hmOpen()) { if (HM.page !== 'main') openPage('main'); else closeMenu(); } return; }   // B: volta um nivel; no principal fecha
-    if (S.sheetId) { dismissSheet(); setTimeout(function () { var l = Nav.last.pagina; focusEl(l && l.isConnected ? l : document.querySelector('#page .card')); }, 60); return; }
+    if (S.sheetId) { PC.voltarDaFicha(Nav.last.pagina); return; }   // tv.js: o foco volta para o mesmo jogo
     // nada aberto: B leva o foco para as abas (de qualquer ponto da pagina, sem subir item por item)
     var ab = $('#tabs [aria-current=page]'); if (ab && document.activeElement !== ab) focusEl(ab);
   }
@@ -183,13 +205,17 @@
      No jogo as setas sao do jogo (o PICO-8 recebe direto). */
   var REMOTO = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
   document.addEventListener('keydown', function (e) {
-    if (!document.documentElement.classList.contains('app-android') || window.__padWizard) return;
+    var H = document.documentElement;
+    if (!(H.classList.contains('app-android') || H.classList.contains('tv')) || window.__padWizard) return;   // app Android ou layout da TV
     var P = window.PicoPlayer;
     if (P.on && !$('#player .homemenu.on') && !document.querySelector('.modal')) return;
     var t = e.target, texto = t && t.matches && t.matches('input:not([type]), input[type=text], input[type=search], input[type=url], input[type=password], textarea');
     var d = REMOTO[e.key];
     if (d) {
-      if (texto && (d === 'left' || d === 'right')) return;   // dentro do campo de texto: anda o cursor
+      if (texto && (d === 'left' || d === 'right')) {   // dentro do campo de texto: anda o cursor; na ponta do texto, sai do campo
+        var ini = t.selectionStart, fim = t.selectionEnd, n = (t.value || '').length;
+        if (ini !== fim || (d === 'left' ? ini > 0 : fim < n)) return;
+      }
       e.preventDefault(); navMove(d); document.documentElement.classList.add('padnav'); return;
     }
     if (e.key === 'Enter' && !texto) {

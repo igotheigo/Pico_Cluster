@@ -1,0 +1,165 @@
+/* PicoCluster - layout da TV (estilo Apple TV). Liga com html.tv (nucleo.js: sozinho no app da TV ou em Ajustes > Tela).
+   Pedido do Igor (25/12): na TV o visual do PC era ruim de usar com o controle. Aqui: abas grandes em cima que saem de cena
+   ao descer, Lobby em fileiras, grade de capas sem caixa de vidro (pesava na GPU da Mi Box), ficha do jogo em tela cheia e
+   foco como no Apple TV (o que esta escolhido cresce e clareia; botao escolhido fica com o fundo da cor do texto).
+   Tudo em rem: a raiz cresce com a largura da tela (16 px numa TV box de 960 px; 32 px num PC 1920 ligado na TV).
+   Vem depois de temas.css (sobrepoe o layout de todos os temas; o 1996 tem o seu bloco no fim) e antes de movimento.css.
+   Segue APPLE.md e PICOCLUSTER_CHECKLIST.md. */
+html.tv { font-size: clamp(16px, calc(100vw / 60), 34px); }
+html.tv body { font-size: 1rem; }
+
+/* ---------- abas: pilula de vidro no alto, centralizada; some quando o foco desce para a pagina ---------- */
+html.tv .nav { top: calc(var(--safe-t) + .9rem); bottom: auto; width: auto; max-width: calc(100% - 4rem); padding: .3rem; gap: 0; border-radius: 999px;
+  transition: transform .5s var(--spring), opacity .3s ease; }
+html.tv .nav .brand { display: none; }
+html.tv .tabs { width: auto; gap: .15rem; }
+html.tv .tab { flex: none; display: inline-flex; flex-direction: row; align-items: center; justify-content: center; min-height: 2.6rem; padding: 0 1.25rem; border-radius: 999px; font-size: 1.05rem; letter-spacing: -.005em; }
+html.tv .tab .ti { display: none; }
+html.tv .tbadge { top: -.2rem; right: -.1rem; }
+html.tv.tv-abas-fora .nav { transform: translate(-50%, calc(-100% - 2rem)); opacity: 0; pointer-events: none; }
+
+/* ---------- pagina ---------- */
+html.tv .page { max-width: none; padding: calc(var(--safe-t) + 4.8rem) calc(var(--safe-r) + 3rem) calc(var(--safe-b) + 4.4rem) calc(var(--safe-l) + 3rem); }
+html.tv .page > * + * { margin-top: 1.4rem; }
+html.tv #page > .page-head { display: none; }                 /* a aba ja diz onde voce esta (como no Apple TV) */
+html.tv #page > .page-head + * { margin-top: 0; }
+html.tv h2 { font-size: 1.2rem; }
+html.tv .small, html.tv small { font-size: .8rem; }
+html.tv .eyebrow { font-size: .72rem; }
+html.tv #page :focus { scroll-margin: 3.4rem 1rem 3.4rem; }      /* o titulo da fileira continua aparecendo */
+
+/* ---------- botoes, campos e controles maiores (para ler do sofa) ---------- */
+html.tv .btn { min-height: 2.6rem; padding: 0 1.35rem; font-size: 1rem; gap: .5rem; }
+html.tv .btn.sm { min-height: 2.15rem; padding: 0 1rem; font-size: .9rem; }
+html.tv :is(input[type=text], input[type=password], input[type=search], select, textarea) { min-height: 2.6rem; font-size: 1rem; padding: .5rem 1rem; }
+html.tv .seg { padding: .2rem; }
+html.tv .seg button { min-height: 2.15rem; padding: 0 1rem; font-size: .92rem; }
+html.tv .chip { min-height: 2.15rem; padding: 0 1rem; font-size: .9rem; }
+html.tv .list .li { padding: .85rem 1.2rem; }
+
+/* ---------- foco (Apple TV): o escolhido cresce e clareia; sem o contorno azul do PC ---------- */
+html.tv :focus, html.tv :focus-visible { outline: 0 solid transparent !important; }
+html.tv :focus { box-shadow: 0 0 0 .19rem var(--text), 0 .6rem 1.6rem -.4rem rgba(0,0,0,.55); }
+html.tv :is(.btn, .tab, .seg button, .chip, .fpill, .more, .mp-open, .mp-b, .swatch, .linkbtn):focus {
+  background: var(--text); color: var(--bg1); transform: scale(1.06); box-shadow: 0 .7rem 1.6rem -.5rem rgba(0,0,0,.6); position: relative; z-index: 2; }
+html.tv .swatch:focus i { box-shadow: 0 0 0 2px var(--bg1); }
+html.tv .fm-row:focus { background: var(--text); color: var(--bg1); box-shadow: none; }
+html.tv .fm-row:focus :is(.fm-n, .fm-ck, .fm-chev, small) { color: inherit; }
+html.tv .switch input:focus { box-shadow: 0 0 0 .19rem var(--text); }
+
+/* ---------- capas: sem caixa de vidro (pesa na TV box), a capa e o cartao ---------- */
+html.tv .card.glass { background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+html.tv .card { padding: 0; gap: .45rem; transition: transform .45s var(--spring); }
+html.tv .card:hover { transform: none; }
+html.tv .card .cover { border-radius: .55rem; transition: box-shadow .35s var(--spring); }
+html.tv .card .t { font-size: .82rem; color: var(--text2); padding: 0 .1rem; transition: color .2s; }
+html.tv .card .a { font-size: .7rem; padding: 0 .1rem; }
+html.tv .card:focus { transform: scale(1.1); box-shadow: none; background: none; z-index: 3; }
+html.tv .card:focus .cover { box-shadow: 0 0 0 .12rem var(--bg1), 0 0 0 .3rem var(--text), 0 1.1rem 2rem -.6rem rgba(0,0,0,.7); }   /* anel duplo: aparece em capa clara ou escura */
+html.tv .card:focus .t { color: var(--text); }
+html.tv :is(.card .badge, .card .obadge, .card .sbadge) { top: .45rem; right: .45rem; }
+html.tv .card .badge ~ .obadge { top: 2.35rem; }
+html.tv :is(.card .cbadge, .card .rank) { top: .45rem; left: .45rem; }
+html.tv .card .rank ~ .cbadge { top: 2.35rem; }
+/* "Ver todos" no fim da fileira Todos de A a Z */
+html.tv .card.vt { color: var(--text); }
+html.tv .card.vt .vt-i { display: grid; place-items: center; aspect-ratio: 160 / 205; border-radius: .55rem; background: var(--fill); font-size: 3rem; font-weight: 300; color: var(--text2); transition: box-shadow .35s var(--spring); }
+html.tv .card.vt:focus .vt-i { box-shadow: 0 0 0 .12rem var(--bg1), 0 0 0 .3rem var(--text), 0 1.1rem 2rem -.6rem rgba(0,0,0,.7); color: var(--text); }
+
+/* ---------- Lobby: destaque do dia e fileiras ---------- */
+html.tv .tv-hero { grid-template-columns: 6.6rem minmax(0, 1fr); gap: 1.8rem; padding: 1rem 1.8rem; border-radius: 1.5rem; }
+html.tv .tv-hero .cover { border-radius: .6rem; }
+html.tv .tv-hero .meta { gap: .45rem; }
+html.tv .tv-hero h2 { font-size: 1.75rem; line-height: 1.08; letter-spacing: -.022em; }
+html.tv .tv-hero .byline { margin-top: -.35rem; }
+html.tv .tv-hero .actions { margin-top: .4rem; gap: .8rem; }
+html.tv .tv-row .sec-head { margin-bottom: 0; min-height: 0; }
+html.tv .tv-row h2 { font-size: 1.15rem; }
+html.tv .row-scroll { grid-auto-columns: 8.4rem; gap: 1.3rem; padding: 1.1rem 3rem 1.3rem; margin: -.1rem -3rem -.9rem; scroll-padding-inline: 3rem; scroll-snap-type: none; }
+html.tv .row-nav { display: none !important; }                 /* setas das fileiras: o direcional ja anda */
+html.tv .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin-top: .8rem; }
+html.tv .tile { padding: 1rem 1.2rem; border-radius: 1.1rem; }
+
+/* ---------- Jogos e Favoritos: barra numa linha so e grade fixa de capas (P/M/G = 8/6/5 por linha) ---------- */
+html.tv .toolbar { flex-wrap: nowrap; gap: .8rem; }
+html.tv .toolbar .grow { flex: 0 1 24rem; min-width: 0; }
+html.tv .grid { --cols: 6; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 1.6rem 1.3rem; }
+html.tv .grid[data-size=P] { --cols: 8; gap: 1.3rem 1rem; }
+html.tv .grid[data-size=G] { --cols: 5; gap: 1.8rem 1.6rem; }
+html.tv #page > .factive + #gal, html.tv #page > .toolbar + .factive:empty + #gal { margin-top: 1.3rem; }
+html.tv .fpill { min-height: 2.3rem; font-size: .92rem; }
+html.tv .more-row { margin-top: 2rem; }
+
+/* ---------- ficha do jogo em tela cheia: capa grande a esquerda, opcoes a direita ---------- */
+html.tv .sheet.tvs { inset: 0; left: 0; top: 0; bottom: 0; width: auto; height: 100%; max-height: none; border-radius: 0; border: 0; overflow: hidden auto;
+  display: grid; grid-template-columns: 14rem minmax(0, 1fr); column-gap: 3rem; align-items: start;
+  padding: calc(var(--safe-t) + 2.4rem) calc(var(--safe-r) + 3.6rem) calc(var(--safe-b) + 2.4rem) calc(var(--safe-l) + 3.6rem);
+  background: color-mix(in srgb, var(--bg1) 86%, transparent); backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%);
+  transform: scale(1.03); opacity: 0; transition: transform .5s var(--spring), opacity .3s ease; }
+html.tv .sheet.tvs.on { transform: none; opacity: 1; }
+html.tv.rt .sheet.tvs { background: var(--bg1); backdrop-filter: none; -webkit-backdrop-filter: none; }
+html.tv .tvs-cover { position: sticky; top: 0; border-radius: .9rem; box-shadow: 0 1.4rem 3rem -1rem rgba(0,0,0,.7); }
+html.tv .tvs-info { display: flex; flex-direction: column; gap: 1.15rem; min-width: 0; padding-bottom: .5rem; }
+html.tv .tvs-info h2 { font-size: 2.1rem; line-height: 1.06; letter-spacing: -.024em; }
+html.tv .tvs-info .byline { font-size: 1.05rem; }
+html.tv .tvs-main { gap: .8rem; }
+html.tv .tvs-main .btn { min-height: 2.9rem; padding: 0 1.7rem; font-size: 1.05rem; }
+html.tv .tvs-lb { margin-bottom: .45rem; }
+html.tv .tvs-info .chips { flex-wrap: wrap; overflow: visible; }
+html.tv .seg.seg-grade { grid-template-columns: repeat(auto-fill, minmax(8.2rem, 1fr)); border-radius: 1.3rem; }
+html.tv .compat-now .face { font-size: 1.7rem; }
+
+/* ---------- Loja ---------- */
+html.tv .store-row { grid-auto-columns: 9.6rem; }
+html.tv .scard.glass { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--glass-strong); }
+html.tv .scard { transition: transform .45s var(--spring); }
+html.tv .scard:focus-within { transform: scale(1.05); z-index: 3; }
+html.tv .scard .ext { display: none; }                         /* abrir no site da Lexaloffle: na TV abriria outro app */
+html.tv .scard .t { font-size: .85rem; } html.tv .scard .a { font-size: .72rem; }
+html.tv .more { min-height: 8rem; }
+
+/* ---------- Ajustes e listas: coluna central ---------- */
+html.tv #page[data-view=ajustes] > section, html.tv #page[data-view=loja] > .toolbar { max-width: 52rem; margin-left: auto; margin-right: auto; }
+html.tv #page[data-view=loja] > #loja { margin-top: 1.4rem; }
+
+/* ---------- menu de filtros (painel do lado), avisos, pilula da musica (canto de baixo, fora do caminho) ---------- */
+html.tv .fm[data-mode=side] .fm-panel { width: 22rem; top: 1rem; bottom: 1rem; right: calc(var(--safe-r) + 1rem); border-radius: 1.4rem; }
+html.tv .fm-row { min-height: 3rem; font-size: 1rem; }
+html.tv #toast { bottom: calc(var(--safe-b) + 4.6rem); font-size: .95rem; }
+/* pilula da musica: no canto de cima, na mesma fileira das abas (o controle chega nela pela direita da ultima aba) e sai de
+   cena junto com elas; as abas andam um pouco para a esquerda para caber */
+html.tv .mplayer { left: auto; right: calc(var(--safe-r) + 1.4rem); top: calc(var(--safe-t) + 1.05rem); bottom: auto; margin: 0; max-width: 14rem;
+  animation: none; transition: transform .5s var(--spring), opacity .3s ease; }   /* sem a animacao de entrada: ela prenderia a pilula visivel */
+html.tv.ficha .mplayer { visibility: hidden; opacity: 0; }        /* ficha do jogo em tela cheia: a pilula nao fica por cima */
+html.tv.mp-vis:not([data-theme="1996"]) .nav { left: calc(50% - 7rem); }
+html.tv.tv-abas-fora .mplayer { transform: translateY(calc(-100% - 2rem)); opacity: 0; pointer-events: none; }
+html.tv .mp-t { font-size: .8rem; }
+
+/* Sun: o fim do ceu e claro (laranja/dourado); nome dos jogos com sombra para continuar legivel em cima dele */
+html.tv[data-theme="sun"] :is(.card .t, .card .a, .tv-row h2) { text-shadow: 0 1px 12px rgba(50,8,40,.75), 0 0 3px rgba(50,8,40,.5); }
+html.tv[data-theme="sun"] .card .t { color: var(--text); }
+
+/* ================= Tema 1996 na TV: barra de tarefas embaixo (nao some), janela cinza, selecao azul-marinho do Windows ================= */
+html.tv[data-theme="1996"] .nav { top: auto; bottom: 0; left: 0; transform: none; width: 100%; max-width: none; border-radius: 0; padding: 4px 4px calc(var(--safe-b) + 4px); opacity: 1; pointer-events: auto; }
+html.tv[data-theme="1996"].tv-abas-fora .nav { transform: none; opacity: 1; pointer-events: auto; }
+html.tv[data-theme="1996"] .nav .brand { display: flex; }
+html.tv[data-theme="1996"] .tabs { flex: 1; }
+html.tv[data-theme="1996"] .tab { flex: 1; max-width: 11rem; justify-content: flex-start; gap: .4rem; min-height: 2.5rem; padding: 0 .7rem; font-size: .95rem; }
+html.tv[data-theme="1996"] .tab .ti { display: block; width: 1.1rem; height: 1.1rem; }
+html.tv[data-theme="1996"] .page { padding-top: calc(var(--safe-t) + 14px); padding-bottom: calc(var(--safe-b) + 5rem); }
+html.tv[data-theme="1996"] #page { margin-left: 1.5rem; margin-right: 1.5rem; padding-left: 16px; padding-right: 16px; }
+html.tv[data-theme="1996"] .row-scroll { margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px; scroll-padding-inline: 16px; }
+html.tv[data-theme="1996"] :focus { box-shadow: none; outline: 1px dotted #000 !important; outline-offset: -4px !important; }
+html.tv[data-theme="1996"] :is(.btn, .tab, .seg button, .chip, .fpill, .more, .mp-open, .mp-b, .swatch, .linkbtn, .fm-row):focus {
+  background: #000080; color: #fff; transform: none; box-shadow: var(--w-out); outline: 1px dotted #fff !important; outline-offset: -4px !important; }
+html.tv[data-theme="1996"] .card:focus { transform: none; outline: 0 solid transparent !important; }
+html.tv[data-theme="1996"] .card:focus .cover { box-shadow: 0 0 0 3px #000080, var(--w-field); }
+html.tv[data-theme="1996"] .card:focus .t { background: #000080; color: #fff; outline: 1px dotted #fff; outline-offset: -1px; }   /* icone selecionado na area de trabalho */
+html.tv[data-theme="1996"] .card .t { color: #000; }
+html.tv[data-theme="1996"] .card.vt .vt-i { background: #c0c0c0; box-shadow: var(--w-out); color: #000; }
+html.tv[data-theme="1996"] .scard:focus-within { transform: none; }
+html.tv[data-theme="1996"] .sheet.tvs { background: #c0c0c0; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; transform: none; }
+html.tv[data-theme="1996"] .mplayer { top: auto; bottom: calc(var(--safe-b) + 4.2rem); }
+html.tv[data-theme="1996"].tv-abas-fora .mplayer { transform: none; opacity: 1; pointer-events: auto; }
+html.tv[data-theme="1996"] #toast { bottom: calc(var(--safe-b) + 7rem); }
+html.tv[data-theme="1996"] #page :focus { scroll-margin-bottom: 7.6rem; }   /* a pilula fica logo acima da barra de tarefas */

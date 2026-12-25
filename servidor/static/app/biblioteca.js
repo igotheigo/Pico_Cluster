@@ -8,11 +8,28 @@
       savePref = PC.savePref;
 
   /* ---------- lobby ---------- */
+  /* Lobby da TV (estilo Apple TV): a Escolha do dia em destaque e depois so fileiras de jogos; fileira vazia nao aparece.
+     Esquerda/direita andam na fileira, cima/baixo trocam de fileira. "Todos de A a Z" termina em "Ver todos" (aba Jogos). */
+  var AZ = 30;
+  function lobbyTV(L, st) {
+    var row = function (t, list, extra) { return list.length ? '<section class="tv-row"><h2>' + t + '</h2><div class="row-scroll">' + list.map(function (g) { return card(g); }).join('') + (extra || '') + '</div></section>' : ''; };
+    var fav = S.games.filter(function (g) { return g.favorite; });
+    var az = S.games.slice().sort(function (a, b) { return a.title.localeCompare(b.title, 'pt-BR', { sensitivity: 'base' }); });
+    var html = '';
+    if (L.daily_pick) html += '<section><div class="hero tv-hero glass"><img class="cover" alt="" src="/api/games/' + L.daily_pick.id + '/cover?v=' + (L.daily_pick.v || '') + '"><div class="meta"><div class="eyebrow">Escolha do dia</div><h2>' + esc(L.daily_pick.title) + '</h2>' +
+      (L.daily_pick.author ? '<div class="byline">por ' + esc(L.daily_pick.author) + '</div>' : '') + '<div class="actions"><button class="btn primary" data-play="' + L.daily_pick.id + '">Jogar</button><button class="btn" data-game="' + L.daily_pick.id + '">Detalhes</button></div></div></div></section>';
+    html += row('Jogando agora', L.playing) + row('Favoritos', fav.slice(0, AZ)) + row('Quero jogar', L.backlog) + row('Concluídos', L.done) +
+      row('Todos de A a Z', az.slice(0, AZ), az.length > AZ ? '<button class="card vt" data-go="biblioteca"><span class="vt-i" aria-hidden="true">›</span><span class="t">Ver todos</span><span class="a">' + az.length.toLocaleString('pt-BR') + ' jogos</span></button>' : '');
+    if (!S.games.length) html += emptyMsg('A biblioteca está vazia. O administrador adiciona cartuchos pelo PC ou pelo celular.');
+    html += '<section class="tv-row"><h2>Estatísticas</h2><div class="tiles"><div class="tile glass"><b>' + fmtTime(st.today) + '</b><span>Hoje</span></div><div class="tile glass"><b>' + fmtTime(st.week) + '</b><span>Últimos 7 dias</span></div><div class="tile glass"><b>' + fmtTime(st.total) + '</b><span>Total</span></div><div class="tile glass"><b>' + st.games_played + '</b><span>Jogos jogados</span></div></div></section>';
+    return html;
+  }
   function viewLobby(page) {
     page.innerHTML = '<div class="page-head"><h1>Olá, ' + esc(S.user.username) + '</h1></div><div class="muted">Carregando…</div>';
     Promise.all([api('/api/lobby'), loadGames()]).then(function (r) {
       if (route().name !== 'lobby') return;
       var L = r[0], st = L.stats;
+      if (PC.tvOn()) { page.innerHTML = lobbyTV(L, st); return; }
       var html = '<div class="page-head"><div><div class="eyebrow">Lobby</div><h1>Olá, ' + esc(S.user.username) + '</h1></div></div>';
       if (L.daily_pick) html += '<section><div class="hero glass"><img class="cover" alt="" src="/api/games/' + L.daily_pick.id + '/cover?v=' + (L.daily_pick.v || '') + '"><div class="meta"><div class="eyebrow">Escolha do dia</div><h2>' + esc(L.daily_pick.title) + '</h2><p class="muted" style="margin:0">Uma sugestão nova a cada dia.</p><div class="actions"><button class="btn primary" data-play="' + L.daily_pick.id + '">Jogar</button><button class="btn" data-game="' + L.daily_pick.id + '">Detalhes</button></div></div></div></section>';
       html += '<section><h2 style="margin-bottom:.8rem">Jogando agora</h2>' + (L.playing.length ? '<div class="row-scroll">' + L.playing.map(card).join('') + '</div>' : emptyMsg('Nada em andamento. Abra um jogo e ele aparece aqui.')) + '</section>';
@@ -66,7 +83,7 @@
     page.innerHTML = '<div class="page-head"><h1>' + title + '</h1></div><div class="toolbar"><input class="grow" type="search" id="q" placeholder="Buscar por nome ou autor" value="' + esc(S.qs[mode] || '') + '" aria-label="Buscar">' +
       '<button class="btn glass fbtn" data-fopen="1" aria-haspopup="dialog" aria-expanded="false">' + FILT_IC + 'Filtros<b class="fdot" hidden aria-hidden="true"></b></button>' +
       (mode === 'all' ? '<button class="btn glass surp-btn" data-surp="1" aria-pressed="' + !!S.surp + '">' + DICE + 'Me surpreenda</button>' : '') +
-      (S.user.is_admin && mode === 'all' ? '<button class="btn primary" data-upload="1" aria-label="Adicionar cartuchos">+<span class="up-l"> Adicionar cartuchos</span></button>' : '') + '</div>' +
+      (S.user.is_admin && mode === 'all' && !PC.tvOn() ? '<button class="btn primary" data-upload="1" aria-label="Adicionar cartuchos">+<span class="up-l"> Adicionar cartuchos</span></button>' : '') + '</div>' +
       '<div class="factive" id="factive"></div><div id="gal"></div>';
     var q = $('#q');
     function base() { return mode === 'fav' ? S.games.filter(function (g) { return g.favorite; }) : S.games; }
@@ -101,13 +118,20 @@
       $('#gal').innerHTML = list.length ? '<div class="grid" data-size="' + cur + '">' + list.slice(0, pg.n).map(function (g) { return card(g, shownTop); }).join('') + '</div>' + moreHtml(Math.min(pg.n, list.length), list.length) : emptyMsg(vazio);
     }
     var shownList = [], shownTop = false;
-    function showMore() {
+    function showMore(semFoco) {
       var pg = S.pag[mode], grid = $('#gal .grid'), row = $('#gal .more-row'); if (!pg || !grid) return;
       var from = Math.min(pg.n, shownList.length); pg.n = from + PAGE;
       grid.insertAdjacentHTML('beforeend', shownList.slice(from, pg.n).map(function (g) { return card(g, shownTop); }).join(''));
       if (row) row.outerHTML = moreHtml(Math.min(pg.n, shownList.length), shownList.length);
+      if (semFoco) return;
       var first = grid.children[from]; if (first) first.focus({ preventScroll: true });   // controle/teclado seguem do 1o jogo novo
     }
+    /* TV: sem botao "Mostrar mais": chegando perto do fim da grade, os proximos 100 entram sozinhos (o foco nao pula) */
+    tvMais = function (el) {
+      if (!page.isConnected || !el.matches('#gal .grid > .card')) return;
+      var grid = el.parentNode, i = Array.prototype.indexOf.call(grid.children, el), pg = S.pag[mode];
+      if (pg && grid.children.length < shownList.length && i >= grid.children.length - 16) showMore(true);
+    };
     function setFilt(v) { S.filt[mode] = v; draw(); }
     function openFilters() {
       PC.openFilters({
@@ -134,6 +158,9 @@
     window.onpcgames = function () { if (page.isConnected && S.games.length) draw(); };
     if (S.games.length) draw(); else { $('#gal').innerHTML = '<div class="muted">Carregando…</div>'; loadGames().then(draw).catch(function (e) { $('#gal').innerHTML = emptyMsg(esc(e.message)); }); }
   }
+
+  var tvMais = null;
+  document.addEventListener('focusin', function (e) { if (tvMais && document.documentElement.classList.contains('tv')) tvMais(e.target); });
 
   /* ---------- Loja: so a Lexaloffle (Melhores, Novos, atualizacoes e busca no site) ---------- */
   function viewStore(page) {

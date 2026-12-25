@@ -1143,7 +1143,7 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
   Testar controle, aviso de versao, som 4096 em 4 pedacos de 1024 na TV e tamanho normal no PC. e2e 509 OK / 0 FALHA.
 - Bloco 2c1b25a (1.11.0): instalador 22 OK; tarball conferido com o APK 1.3 (TODOS OK).
 
-## 2026-12-25 - Layout proprio da TV (em andamento)
+## 2026-12-25 - 1.12.0: layout proprio da TV (estilo Apple TV)
 - Igor: mesmo com a navegacao nova, usar o PicoCluster na TV continua ruim pelo design da tela (e o do PC). Pediu um padrao
   proprio, mais simples e otimizado para a TV, como o celular em pe tem o dele. Disse tambem que ainda NAO testou o som da
   1.11.0; o rascunho do "som em fila" ficou guardado no ramo som-em-fila (nao entregue, nao testado).
@@ -1153,3 +1153,19 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
 - Plano: classe html.tv (nucleo.js, P.dev.tvui auto/on/off), tv.css (depois de temas.css), app/tv.js (abas que somem,
   foco inicial, carregar mais sozinho), Lobby com fileiras (Jogando, Favoritos, Quero jogar, Concluidos, Todos de A a Z),
   ficha em tela cheia, cartoes sem vidro (pesa na Mi Box), foco como no Apple TV (cresce e clareia).
+- Feito: html.tv (nucleo.js PC.tvOn/applyTV; P.dev.tvui auto/on/off; Ajustes > Tela > Layout da TV). Abas da TV: Lobby,
+  Jogos, Favoritos, Loja, Ajustes (sem Admin; #/admin volta ao Lobby). tv.css: raiz em rem que cresce com a tela, abas numa
+  pilula no alto que sai de cena quando o foco entra na pagina (tv.js), pilula da musica no canto de cima na mesma fileira
+  das abas (zona "abas" no modo-tv), capas sem vidro (backdrop-filter pesava na Mi Box), foco Apple TV (capa cresce 1.1 com
+  anel duplo; botao fica com o fundo da cor do texto), grade fixa 8/6/5 (P/M/G), ficha em tela cheia (capa a esquerda;
+  Jogar, Favoritar, Status, Emulador com compatibilidade, Colecoes; foco ja no Jogar), Filtros no painel do lado, Loja sem o
+  botao de abrir no site. Lobby da TV: Escolha do dia + fileiras Jogando agora, Favoritos, Quero jogar, Concluidos, Todos de
+  A a Z (30 + "Ver todos") e Estatisticas; fileira vazia some. Jogos: sem "Adicionar cartuchos"; perto do fim da grade os
+  proximos 100 entram sozinhos. 1996 na TV: barra de tarefas embaixo (nao some), selecao azul-marinho do Windows.
+- Motor de foco: entrada numa zona pega a fileira da ponta e a coluna mais perto; tolerancia de fileira pelo MENOR item
+  (antes o campo de busca perdia para a capa alta ao lado). Fechar a ficha volta o foco para o mesmo jogo (a tela de tras e
+  redesenhada). Na busca, a seta na ponta do texto sai do campo. Teclado do PC navega quando o layout da TV esta ligado.
+- Testes: bloco "Layout TV" novo em e2e_contas_tv (abas, grade, foco cresce, abas saem/voltam, pilula, ficha em tela cheia
+  e o que tem nela, volta ao mesmo jogo, Lobby em fileiras, Admin, opcao em Ajustes, busca, PC com o layout ligado); os
+  testes antigos do motor de foco rodam com o layout da TV desligado. Fotos 960x540 nos 7 temas conferidas.
+  e2e 532 OK / 0 FALHA; pytest 134 OK.

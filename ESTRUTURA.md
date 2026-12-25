@@ -48,7 +48,8 @@ Carregados nesta ordem pelo `index.html` (a ordem importa):
 | `ajustes.js` | Ajustes e controles fisicos (assistente de botoes, jogadores) |
 | `cliques.js` | um so ouvinte de cliques para os botoes de todas as telas |
 | `menu-home.js` | HTML do jogador, botoes na tela (O e X) e o menu Home |
-| `modo-tv.js` | navegar so com o controle |
+| `modo-tv.js` | navegar so com o controle (zonas, fileiras, coluna, volta das abas) |
+| `tv.js` | layout da TV: abas que saem de cena ao descer, foco inicial na aba, voltar da ficha para o mesmo jogo |
 | `inicio.js` | fileiras com setas, `boot()` e liga tudo (por ultimo) |
 
 Regras de cada arquivo (todos sao `(function (PC) { ... })(window.PC)`):
@@ -59,8 +60,11 @@ Regras de cada arquivo (todos sao `(function (PC) { ... })(window.PC)`):
   `music.js` (musica dos cartuchos), `corehost.js` (emuladores FAKE-08/Retro8), `sw.js` (service worker).
 
 ## Tela: estilo (`servidor/static/css/`)
-Ordem no `index.html`: `base`, `biblioteca`, `jogo`, `ajustes`, `jogador`, `menu-home`, `loja`, `temas`, `movimento`.
+Ordem no `index.html`: `base`, `biblioteca`, `jogo`, `ajustes`, `jogador`, `menu-home`, `loja`, `temas`, `tv`, `movimento`.
 - `temas.css` vem quase no fim: cada tema (principalmente o 1996) sobrepoe as outras partes.
+- `tv.css` vem depois de `temas.css`: o layout da TV (classe `html.tv`) sobrepoe o layout de todos os temas; o 1996 tem o
+  seu bloco no fim do arquivo. Tudo em rem (a raiz cresce com a largura da tela). Quem liga: `PC.tvOn()` no nucleo.js
+  (sozinho no app da TV ou em Ajustes > Tela > Layout da TV, salvo por aparelho em `P.dev.tvui`).
 - `movimento.css` e o ultimo: "Reduzir movimento" tem de valer sobre as animacoes de todas as partes.
 - Ponto conhecido: existem duas regras `.spin` (Loja e carregando o jogo). Como a da Loja vem depois, ela vale nas duas
   (era assim no app.css antigo). Se for mudar, mude de proposito e confira.
