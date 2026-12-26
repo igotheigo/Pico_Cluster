@@ -1213,7 +1213,7 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
 - Achado no caminho (bug antigo, ja estava na versao publicada): carregar save state do FAKE-08 travava ou derrubava a pagina, ao acaso.
   Com o AddressSanitizer: a limpeza de memoria do Lua apagava funcoes que o eris ainda montava. Remendo: GC parado durante a carga.
   Mais dois do FAKE-08: endereco velho da pilha depois de __index (lvm.c) e memcpy com areas sobrepostas (agora memmove).
-  146 rodadas com os 14 cartuchos sob ASAN: nenhum use-after-free. Retro8: musica de um trecho so nao repetia (loader.cpp).
+  256 rodadas com os 14 cartuchos sob ASAN: nenhum use-after-free. Retro8: musica de um trecho so nao repetia (loader.cpp).
 - Offline: os emuladores guardados no aparelho nunca eram atualizados; agora trocam juntos na abertura com internet (O.refreshCores).
 - Testes: parte nova `motor` (16) no e2e; total 559 OK, 0 FALHA (1 falha de tempo no teste de musica, ajustada e refeita); pytest 135 OK.
 - NAO testado numa Mi Box. O PICO-8 oficial nao pode ir para a linha separada (codigo fechado, precisa da pagina): na TV o caminho e o
