@@ -1215,7 +1215,8 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
   Mais dois do FAKE-08: endereco velho da pilha depois de __index (lvm.c) e memcpy com areas sobrepostas (agora memmove).
   146 rodadas com os 14 cartuchos sob ASAN: nenhum use-after-free. Retro8: musica de um trecho so nao repetia (loader.cpp).
 - Offline: os emuladores guardados no aparelho nunca eram atualizados; agora trocam juntos na abertura com internet (O.refreshCores).
-- Testes: parte nova `motor` (16) no e2e; total 594 OK, 0 FALHA (1 falha de tempo no teste de musica, ajustada e refeita); pytest 135 OK.
+- Testes: parte nova `motor` (16) no e2e; total 559 OK, 0 FALHA (1 falha de tempo no teste de musica, ajustada e refeita); pytest 135 OK.
 - NAO testado numa Mi Box. O PICO-8 oficial nao pode ir para a linha separada (codigo fechado, precisa da pagina): na TV o caminho e o
   FAKE-08. Proximo passo: resposta do Igor + os numeros de Ajustes. Se o FAKE-08 ficar abaixo de ~80% de velocidade nos jogos dele,
   a saida e um emulador nativo dentro do APK.
+- Bloco 0f807a5 (1.12.3): instalador 24 OK; tarball conferido (TODOS OK).
