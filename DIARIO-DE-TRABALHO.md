@@ -1200,3 +1200,22 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
 - e2e: 540 OK e 1 falha, que era do proprio teste (erro provocado de proposito); corrigida e contas_tv refeito, 0 FALHA. pytest 135 OK. NAO testado com o PICO-8 de verdade (nao fica aqui) nem numa Mi Box: a linha do bloco e
   os numeros de Ajustes sao a prova que falta.
 - Bloco 78e4f1a (1.12.2): instalador 24 OK; tarball conferido (TODOS OK).
+
+## 2026-12-26 - 1.12.3: emulador em linha separada (som da TV), save state que travava
+- Igor testou a 1.12.2: "ainda engasgando": no FAKE-08 o menu do jogo toca liso e na gameplay picota; no nativo picota nos dois.
+- Causa (FAKE-08/Retro8): emulador, desenho da pagina, controle e som dividiam UMA linha do navegador, e o som nascia dentro do quadro
+  do jogo (retro_run). Jogo a 60% da velocidade = 40% do som nao existe; nenhuma fila resolve isso. Menu do jogo e leve, por isso ia bem.
+- Feito: corehost.js em duas partes. MOTOR (o emulador) num Web Worker = outro nucleo do processador; TELA so desenha, le o controle e
+  toca. O som e pedido a parte (pc_som, remendo nos dois nucleos): jogo lento fica lento, com a musica inteira. Sem Web Worker, roda
+  na pagina (plano B). Vale para todos os aparelhos, nao so TV. Ajustes > App Android > Som dos jogos mostra velocidade e ocupacao.
+- Laboratorio (lab_fake08.py, cartuchos de verdade, pagina E emulador freados 16x): antes up_and_away 53% de velocidade e 46,7% do
+  tempo sem som; agora 80 a 96% e 0%. advent2026: 66% e 33,1% -> 86% e 0%. A 20x o som ainda falta 0,3% no maximo.
+- Achado no caminho (bug antigo, ja estava na versao publicada): carregar save state do FAKE-08 travava ou derrubava a pagina, ao acaso.
+  Com o AddressSanitizer: a limpeza de memoria do Lua apagava funcoes que o eris ainda montava. Remendo: GC parado durante a carga.
+  Mais dois do FAKE-08: endereco velho da pilha depois de __index (lvm.c) e memcpy com areas sobrepostas (agora memmove).
+  146 rodadas com os 14 cartuchos sob ASAN: nenhum use-after-free. Retro8: musica de um trecho so nao repetia (loader.cpp).
+- Offline: os emuladores guardados no aparelho nunca eram atualizados; agora trocam juntos na abertura com internet (O.refreshCores).
+- Testes: parte nova `motor` (16) no e2e; total 594 OK, 0 FALHA (1 falha de tempo no teste de musica, ajustada e refeita); pytest 135 OK.
+- NAO testado numa Mi Box. O PICO-8 oficial nao pode ir para a linha separada (codigo fechado, precisa da pagina): na TV o caminho e o
+  FAKE-08. Proximo passo: resposta do Igor + os numeros de Ajustes. Se o FAKE-08 ficar abaixo de ~80% de velocidade nos jogos dele,
+  a saida e um emulador nativo dentro do APK.

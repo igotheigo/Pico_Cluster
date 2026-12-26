@@ -3,7 +3,7 @@
 2) cartdata()/dget()/dset(): eram de mentira (nao guardavam nada e cortavam a fracao). Agora guardam como o PICO-8 (numero 16.16
    no 0x5e00) e gravam em /user_data/cdata/<id>.p8d.txt no mesmo formato do PICO-8 e do FAKE-08 (8 linhas de 64 hex).
 3) pc_flush_cartdata(): o PicoCluster chama a cada 3 s para o save ir para o IndexedDB (e dali para o servidor).
-4) a 6) mais abaixo: formatos de .p8.png e nomes com simbolos do PICO-8."""
+4) a 7) mais abaixo: som separado do jogo, formatos de .p8.png e nomes com simbolos do PICO-8."""
 import sys
 from pathlib import Path
 
@@ -161,3 +161,35 @@ patch("src/vm/lua_bridge.cpp", """      std::cout << message << std::endl;
 }""")
 
 print("remendos do retro8 aplicados")
+
+# 7) som separado do jogo (igual ao FAKE-08): pc_som_separado(1) tira o som do retro_run e pc_som(n) gera n amostras na hora
+patch("src/libretro/libretro.cpp", """#if SOUND_ENABLED
+    machine->sound().renderSounds(audioBuffer, SAMPLES_PER_FRAME);""", """#if SOUND_ENABLED
+    if (!pcSomFora) {
+    machine->sound().renderSounds(audioBuffer, SAMPLES_PER_FRAME);""")
+patch("src/libretro/libretro.cpp", """    env.audioBatch(audioBuffer2, SAMPLES_PER_FRAME);
+#else""", """    env.audioBatch(audioBuffer2, SAMPLES_PER_FRAME);
+    }
+#else""")
+patch("src/libretro/libretro.cpp", """  void retro_run()
+  {""", """  static bool pcSomFora = false;
+  void pc_som_separado(int on) { pcSomFora = on != 0; }
+  void pc_som(int n)
+  {
+    auto* dois = audioBuffer + SAMPLE_RATE;
+    while (machine && n > 0)
+    {
+      int k = n < SAMPLES_PER_FRAME ? n : SAMPLES_PER_FRAME;
+      machine->sound().renderSounds(audioBuffer, k);
+      for (int i = 0; i < k; ++i) { dois[2*i] = audioBuffer[i]; dois[2*i + 1] = audioBuffer[i]; }
+      env.audioBatch(dois, k);
+      n -= k;
+    }
+  }
+
+  void retro_run()
+  {""")
+
+# 8) musica de um trecho so, que comeca e termina no mesmo lugar (marcas 1 e 2 juntas): o Retro8 lia so a primeira e nao repetia
+patch("src/io/loader.cpp", "else if (flags & 0b10) music->markLoopEnd();", "if (flags & 0b10) music->markLoopEnd();")
+patch("src/io/loader.cpp", "else if (flags & 0b100) music->markStop();", "if (flags & 0b100) music->markStop();")

@@ -605,9 +605,9 @@
   P.listStates = function () { return P.api('/api/games/' + P.game.id + '/states?core=' + P.core).then(function (r) { return r.slots; }); };
   P.saveState = function (slot) {
     var c = coreApi(); if (!c) return Promise.reject(new Error('o jogo ainda nao comecou'));
-    var raw = c.saveState(), thumb = '';
+    var thumb = '', raw;
     try { thumb = win().document.getElementById('canvas').toDataURL('image/png'); } catch (e) { /* ok */ }
-    return gz(raw).then(function (z) {
+    return Promise.resolve(c.saveState()).then(function (r) { raw = r; return gz(raw); }).then(function (z) {   // o emulador roda em outra linha: responde depois
       return P.api('/api/games/' + P.game.id + '/states/' + slot + '?core=' + P.core, { method: 'PUT', body: { data: b64enc(z || raw), gz: !!z, thumb: thumb } });
     });
   };
@@ -615,7 +615,7 @@
     var c = coreApi(); if (!c) return Promise.reject(new Error('o jogo ainda nao comecou'));
     return P.api('/api/games/' + P.game.id + '/states/' + slot + '?core=' + P.core).then(function (r) {
       var u8 = b64dec(r.data);
-      return (r.gz ? gz(u8, 'in') : Promise.resolve(u8)).then(function (raw) { c.loadState(raw); return r; });
+      return (r.gz ? gz(u8, 'in') : Promise.resolve(u8)).then(function (raw) { return c.loadState(raw); }).then(function () { return r; });
     });
   };
   /* ao abrir: se houver estado automatico, oferece continuar de onde parou */

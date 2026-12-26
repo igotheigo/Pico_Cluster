@@ -1130,7 +1130,7 @@ def test_core_choice_and_cart(env):
     r = c.get("/api/games/%s/cart" % g)
     assert r.status_code == 200 and r.headers["X-Cart-Name"] and len(r.data) > 0
     fr = c.get("/frame/core.html?core=fake08&g=" + g).get_data(as_text=True)
-    assert "/static/cores/fake08.js" in fr and "/static/corehost.js" in fr and 'id="canvas"' in fr
+    assert "/static/corehost.js" in fr and 'id="canvas"' in fr and c.get("/static/cores/fake08.js").status_code == 200   # o corehost.js carrega o nucleo
     assert c.get("/frame/core.html?core=nada&g=" + g).status_code == 404
     assert app.test_client().get("/api/games/%s/cart" % g).status_code == 401
     w = c.get("/static/cores/fake08.wasm")
@@ -1139,7 +1139,7 @@ def test_core_choice_and_cart(env):
     assert c.put("/api/games/%s/state" % g, json={"core": "retro8"}, headers=H).status_code == 200
     assert c.get("/api/games/" + g).get_json()["core"] == "retro8"
     fr = c.get("/frame/core.html?core=retro8&g=" + g).get_data(as_text=True)
-    assert "/static/cores/retro8.js" in fr and "/static/corehost.js" in fr
+    assert "/static/corehost.js" in fr and c.get("/static/cores/retro8.js").status_code == 200
     w = c.get("/static/cores/retro8.wasm")
     assert w.status_code == 200 and w.mimetype == "application/wasm" and w.data[:4] == b"\0asm"
     assert c.get("/static/cores/RETRO8-LICENSE.txt").status_code == 200        # GPLv3: a licenca vai junto

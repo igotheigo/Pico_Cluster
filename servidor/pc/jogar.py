@@ -144,7 +144,7 @@ def registrar(ctx):
         return Response(html, mimetype="text/html", headers={"Cache-Control": "no-store"})
 
     # ---------------- emuladores alternativos (FAKE-08...): frame proprio com o nucleo em WebAssembly ----------------
-    CORE_JS = {"fake08": "fake08.js", "retro8": "retro8.js"}
+    CORE_JS = ("fake08", "retro8")      # static/cores/<nome>.js e .wasm
 
     @app.get("/frame/core.html")
     def frame_core():
@@ -161,7 +161,7 @@ def registrar(ctx):
                 ".pc-err{position:fixed;inset:0;display:grid;place-items:center;padding:1rem;text-align:center;color:#fff;font:600 15px system-ui;white-space:pre-line}</style>"
                 "</head><body><canvas id=\"canvas\" width=\"128\" height=\"128\"></canvas>"
                 "<script>window.pico8_buttons=[0,0,0,0,0,0,0,0];window.pico8_mouse=[0,0,0];</script>"
-                "<script src=\"/static/somfila.js\"></script><script src=\"/static/cores/" + CORE_JS[core] + "\"></script><script src=\"/static/corehost.js\"></script></body></html>")
+                "<script src=\"/static/somfila.js\"></script><script src=\"/static/corehost.js\"></script></body></html>")   # o corehost.js carrega o nucleo (numa linha separada)
         return Response(html, mimetype="text/html", headers={"Cache-Control": "no-store"})
 
     # ---------------- save state (so nos emuladores que tem: FAKE-08) ----------------

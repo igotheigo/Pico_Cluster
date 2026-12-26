@@ -1,7 +1,7 @@
 """Testes de ponta a ponta (Chromium), em partes que rodam ao mesmo tempo, cada uma com o seu servidor (tests/e2e_<parte>.py).
 Uso:  python tests/e2e.py [pasta_de_capturas] [--so parte1,parte2] [-j N]
       python tests/e2e_offline.py [pasta]      (uma parte so, mostrando cada linha)
-Partes: principal, controles, contas_tv, loja, nucleos, offline (ver e2e_base.PARTES)."""
+Partes: principal, controles, contas_tv, loja, nucleos, offline, grande, musica, motor (ver e2e_base.PARTES)."""
 import os
 import subprocess
 import sys
@@ -12,9 +12,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-PARTES = ["principal", "controles", "contas_tv", "loja", "nucleos", "offline", "grande", "musica"]   # mesma lista do e2e_base (sem importa-lo: ele sobe servidor)
+PARTES = ["principal", "controles", "contas_tv", "loja", "nucleos", "offline", "grande", "musica", "motor"]   # mesma lista do e2e_base (sem importa-lo: ele sobe servidor)
 # as mais demoradas primeiro, para a fila andar melhor com 2 de cada vez
-ORDEM = ["principal", "grande", "nucleos", "offline", "controles", "musica", "contas_tv", "loja"]
+ORDEM = ["principal", "grande", "nucleos", "motor", "offline", "controles", "musica", "contas_tv", "loja"]
 
 
 def main(argv):

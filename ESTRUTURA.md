@@ -27,12 +27,15 @@ sozinho no Docker (`COPY pc ./pc`) e no instalador (`servidor/pc/*`).
 
 ## Testes (`servidor/tests/`)
 - `lab_som.py` (a mao): conta as falhas do som com a pagina travando, como numa TV box fraca (sem fila x com fila).
+- `lab_fake08.py` (a mao): cartucho de verdade no FAKE-08, na tela da TV, com o processador freado N vezes: velocidade do jogo e quanto
+  tempo ficou sem som. `nucleos/medir_nucleo.py`: custo de cada quadro do emulador.
 - `test_app.py` (pytest, ~15 s): a API inteira. `mutar_app.py`: estraga um ponto por vez do servidor; os testes tem de pegar.
 - Ponta a ponta (Chromium), em partes que rodam ao mesmo tempo, cada uma com o seu servidor:
   `python tests/e2e.py [pasta] [--so offline,loja] [-j 2]` (todas: ~4 min; antes ~10) ou `python tests/e2e_<parte>.py` (uma so).
   Partes: `principal` (primeiro acesso, biblioteca, jogo, saves entre aparelhos, usuarios, colecoes, temas), `controles`
   (celular em pe/deitado), `contas_tv` (curador, Modo TV, toque como mouse, iPhone), `loja`, `nucleos` (FAKE-08, Retro8),
-  `offline`, `grande` (biblioteca com centenas de jogos: Mostrar mais, Filtros, Me surpreenda, favoritar, filtro de imagem com jogo lento; Admin > Cartuchos pequenos), `musica` (todas as musicas do cartucho, sorteio, repetir, pilula). O que todas usam (subir
+  `offline`, `grande` (biblioteca com centenas de jogos: Mostrar mais, Filtros, Me surpreenda, favoritar, filtro de imagem com jogo lento; Admin > Cartuchos pequenos), `musica` (todas as musicas do cartucho, sorteio, repetir, pilula),
+  `motor` (emuladores em linha separada, som inteiro com o jogo lento, pausa, plano B, save state pesado). O que todas usam (subir
   servidor, login, criar admin/usuario pela API) fica em `e2e_base.py`. Os cartuchos de teste sao minusculos: os testes rodam
   com `PICO_MIN_TOKENS=0` (tests/conftest.py, e2e_base, retrato) e so os testes do minimo ligam o minimo.
 
@@ -61,7 +64,8 @@ Regras de cada arquivo (todos sao `(function (PC) { ... })(window.PC)`):
 - `PC.nome(...)` no meio do codigo: algo de um arquivo carregado **depois** (so existe na hora da chamada).
 - No fim, `PC.nome = nome`: o que os outros arquivos usam dele.
 - Fora desta pasta: `player.js` (jogo, botoes, saves), `offline.js` (modo offline), `filters.js` (filtros de imagem),
-  `music.js` (musica dos cartuchos), `somfila.js` (dentro da pagina do jogo, so na TV: som em fila, com folga que se ajusta), `corehost.js` (emuladores FAKE-08/Retro8), `sw.js` (service worker).
+  `music.js` (musica dos cartuchos), `somfila.js` (dentro da pagina do jogo, so na TV: som em fila, com folga que se ajusta), `corehost.js` (emuladores FAKE-08/Retro8; duas partes no
+  mesmo arquivo: MOTOR, que roda num Web Worker, e TELA, que fica na pagina: imagem, som, controle; conversam por mensagens), `sw.js` (service worker).
 
 ## Tela: estilo (`servidor/static/css/`)
 Ordem no `index.html`: `base`, `biblioteca`, `jogo`, `ajustes`, `jogador`, `menu-home`, `loja`, `temas`, `tv`, `movimento`.

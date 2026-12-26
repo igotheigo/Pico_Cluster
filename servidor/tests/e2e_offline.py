@@ -64,6 +64,13 @@ with navegador() as (pw, br):
     guarda(po)
     ks = po.evaluate("() => caches.keys()")
     check(("pc-jogo-" + gid_n) in ks and ("pc-jogo-" + gid_c) in ks, "os dois jogos guardados no aparelho (%s)" % ks)
+    # bloco novo na VM: os emuladores guardados no aparelho trocam juntos na abertura seguinte com internet
+    check(po.evaluate("PicoOffline.refreshCores()") is False, "emuladores guardados iguais aos do servidor: nao baixa de novo")
+    po.evaluate("""() => caches.open('pc-nucleos').then(c => Promise.all(['/static/corehost.js', '/static/cores/fake08.js'].map(u =>
+        c.put(u, new Response('throw new Error("emulador antigo")', {headers: {'Content-Type': 'text/javascript', 'ETag': '"antigo"'}})))))""")
+    po.goto(URL + "/#/biblioteca"); po.reload(); po.wait_for_selector(".grid .card"); po.wait_for_timeout(4000)
+    velho = po.evaluate("() => caches.open('pc-nucleos').then(c => c.keys().then(ks => Promise.all(ks.map(k => c.match(k).then(r => r.headers.get('ETag') === '\"antigo\"')))))")
+    check(len(velho) == 5 and not any(velho), "emuladores antigos guardados no aparelho sao trocados sozinhos (%s)" % velho)
     n_antes = cdata_de(api_get(po, "/api/games/%s/save" % gid_n))
     seg_antes = [g for g in api_get(po, "/api/games")["games"] if g["id"] == gid_n][0]["seconds"]
     co.set_offline(True); po.goto(URL + "/#/lobby"); po.reload(); po.wait_for_selector(".grid .card", timeout=15000); po.wait_for_timeout(400)

@@ -4,7 +4,9 @@
    Religamos a chamada logo depois de carregar a BIOS Lua, antes do cartucho rodar (onde o proprio comentario diz que deve ficar).
 2) Erros do persist/unpersist aparecem no log (printf) em vez de sumir.
 3) pc_flush_cartdata(): grava o cartdata no arquivo AGORA (o FAKE-08 so grava ao fechar o cartucho), para o PicoCluster
-   sincronizar o save com o servidor durante o jogo, como faz com o PICO-8."""
+   sincronizar o save com o servidor durante o jogo, como faz com o PICO-8.
+4) pc_som_separado(1) e pc_som(n): o som sai quando quem toca pede, sem depender da velocidade do jogo. Antes ele vinha preso
+   a cada quadro: se o aparelho e fraco e o jogo roda devagar, faltava som e a musica picotava (Mi Box S, 26/12)."""
 import sys
 from pathlib import Path
 
@@ -59,6 +61,26 @@ sub("source/vm.cpp", """	if (lua_pcall(_luaState, 1, 0, 0) != 0) {
 		lua_pop(_luaState, 2);
 		return;
 	}""")
+# 7) memcpy do PICO-8 aceita areas que se sobrepoem (e' assim que os jogos rolam a tela); o memcpy do C nao: usa memmove
+sub("source/vm.cpp", """    memcpy(&_memory->data[destaddr], &_memory->data[sourceaddr], len);
+}""", """    memmove(&_memory->data[destaddr], &_memory->data[sourceaddr], len);
+}""")
+# 6) ler um campo que chama uma funcao (__index) pode mudar a pilha do Lua de lugar; o codigo seguinte usava o endereco velho
+#    (heap-use-after-free em lvm.c, visto com AddressSanitizer no meio do jogo). O endereco e' calculado de novo.
+sub("libs/z8lua/lvm.c", """        Protect(luaV_gettable(L, cl->upvals[b]->v, RKC(i), ra));
+""", """        Protect(luaV_gettable(L, cl->upvals[b]->v, RKC(i), ra));
+        ra = RA(i);
+""")
+sub("libs/z8lua/lvm.c", """        Protect(luaV_gettable(L, RB(i), RKC(i), ra));
+""", """        Protect(luaV_gettable(L, RB(i), RKC(i), ra));
+        ra = RA(i);
+""")
+# 5) carregar estado: a limpeza de memoria do Lua (GC) rodava no meio e apagava funcoes que ainda estavam sendo montadas
+#    (heap-use-after-free em eris.c u_proto, visto com AddressSanitizer): travava ou derrubava a pagina, ao acaso. Fica parada ali.
+sub("source/vm.cpp", """void Vm::deserializeLuaState(const char* src, size_t len) {
+    lua_getglobal(_luaState, "eris");""", """void Vm::deserializeLuaState(const char* src, size_t len) {
+    struct SemGC { lua_State* L; SemGC(lua_State* l) : L(l) { lua_gc(L, LUA_GCCOLLECT, 0); lua_gc(L, LUA_GCSTOP, 0); } ~SemGC() { lua_gc(L, LUA_GCRESTART, 0); } } semGC(_luaState);
+    lua_getglobal(_luaState, "eris");""")
 sub("source/vm.cpp", """size_t Vm::serializeLuaState(char* dest) {""", """void Vm::pcFlushCartData() {
     if (_currentCartdataKey.length() > 0) {
         _host->saveCartData(_currentCartdataKey, getSerializedCartData());
@@ -73,5 +95,24 @@ sub("platform/libretro/libretro.cpp", """EXPORT void retro_cheat_reset()""", """
     if (_vm) _vm->pcFlushCartData();
 }
 
+/* som separado do jogo: com pc_som_separado(1) o retro_run nao gera som; quem toca pede com pc_som(n) quantas amostras quer */
+EXPORT void pc_som_separado(int on) { pcSomFora = on != 0; }
+EXPORT void pc_som(int n)
+{
+    while (_audio && n > 0) {
+        int k = n < SAMPLESPERFRAME ? n : SAMPLESPERFRAME;
+        _audio->FillAudioBuffer(&audioBuffer, 0, k);
+        audio_batch_cb(audioBuffer, k);
+        n -= k;
+    }
+}
+
 EXPORT void retro_cheat_reset()""")
+sub("platform/libretro/libretro.cpp", """    if (frame % 2 == 0) {
+        _audio->FillAudioBuffer""", """    if (frame % 2 == 0 && !pcSomFora) {
+        _audio->FillAudioBuffer""")
+sub("platform/libretro/libretro.cpp", """Host* _host;
+""", """Host* _host;
+static bool pcSomFora = false;
+""")
 print("remendos do PicoCluster aplicados no FAKE-08")

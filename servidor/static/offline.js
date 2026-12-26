@@ -36,6 +36,27 @@
       });
     })).then(function () { return size; });
   }
+  /* bloco novo na VM trocou os emuladores: a copia deste aparelho tem de trocar junto (todos de uma vez, nunca metade), senao
+     a pagina nova do jogo encontraria o emulador antigo quando faltasse internet. Compara o ETag; se nada mudou, nao baixa nada. */
+  O.refreshCores = function () {
+    if (!O.supported() || !O.online()) return Promise.resolve(false);
+    return caches.has(NCACHE).then(function (tem) {
+      if (!tem) return false;
+      return caches.open(NCACHE).then(function (nc) {
+        var l = nucleoUrls();
+        return Promise.all(l.map(function (u) {
+          return Promise.all([nc.match(u, { ignoreVary: true }), fetch(u, { method: 'HEAD', credentials: 'same-origin' })]).then(function (r) {
+            return r[1].ok && (!r[0] || r[0].headers.get('ETag') !== r[1].headers.get('ETag'));
+          });
+        })).then(function (mudou) {
+          if (mudou.indexOf(true) < 0) return false;
+          return Promise.all(l.map(function (u) {
+            return fetch(u, { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error(u); return r.blob().then(function (b) { return new Response(b, { headers: r.headers }); }); });
+          })).then(function (rs) { return Promise.all(rs.map(function (r, i) { return nc.put(l[i], r); })); }).then(function () { return true; });
+        });
+      });
+    }).catch(function () { return false; });
+  };
   O.download = function (g) {
     if (!O.supported()) return Promise.reject(new Error('O modo offline so funciona no endereco https do PicoCluster.'));
     var c = coreOf(g), gid = encodeURIComponent(g.id);
@@ -140,10 +161,10 @@
       });
     });
   }
-  addEventListener('online', function () { O.flush(); O.onChange(); });
+  addEventListener('online', function () { O.flush(); O.onChange(); O.refreshCores(); });
   addEventListener('offline', function () { O.onChange(); });
   setInterval(function () { if (O.pendingCount()) O.flush(); }, 60000);
   O.init = function (api, toast, onChange, user) { if (user) { KEY = 'pc.offline.' + user; QKEY = 'pc.pendentes.' + user; } O.api = api; O.toast = toast; O.onChange = onChange || function () {};
-    setTimeout(function () { O.flush(); if (O.online() && Object.keys(load(KEY)).length) O.saveLists(); }, 1500); };
+    setTimeout(function () { O.flush(); if (O.online() && Object.keys(load(KEY)).length) { O.saveLists(); O.refreshCores(); } }, 1500); };
   window.PicoOffline = O;
 })();

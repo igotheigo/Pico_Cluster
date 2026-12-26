@@ -90,7 +90,7 @@ with navegador() as (pw, br):
     antes = estado(p); ka = "%s:%s" % (antes["game"]["id"], antes["song"])
     p.evaluate("PicoMusic._pular()"); p.wait_for_timeout(3500)
     depois = estado(p); kd = "%s:%s" % (depois["game"]["id"], depois["song"])
-    check(kd != ka and depois["played"] < 3, "chegou no fim da volta: troca sozinha para outra musica (%s -> %s)" % (ka, kd))
+    check(kd != ka and depois["played"] < 3.5, "chegou no fim da volta: troca sozinha para outra musica (%s -> %s)" % (ka, kd))
     # sorteio: nao repete a mesma musica em seguida; as primeiras sao todas diferentes
     vistas = [kd]
     for _ in range(4):

@@ -166,6 +166,20 @@ def core_test_cart():
             "__sfx__\n00080000" + notes + "\n")
 
 
+def motor_cart():
+    """Musica sem parar + centenas de funcoes montadas em tabelas (o save state tem de remontar todas) + memcpy com areas sobrepostas."""
+    code = ["-- teste do motor", "-- by picocluster", "music(0)", "x=0 t=0 objs={} lixo={}"]
+    for i in range(60):   # muitos prototipos de funcao diferentes, com texto e constantes proprios
+        code.append("function faz%d(a) local b,c=a*%d,'texto numero %d' return {n=c,passo=function(s) b+=%d return function(k) return b+k+#c end end,meta=setmetatable({},{__index=function(u,k) return k..c end})} end" % (i, i + 1, i, i % 7))
+    code.append("for r=1,8 do " + " ".join("add(objs,faz%d(r))" % i for i in range(60)) + " end")
+    # a tela de cima rola 3 bytes para a direita por cima dela mesma: 1o byte marcado tem de aparecer UMA vez
+    code.append("poke(0x4300,0x88) for i=1,299 do poke(0x4300+i,i%200) end memcpy(0x4303,0x4300,300) ok=1 for i=1,299 do if peek(0x4303+i)~=i%200 then ok=0 end end")
+    code.append("function _update60() t+=1 if btn(1) then x+=1 end if btn(0) then x-=1 end for i=1,20 do local o=objs[1+(t*7+i)%#objs] lixo[i]=o:passo()(t)..o.meta.nome end end")
+    code.append("function _draw() cls(1) rectfill(x%120,60,x%120+4,68,8) rectfill(0,0,7,7,ok==1 and 11 or 8) print(t,20,2,7) end")
+    notes = "".join("%02x%x%x%x" % (24 + i % 12, 3, 6, 0) for i in range(32))
+    return "pico-8 cartridge // http://www.pico-8.com\nversion 41\n__lua__\n" + "\n".join(code) + "\n__sfx__\n00100000" + notes + "\n__music__\n03 00424344\n"
+
+
 def _pxa_literals(code: bytes) -> bytes:
     """Comprime no formato "pxa" do PICO-8 0.2 usando so literais (valido, sem procurar repeticoes): para testar a leitura."""
     mtf, bits = list(range(256)), []
