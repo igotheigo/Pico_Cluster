@@ -30,6 +30,8 @@ for ABI in "$@"; do
   O="$WORK/o-$ABI"; mkdir -p "$O" "$OUT/$ABI"
   export CXX="$T/$CC-clang++" FL="-O2 -g0 -std=c++17 -fPIC -fwrapv -fsigned-char -fexceptions -fvisibility=hidden -ffunction-sections -fdata-sections -D__LIBRETRO__ -w $X $INC" O
   echo "$SRC" | tr ' ' '\n' | xargs -P "$(nproc)" -I{} sh -c '$CXX $FL -x c++ -c "{}" -o "$O/$(basename "{}").o"'
+  # TV simulada: com -malign-double, ler arquivo pela biblioteca padrao do C++ (compilada sem isso) vem vazio, e os saves sumiam
+  [ "$ABI" != x86 ] || $CXX ${FL/-malign-double/} -x c++ -c source/filehelpers.cpp -o "$O/filehelpers.cpp.o"
   $CXX -shared -s -static-libstdc++ -Wl,--gc-sections -Wl,--exclude-libs,ALL -Wl,-z,max-page-size=16384 -o "$OUT/$ABI/libfake08.so" "$O"/*.o
   $CXX -O2 -static -fsigned-char -Iplatform/libretro -Wl,--gc-sections -o "$OUT/$ABI/prova" -x c++ "$AQUI/prova_android.cpp" -x none "$O"/*.o
   echo "$ABI: $(stat -c %s "$OUT/$ABI/libfake08.so") bytes"

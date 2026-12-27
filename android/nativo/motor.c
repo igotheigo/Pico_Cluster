@@ -206,7 +206,7 @@ static void pinta(void) {
 static pthread_t l_id, l_ids; static int l_viva, l_som; static atomic_int l_sair, l_pausa = 1;
 static pthread_mutex_t trava = PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t aviso = PTHREAD_COND_INITIALIZER;   /* protege o nucleo, a janela e o filtro */
 static ANativeWindow *janela; static int janela_nova; static double hz = 60;
-static atomic_uint b_fixo[4], b_turbo[4];
+static atomic_uint b_fixo[4], b_turbo[4], b_novo[4]; static unsigned b_toque[4]; static int b_resta[4];     /* toque mais curto que um quadro nao se perde: vale por 2 quadros */
 static atomic_int c_quadros; static double c_tempo, c_ocupado, c_pior;        /* contas de Ajustes: jogo rodado, tempo de relogio e tempo ocupado */
 
 /* bits do PICO-8 (1 esq, 2 dir, 4 cima, 8 baixo, 16 O, 32 X, 64 Start) -> botoes que o FAKE-08 le */
@@ -233,7 +233,7 @@ static void *linha(void *u) {
         if (janela_nova) { janela_nova = 0; if (aberto) { tela_fecha(); aberto = 0; } if (janela) aberto = tela_abre(janela); pthread_cond_broadcast(&aviso); antes = 0; }
         if (!aberto || !nuc_aberto()) { pthread_cond_wait(&aviso, &trava); antes = 0; continue; }
         if (atomic_load(&l_pausa)) {
-            atomic_store(&s_mudo, 1);
+            atomic_store(&s_mudo, 1); for (p = 0; p < 4; p++) b_resta[p] = 0;
             pinta(); eglSwapBuffers(e_d, e_s);              /* deixa o ultimo quadro na tela e dorme */
             if (atomic_load(&l_pausa) && !janela_nova && !atomic_load(&l_sair)) pthread_cond_wait(&aviso, &trava);
             antes = 0; continue;
@@ -249,7 +249,12 @@ static void *linha(void *u) {
         }
         antes = t0;
         for (i = 0; i < n && !atomic_load(&l_sair); i++, quadro++) {
-            for (p = 0; p < 4; p++) nuc_botoes(p, traduz(atomic_load(&b_fixo[p]) | (quadro / 3 % 2 ? 0 : atomic_load(&b_turbo[p]))));   /* turbo: 10 vezes por segundo */
+            for (p = 0; p < 4; p++) {
+                unsigned novo = atomic_exchange(&b_novo[p], 0), b = atomic_load(&b_fixo[p]) | (quadro / 3 % 2 ? 0 : atomic_load(&b_turbo[p]));     /* turbo: 10 vezes por segundo */
+                if (novo) { b_toque[p] = novo; b_resta[p] = 2; }
+                if (b_resta[p] > 0) { b_resta[p]--; b |= b_toque[p]; }
+                nuc_botoes(p, traduz(b));
+            }
             nuc_rodar(i == n - 1); som_enche();
         }
         som_enche(); atomic_store(&s_mudo, 0); atomic_fetch_add(&c_quadros, n);
@@ -276,7 +281,7 @@ J(jint, abrir)(JNIEnv *e, jclass c, jstring so, jstring sis, jstring sav, jstrin
     r = nuc_abrir(s[0], s[1], s[2], s[3], NULL, 0, som_poe);
     atomic_store(&s_tira, atomic_load(&s_poe)); s_fase = 0; s_ult[0] = s_ult[1] = 0; s_taxa = nuc_taxa(); atomic_store(&s_alvo, ALVO_MIN);
     atomic_store(&s_secou, 0); atomic_store(&c_quadros, 0); c_tempo = c_ocupado = c_pior = 0; vista = 0; t_inicio = agora();
-    for (i = 0; i < 4; i++) { atomic_store(&b_fixo[i], 0); atomic_store(&b_turbo[i], 0); }
+    for (i = 0; i < 4; i++) { atomic_store(&b_fixo[i], 0); atomic_store(&b_turbo[i], 0); atomic_store(&b_novo[i], 0); }
     acorda(); pthread_mutex_unlock(&trava);
     for (i = 0; i < 4; i++) (*e)->ReleaseStringUTFChars(e, j[i], s[i]);
     return r;
@@ -296,9 +301,9 @@ J(void, janela)(JNIEnv *e, jclass c, jobject s) {        /* null = a tela sumiu;
     if (velha) ANativeWindow_release(velha);
     pthread_mutex_unlock(&trava);
 }
-J(void, pausar)(JNIEnv *e, jclass c, jboolean p) { (void)e; (void)c; atomic_store(&l_pausa, p); if (p) atomic_store(&s_mudo, 1); pthread_mutex_lock(&trava); acorda(); pthread_mutex_unlock(&trava); }
+J(void, pausar)(JNIEnv *e, jclass c, jboolean p) { (void)e; (void)c; int i; atomic_store(&l_pausa, p); for (i = 0; i < 4; i++) atomic_store(&b_novo[i], 0); if (p) atomic_store(&s_mudo, 1); pthread_mutex_lock(&trava); acorda(); pthread_mutex_unlock(&trava); }
 J(void, calar)(JNIEnv *e, jclass c, jboolean m) { (void)e; (void)c; atomic_store(&s_calado, m); }
-J(void, botoes)(JNIEnv *e, jclass c, jint porta, jint fixo, jint turbo) { (void)e; (void)c; if (porta < 0 || porta > 3) return; atomic_store(&b_fixo[porta], (unsigned)fixo); atomic_store(&b_turbo[porta], (unsigned)turbo); }
+J(void, botoes)(JNIEnv *e, jclass c, jint porta, jint fixo, jint turbo) { (void)e; (void)c; if (porta < 0 || porta > 3) return; atomic_fetch_or(&b_novo[porta], (unsigned)fixo & ~atomic_exchange(&b_fixo[porta], (unsigned)fixo)); atomic_store(&b_turbo[porta], (unsigned)turbo); }
 J(void, gravar)(JNIEnv *e, jclass c) { (void)e; (void)c; pthread_mutex_lock(&trava); nuc_grava(); pthread_mutex_unlock(&trava); }
 J(jbyteArray, salvar)(JNIEnv *e, jclass c) {
     size_t n = 0; void *p; jbyteArray a = NULL; (void)c;

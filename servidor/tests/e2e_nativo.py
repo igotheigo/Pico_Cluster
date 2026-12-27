@@ -55,7 +55,7 @@ with navegador() as (pw, br):
     p.evaluate("__pcNat('menu'); __nat.visivel = true"); p.evaluate("PicoNativo.anda(false)")
     p.wait_for_selector("#player .homemenu.on"); p.wait_for_timeout(600)
     x1 = quadro(p).evaluate(VERM)
-    check(x1 > 70 and "FAKE-08 nativo · pausado" in p.inner_text("#hm-sub"), "menu Home: a pagina volta com a foto do jogo parado (quadrado em x=%s)" % x1)
+    check(x1 > 70 and p.inner_text("#hm-sub") == "FAKE-08 nativo", "menu Home: a pagina volta com a foto do jogo parado (quadrado em x=%s)" % x1)
     check(p.evaluate("document.activeElement.classList.contains('hm-go')"), "o foco comeca em Continuar")
     p.screenshot(path=str(SHOTS / "nat-menu.png"))
     p.click("#player [data-pl=squick]"); p.wait_for_selector("#toast.on"); p.wait_for_timeout(300)
