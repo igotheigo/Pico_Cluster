@@ -245,6 +245,54 @@ sub("platform/libretro/libretro.cpp", """    else {
             for (int i = 0; i < 128 * 64; i++, sai += 2) { uint8_t b = picoFb[i]; sai[0] = cor[b & 15]; sai[1] = cor[b >> 4]; }
         }
         else for(unsigned scry = 0; scry < height; scry++) {""")
+# 12) figuras (spr e map) mais leves, com a MESMA imagem: sem mascara de cores e sem canto quebrado, copia direto linha a linha; e o
+#     map nem chama a copia para o que cai fora da tela. O resto continua no caminho antigo.
+sub("source/graphics.cpp", """	uint8_t lastScreenBuffByte = 0;
+	int lastScreenBuffIdx = -1;
+
+	bool startWithHalf = false;
+	//starting with odd pixel""", """	if (scr_w <= 0 || scr_h <= 0) return;
+	if (hwState.colorBitmask == 0xff && spritebuffer != screenBuffer
+		&& scr_x >= 0 && scr_x + scr_w <= 128 && scr_y >= 0 && scr_y + scr_h <= 128 && spr_x >= 0 && spr_y >= 0
+		&& spr_y + (flip_y ? spr_h : scr_h) <= 128 && (!flip_y || spr_h >= scr_h)
+		&& (flip_x ? !((spr_x | spr_w | scr_w) & 1) && spr_w >= scr_w && spr_x + spr_w <= 128 : spr_x + scr_w <= 128)) {
+		const uint8_t *pal = drawState.drawPaletteMap;
+		const bool zeroVazio = pal[0] >> 4;
+		for (int y = 0; y < scr_h; y++) {
+			const uint8_t *de = spritebuffer + ((spr_y + (flip_y ? spr_h - 1 - y : y)) << 6);
+			uint8_t *para = screenBuffer + ((scr_y + y) << 6);
+			int sx = flip_x ? spr_x + spr_w - 1 : spr_x;
+			const int passo = flip_x ? -1 : 1;
+			for (int x = 0; x < scr_w; x++, sx += passo) {
+				const uint8_t dois = de[sx >> 1];
+				if (dois == 0 && zeroVazio) {                       // dois pontos vazios de uma vez
+					if ((sx & 1) == (flip_x ? 1 : 0)) { x++; sx += passo; }
+					continue;
+				}
+				const uint8_t c = pal[(sx & 1) ? dois >> 4 : dois & 0x0f];
+				if (c >> 4) continue;
+				const int dx = scr_x + x;
+				uint8_t &b = para[dx >> 1];
+				b = (dx & 1) ? (uint8_t)((b & 0x0f) | (c << 4)) : (uint8_t)((b & 0xf0) | c);
+			}
+		}
+		return;
+	}
+	uint8_t lastScreenBuffByte = 0;
+	int lastScreenBuffIdx = -1;
+
+	bool startWithHalf = false;
+	//starting with odd pixel""")
+sub("source/graphics.cpp", """	for (int y = 0; y < celh; y++) {
+		for (int x = 0; x < celw; x++) {
+			uint8_t cell = mget(celx + x, cely + y);""", """	const drawState_t &ds = _memory->drawState;
+	for (int y = 0; y < celh; y++) {
+		const int ty = sy + y * 8 - ds.camera_y;
+		if (ty >= ds.clip_ye || ty + 8 <= ds.clip_yb) continue;
+		for (int x = 0; x < celw; x++) {
+			const int tx = sx + x * 8 - ds.camera_x;
+			if (tx >= ds.clip_xe || tx + 8 <= ds.clip_xb) continue;
+			uint8_t cell = mget(celx + x, cely + y);""")
 # 5) carregar estado: a limpeza de memoria do Lua (GC) rodava no meio e apagava funcoes que ainda estavam sendo montadas
 #    (heap-use-after-free em eris.c u_proto, visto com AddressSanitizer): travava ou derrubava a pagina, ao acaso. Fica parada ali.
 sub("source/vm.cpp", """void Vm::deserializeLuaState(const char* src, size_t len) {
