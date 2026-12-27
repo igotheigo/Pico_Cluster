@@ -21,7 +21,8 @@ static size_t som(const int16_t *d, size_t n) { if (conta) for (size_t i = 0; i 
 static void som1(int16_t, int16_t) {} static void poll() {}
 static int16_t tecla(unsigned p, unsigned dv, unsigned, unsigned id) { if (p || (dv & 255) != 1) return 0; int s = fr / 20; return (id == 0 || id == 8) ? s % 3 == 0 : id == 7 ? s % 16 < 7 : 0; }
 static std::vector<char> le(const char *n) { std::vector<char> b; FILE *f = fopen(n, "rb"); if (!f) { perror(n); exit(1); } int c; while ((c = fgetc(f)) != EOF) b.push_back((char)c); fclose(f); return b; }
-static void roda(int n) { for (int i = 0; i < n; i++, fr++) { retro_run(); pc_som(367); } }
+static bool semSom = getenv("SEM_SOM"), semJogo = getenv("SEM_JOGO");     // para medir cada parte
+static void roda(int n) { for (int i = 0; i < n; i++, fr++) { if (!semJogo) retro_run(); if (!semSom) pc_som(367); } }
 int main(int n, char **v) {
     if (n < 4) return 2; std::string m = v[1]; auto b = le(v[2]); size_t t = b.size(); b.push_back(0);
     retro_set_environment(env); retro_set_video_refresh(video); retro_set_audio_sample(som1); retro_set_audio_sample_batch(som); retro_set_input_poll(poll); retro_set_input_state(tecla);

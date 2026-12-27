@@ -681,7 +681,7 @@
     });
   };
   /* ao abrir: se houver estado automatico, oferece continuar de onde parou */
-  function hideResume() { var r = document.querySelector('#player .resume'); if (r) r.remove(); }
+  function hideResume() { var r = document.querySelector('#player .resume'); if (r) r.remove(); stage().classList.remove('espera'); }
   function offerResume(comeca) {   // comeca (so no nativo): o jogo espera a resposta, sem prazo
     P.listStates().then(function (sl) {
       if (!sl.auto || !P.on) { if (comeca) comeca(); return; }
@@ -698,7 +698,7 @@
         else if (comeca) comeca();
       };
       if (!comeca) setTimeout(hideResume, 12000);
-      else { document.documentElement.classList.add('padnav'); d.querySelector('[data-rs=yes]').focus({ preventScroll: true }); }
+      else { stage().classList.add('espera'); document.documentElement.classList.add('padnav'); d.querySelector('[data-rs=yes]').focus({ preventScroll: true }); }
     }).catch(function () { if (comeca) comeca(); });
   }
 

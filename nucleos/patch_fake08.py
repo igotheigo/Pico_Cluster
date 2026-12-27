@@ -97,6 +97,154 @@ sub("libs/z8lua/lvm.c", """        if (ttisnil(ra) && ttisstring(RKC(i)) && ttis
             const TValue *sandboxRes = luaH_get(hvalue(sandbox), RKC(i));
             const char *pcNome = ttisnil(sandboxRes) ? NULL : luaF_getlocalname(cl->p, GETARG_B(i) + 1, pcRel(ci->u.l.savedpc, cl->p));
             if (pcNome && strcmp(pcNome, "_ENV") == 0) {""")
+# 10) som mais leve, com o MESMO resultado (amostra por amostra; conferido com 14 cartuchos). Fazer o som custava mais que o jogo
+#     em varios cartuchos: por amostra e por canal eram contas de exp2, fmod e divisao em double, 32 notas relidas para achar a
+#     ultima, e canal calado passava por tudo. Agora: tabelas, parte fracionaria direta, para na primeira nota e pula canal calado.
+sub("source/synth.cpp", """// Simple random function""", """// fmod(x, 1) e fmod(x, 2) exatos e sem chamada de biblioteca (fora da faixa cai no fmod de verdade)
+static inline float frac1(float x) { return x >= 0.f && x < 8388608.f ? x - (float)(int32_t)x : std::fmod(x, 1.f); }
+static inline float frac2(float x) { return x >= 0.f && x < 8388608.f ? x - 2.f * (float)(int32_t)(x * 0.5f) : std::fmod(x, 2.f); }
+
+// Simple random function""")
+sub("source/synth.cpp", "fmod(advance, 1.f)", "frac1(advance)")
+sub("source/synth.cpp", "fmod(advance, 2.f)", "frac2(advance)")
+sub("source/synth.cpp", "fmod(advance * 109.f/110.f, 1.f)", "frac1(advance * 109.f/110.f)")
+sub("source/synth.cpp", "fmod(advance * 2.0f + 0.5f, 1.f)", "frac1(advance * 2.0f + 0.5f)")
+sub("source/synth.cpp", "fmod(advance * 4.0f, 1.f)", "frac1(advance * 4.0f)")
+sub("source/Audio.cpp", """int16_t Audio::getCurrentSfxId(int channel){""", """// tabelas: a frequencia de cada nota (64), o volume (8) e o avanco por velocidade (1 a 255), com as mesmas contas de antes
+struct TabelasDoSom {
+    float freq[64], vol[8]; double avanco[256];
+    TabelasDoSom() {
+        for (int k = 0; k < 64; k++) freq[k] = key_to_freq((float)k);
+        for (int v = 0; v < 8; v++) vol[v] = v / 7.f;
+        avanco[0] = 0;
+        for (int s = 1; s < 256; s++) avanco[s] = 22050.0 / (183.0 * s);
+    }
+};
+static const TabelasDoSom tabSom;
+static inline float fracF(double x) { return (float)(x >= 0 && x < 1e9 ? x - (double)(int32_t)x : std::fmod(x, 1.0)); }
+
+int16_t Audio::getCurrentSfxId(int channel){""")
+sub("source/Audio.cpp", "    double const offset_per_second = 22050.0 / (183.0 * speed);\n", "    double const offset_per_second = tabSom.avanco[speed & 255];\n")
+sub("source/Audio.cpp", """        if (!is_music)
+        {
+            int last_note = 0;
+            for (int n = 0; n < 32; ++n)
+            {
+                if (sfx_data.notes[n].getVolume() > 0)
+                {
+                    last_note = std::min(32, n + 1);
+                }
+            }
+            end_time = std::min(end_time, float(last_note));
+        }""", """        if (!is_music)
+        {
+            // acabou quando nao sobra nota com volume daqui para a frente: quase sempre a primeira olhada ja responde
+            int n = next_time < 32 ? (next_time > 0 ? (int)next_time : 0) : 32;
+            while (n < 32 && sfx_data.notes[n].getVolume() == 0) ++n;
+            if (n >= 32) end_time = std::min(end_time, 0.f);
+        }""")
+sub("source/Audio.cpp", """        int const note_id = (int)floor(offset);
+        int const next_note_id = (int)floor(next_offset);
+""", """        int const note_id = (int)offset;          // offset nunca e' negativo: truncar e' o mesmo que floor
+        int const next_note_id = (int)next_offset;
+""")
+sub("source/Audio.cpp", """        float volume = sfx_data.notes[note_id].getVolume() / 7.f;
+        float freq = key_to_freq(key) * freq_factor;
+""", """        float volume = tabSom.vol[sfx_data.notes[note_id].getVolume()];
+        float freq = tabSom.freq[key] * freq_factor;
+""")
+sub("source/Audio.cpp", "                float t = (float)fmod(offset, 1.0);\n", "                float t = fracF(offset);\n")
+sub("source/Audio.cpp", "lerp(key_to_freq((float)cur_sfx.prev_key), freq, t)", "lerp(cur_sfx.prev_key < 64 ? tabSom.freq[cur_sfx.prev_key] : key_to_freq((float)cur_sfx.prev_key), freq, t)")
+sub("source/Audio.cpp", "1.f - (float)fmod(offset, 1.0)", "1.f - fracF(offset)", 2)
+sub("source/Audio.cpp", "volume *= (float)fmod(offset, 1.0)", "volume *= fracF(offset)")
+sub("source/Audio.cpp", "freq = key_to_freq(sfx_data.notes[arp_note].getKey());", "freq = tabSom.freq[sfx_data.notes[arp_note].getKey()];")
+sub("source/Audio.cpp", """            z8::synth_param& last_synth = channel_state.last_synth;
+            z8::synth_param new_synth;
+            new_synth.phi = last_synth.phi;
+            new_synth.last_advance = last_synth.last_advance;
+            new_synth.last_sample = last_synth.last_sample;
+            float value = 0.0f;
+
+            if (!is_pause)
+            {
+                double main_sfx_base_offset = channel_state.main_sfx.offset;
+                bool half_rate = _memory->hwState.half_rate & (1 << (chan + 4));
+                // update main sfx""", """            z8::synth_param& last_synth = channel_state.last_synth;
+
+            // canal calado, sem resto de eco nem de filtro: so anda o eco (com zeros) e passa para o proximo
+            if ((is_pause || channel_state.main_sfx.sfx == -1) && last_synth.volume == 0.0f && last_synth.freq == 0.0f
+                && last_synth.instrument == 0 && last_synth.filters == 0 && !(channel_state.fade > 0.0f)
+                && !((_memory->hwState.reverb | _memory->hwState.lowpass) & (0x11 << chan))
+                && quieto(channel_state.damp1) && quieto(channel_state.damp2))
+            {
+                channel_state.reverb_2[channel_state.reverb_index % 366] = 0.0f;
+                channel_state.reverb_4[channel_state.reverb_index % 732] = 0.0f;
+                ++channel_state.reverb_index;
+                continue;
+            }
+
+            z8::synth_param new_synth;
+            new_synth.phi = last_synth.phi;
+            new_synth.last_advance = last_synth.last_advance;
+            new_synth.last_sample = last_synth.last_sample;
+            float value = 0.0f;
+
+            if (!is_pause)
+            {
+                double main_sfx_base_offset = channel_state.main_sfx.offset;
+                bool half_rate = _memory->hwState.half_rate & (1 << (chan + 4));
+                // update main sfx""")
+sub("source/Audio.cpp", """void Audio::FillAudioBuffer(void *audioBuffer, size_t offset, size_t size){""", """// o filtro ainda guarda algum resto que se ouca? (abaixo disto nao muda nenhuma amostra; vira zero e para de custar)
+static inline bool quieto(z8::filter& f)
+{
+    if (f.linput == 0 && f.llinput == 0 && f.loutput == 0 && f.lloutput == 0) return true;
+    if (std::fabs(f.linput) > 1e-12f || std::fabs(f.llinput) > 1e-12f || std::fabs(f.loutput) > 1e-12f || std::fabs(f.lloutput) > 1e-12f) return false;
+    f.linput = f.llinput = f.loutput = f.lloutput = 0;
+    return true;
+}
+
+void Audio::FillAudioBuffer(void *audioBuffer, size_t offset, size_t size){""")
+# 11) desenho mais leve, com a MESMA imagem: ler e escrever um pontinho deixa de ser chamada de funcao; letra comum (sem largura ou
+#     altura dobrada) pula o ponto vazio sem dividir; e a imagem pronta sai de dois em dois pontos quando nao ha corte nem esticado.
+sub("source/nibblehelpers.h", """void setPixelNibble(const int x, const int y, uint8_t value, uint8_t* targetBuffer);
+
+uint8_t getPixelNibble(const int x, const int y, const uint8_t* targetBuffer);""", """static inline void setPixelNibble(const int x, const int y, uint8_t value, uint8_t* targetBuffer) {
+	uint8_t &b = targetBuffer[COMBINED_IDX(x, y)];
+	b = (x & 1) ? (uint8_t)((b & 0x0f) | (value << 4 & 0xf0)) : (uint8_t)((b & 0xf0) | (value & 0x0f));
+}
+
+static inline uint8_t getPixelNibble(const int x, const int y, const uint8_t* targetBuffer) {
+	return (x & 1) ? targetBuffer[COMBINED_IDX(x, y)] >> 4 : targetBuffer[COMBINED_IDX(x, y)] & 0x0f;
+}""")
+sub("source/nibblehelpers.cpp", """void setPixelNibble(const int x, const int y, uint8_t value, uint8_t* targetBuffer) {""", """#if 0
+void setPixelNibble(const int x, const int y, uint8_t value, uint8_t* targetBuffer) {""")
+p = root / "source/nibblehelpers.cpp"
+p.write_text(p.read_text() + "\n#endif\n")
+sub("source/graphics.cpp", """	const int maxFontDataRows = 8;
+	
+""", """	const int maxFontDataRows = 8;
+
+	if (wFactor == 1 && hFactor == 1 && !invertColors && !solidBg) {
+		for (int fontRow = 0; fontRow < charHeight && fontRow < 8; fontRow++) {
+			uint8_t linha = chBytes[fontRow];
+			for (int fontCol = 0; linha && fontCol < charWidth; fontCol++, linha >>= 1) {
+				if ((linha & 1) && isWithinClip(x + fontCol, y + fontRow))
+					setPixelNibble(x + fontCol, y + fontRow, fgColor, screenBuffer);
+			}
+		}
+		return std::tuple<int, int>(extraCharWidth, extraCharHeight);
+	}
+	
+""")
+sub("platform/libretro/libretro.cpp", """    else {
+        for(unsigned scry = 0; scry < height; scry++) {""", """    else {
+        if (width == 128 && height == 128 && drawModeScaleX == 1 && drawModeScaleY == 1) {
+            uint16_t cor[16];
+            for (int c = 0; c < 16; c++) cor[c] = _rgb565Colors[screenPaletteMap[c] & 0x8f];
+            uint16_t* sai = screenBuffer;
+            for (int i = 0; i < 128 * 64; i++, sai += 2) { uint8_t b = picoFb[i]; sai[0] = cor[b & 15]; sai[1] = cor[b >> 4]; }
+        }
+        else for(unsigned scry = 0; scry < height; scry++) {""")
 # 5) carregar estado: a limpeza de memoria do Lua (GC) rodava no meio e apagava funcoes que ainda estavam sendo montadas
 #    (heap-use-after-free em eris.c u_proto, visto com AddressSanitizer): travava ou derrubava a pagina, ao acaso. Fica parada ali.
 sub("source/vm.cpp", """void Vm::deserializeLuaState(const char* src, size_t len) {

@@ -145,10 +145,10 @@
   padding: 10px 12px; border-radius: 20px; max-width: calc(100% - 24px); animation: rise .45s var(--spring) both; color: var(--text); }
 #player .resume img { width: 44px; height: 44px; border-radius: 8px; image-rendering: pixelated; flex: none; }
 /* no emulador nativo da TV o jogo espera a resposta: cartao no meio da tela, com a foto de onde parou */
-#player .resume.nat { top: 50%; translate: 0 -50%; flex-direction: column; text-align: center; gap: 1rem; padding: 1.5rem 1.8rem; border-radius: 28px; }
+#player .resume.nat { top: 0; bottom: 0; height: fit-content; margin-block: auto; flex-direction: column; text-align: center; gap: 1rem; padding: 1.5rem 1.8rem; border-radius: 28px; }
 #player .resume.nat img { width: 192px; height: 192px; border-radius: 16px; }
 #player .resume.nat b { font-size: 1.35rem; letter-spacing: -.015em; }
 #player .resume .rs-b { display: flex; gap: .5rem; flex: none; }
 #player .resume.nat .rs-b { display: flex; gap: .7rem; justify-content: center; }
-#player:has(.resume.nat) .hud { opacity: 0; pointer-events: none; }
+#player.espera .hud { opacity: 0; pointer-events: none; }
 @media (orientation: portrait) and (max-width: 520px) { #player .resume { flex-wrap: wrap; justify-content: center; text-align: center; } }
