@@ -293,9 +293,21 @@
 
   /* ---- controle: o player.js escreve em pico8_buttons/pico8_mouse; aqui so avisa o MOTOR quando muda ---- */
   var ant = '';
+  /* teclado do computador e controle remoto, com as teclas do PICO-8: setas, Z/C/N = O, X/V/M = X, Enter/P = Pausa; jogador 2: S F E D, Tab/Shift
+     = O, Q/A = X. Na TV o OK do controle remoto (Enter) e X, como no emulador nativo. (e.code: a tecla de mentira do teclado virtual nao conta.) */
+  var TECLA = { ArrowLeft: 0, ArrowRight: 1, ArrowUp: 2, ArrowDown: 3, KeyZ: 4, KeyC: 4, KeyN: 4, KeyX: 5, KeyV: 5, KeyM: 5, Enter: TV ? 5 : 6, NumpadEnter: TV ? 5 : 6, KeyP: 6,
+    KeyS: 8, KeyF: 9, KeyE: 10, KeyD: 11, Tab: 12, ShiftLeft: 12, KeyQ: 13, KeyA: 13 }, presas = {};
+  function tecla(e) {
+    var n = TECLA[e.code]; if (n === undefined || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.type === 'keydown') presas[e.code] = 1; else delete presas[e.code];
+    e.preventDefault();
+  }
+  document.addEventListener('keydown', tecla); document.addEventListener('keyup', tecla); addEventListener('blur', function () { presas = {}; });
   function controle() {
-    var b = window.pico8_buttons, r = window.pico8_mouse || [0, 0, 0], k = b.join() + ';' + r.join();
-    if (k !== ant) { ant = k; manda({ t: 'b', b: Array.prototype.slice.call(b), r: Array.prototype.slice.call(r) }); }
+    var b = Array.prototype.slice.call(window.pico8_buttons), r = window.pico8_mouse || [0, 0, 0], c, k;
+    for (c in presas) b[TECLA[c] >> 3] |= 1 << (TECLA[c] & 7);
+    k = b.join() + ';' + r.join();
+    if (k !== ant) { ant = k; manda({ t: 'b', b: b, r: Array.prototype.slice.call(r) }); }
     enche(); requestAnimationFrame(controle);
   }
 
@@ -314,7 +326,7 @@
 
   state.saveState = function () { return pede('estado'); };
   state.loadState = function (u8) { return pede('volta', { v: u8 }); };
-  state.pause = function (on) { state.paused = !!on; visivel(); return state.paused; };
+  state.pause = function (on) { state.paused = !!on; presas = {}; visivel(); return state.paused; };
   state.toggleSound = function () { A.muted = !A.muted; if (A.saida) A.saida.gain.value = A.muted ? 0 : 1; return A.muted; };
   state.flushSaves = function () { return pede('salva'); };
   addEventListener('pagehide', function () { if (state.ready) manda({ t: 'salva', id: 0 }); });

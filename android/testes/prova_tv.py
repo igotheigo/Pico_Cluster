@@ -82,7 +82,7 @@ with sync_playwright() as pw:
     if w.locator("#player .resume [data-rs=no]").count():
         w.click("#player .resume [data-rs=no]")
     w.wait_for_timeout(1500); check(fundo_da_foto(w) == n1, "computador: o save feito na TV vale (n=%s)" % fundo_da_foto(w))
-    w.locator("#player iframe").focus(); w.wait_for_timeout(200); w.keyboard.press("ArrowLeft", delay=120); w.wait_for_timeout(400); w.keyboard.press("ArrowLeft", delay=120); w.wait_for_timeout(600); nw = fundo_da_foto(w); check(nw == (n1 + 2) % 16, "computador: joga mais (n=%s)" % nw)
+    w.locator("#player iframe").focus(); w.wait_for_timeout(200); w.keyboard.press("ArrowLeft", delay=120); w.wait_for_timeout(400); w.keyboard.press("ArrowLeft", delay=120); w.wait_for_timeout(600); nw = fundo_da_foto(w); check(nw == (n1 + 2) % 16, "computador: joga mais, no teclado (n=%s)" % nw)
     r = w.evaluate("PicoPlayer.loadState ? PicoPlayer.loadState('1') : null"); w.wait_for_timeout(1500); check(fundo_da_foto(w) == n1, "computador: savestate feito na TV abre (%s)" % fundo_da_foto(w))
     w.keyboard.press("ArrowLeft", delay=120); w.wait_for_timeout(300); [(w.keyboard.press("ArrowRight", delay=120), w.wait_for_timeout(300)) for _ in range(3)]; nw = fundo_da_foto(w)
     w.evaluate("PicoPlayer.saveState('2')"); w.wait_for_timeout(2500); check("2" in api(w, "GET", "/api/games/%s/states?core=fake08" % gid)["slots"], "computador: salva no espaco 2 (n=%s)" % nw); cx.close()
@@ -97,9 +97,10 @@ with sync_playwright() as pw:
     # --- trocar de jogo varias vezes
     menu(p); p.click("#player [data-pl=exit]"); p.wait_for_selector("#sheet.on")
     for t in sys.argv[2:] or ["celeste", "loop", "petal quest"]:
-        abre(p, t); ok = jogando(p)
+        abre(p, t); espera(lambda: contas()["quadros"] > 4 or p.locator("#player .resume [data-rs=no]").count(), 60)
         if p.locator("#player .resume [data-rs=no]").count():
-            p.click("#player .resume [data-rs=no]"); ok = jogando(p)
+            p.click("#player .resume [data-rs=no]")
+        ok = jogando(p)
         time.sleep(8); im = tela(FOTOS + "/j-%s.png" % re.sub(r"\W", "_", t)); check(ok and len(set(im.crop((280, 0, 1000, 720)).resize((48, 48)).getdata())) > 3, "%s abre e desenha (%s)" % (t, contas())); menu(p); p.click("#player [data-pl=exit]"); p.wait_for_selector("#sheet.on")
     # --- cartucho estragado
     r = ponte("abre", json.dumps({"id": "x", "nome": "ruim.p8.png", "cart": "AAAA"})); check(True, "cartucho estragado: %r, app de pe'" % r); ponte("fecha"); check(json.loads(ponte("info"))["ok"], "o app continua respondendo")

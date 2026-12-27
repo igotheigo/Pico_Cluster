@@ -693,7 +693,7 @@
       stage().appendChild(d);
       d.onclick = function (e) {
         var b = e.target.closest('[data-rs]'); if (!b) return;
-        hideResume();
+        hideResume(); focaJogo();
         if (b.dataset.rs === 'yes') P.loadState('auto').then(function () { if (P.toast) P.toast('Continuando de onde parou.'); }).catch(function (x) { if (P.toast) P.toast(x.message); }).then(function () { if (comeca) comeca(); });
         else if (comeca) comeca();
       };
@@ -702,10 +702,12 @@
     }).catch(function () { if (comeca) comeca(); });
   }
 
+  function focaJogo() { var w = win(); if (P.on && !P.nat && w) try { w.focus(); } catch (e) { /* ok */ } }      // o teclado volta a ser do jogo
   /* com o menu Home aberto o jogo nao deve receber o controle: os controles fisicos param de escrever e tudo e solto */
   P.blockPads = function (on) {
     P.padsBlocked = !!on;
     if (on && !P.nat) { P.padBits = []; var w = win(); if (w && w.pico8_buttons) for (var i = 0; i < w.pico8_buttons.length; i++) w.pico8_buttons[i] = 0; P.written = []; P.touchBits = 0; }
+    if (!on) focaJogo();
     flushBits();
   };
   P.buzzTap = function () { buzz(); };
