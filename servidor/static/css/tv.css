@@ -107,6 +107,7 @@ html.tv .tvs-main .btn { min-height: 2.9rem; padding: 0 1.7rem; font-size: 1.05r
 html.tv .tvs-lb { margin-bottom: .45rem; }
 html.tv .tvs-info .chips { flex-wrap: wrap; overflow: visible; }
 html.tv .seg.seg-grade { grid-template-columns: repeat(auto-fill, minmax(8.2rem, 1fr)); border-radius: 1.3rem; }
+html.tv .seg.seg-grade.seg-nat { grid-template-columns: repeat(3, 1fr); }      /* "PICO-8 0.2.6b nativo" precisa de botao mais largo */
 html.tv .compat-now .face { font-size: 1.7rem; }
 
 /* ---------- Loja ---------- */
@@ -162,6 +163,8 @@ html.tv[data-theme="1996"] .sheet.tvs { background: #c0c0c0; backdrop-filter: no
 html.tv[data-theme="1996"] .mplayer { top: auto; bottom: calc(var(--safe-b) + 4.2rem); }
 html.tv[data-theme="1996"].tv-abas-fora .mplayer { transform: none; opacity: 1; pointer-events: auto; }
 html.tv[data-theme="1996"] #toast { bottom: calc(var(--safe-b) + 7rem); }
+html.tv.playing #toast { bottom: auto; }      /* no jogo o aviso fica em cima: com o "bottom" da TV junto, ele esticava ate embaixo */
+html.tv.playing[data-theme="1996"] #toast { bottom: auto; }
 html.tv[data-theme="1996"] #page :focus { scroll-margin-bottom: 7.6rem; }   /* a pilula fica logo acima da barra de tarefas */
 /* jogando: a tela de tras (capas, vidro) nao e desenhada, sobra processador para o jogo */
 html.tv.playing #app { visibility: hidden; }

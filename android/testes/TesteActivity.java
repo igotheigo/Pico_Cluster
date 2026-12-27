@@ -22,7 +22,9 @@ public class TesteActivity extends Activity {
     }
     Falso web; JogoNativo nativo;
     @Override protected void onCreate(Bundle b) {
-        super.onCreate(b); web = new Falso(this); web.setBackgroundColor(0xff884400);
+        super.onCreate(b); String url = getIntent().getStringExtra("url");      // o servidor de laboratorio e a entrada nele, para o app baixar o "PICO-8"
+        if (url != null) { getSharedPreferences("picocluster", MODE_PRIVATE).edit().putString("url", url).commit(); android.webkit.CookieManager.getInstance().setCookie(url, getIntent().getStringExtra("cookie")); }
+        web = new Falso(this); web.setBackgroundColor(0xff884400);
         nativo = new JogoNativo(this, web, getSharedPreferences("picocluster", MODE_PRIVATE));
         android.widget.FrameLayout r = new android.widget.FrameLayout(this); r.setBackgroundColor(0xff000000); r.addView(nativo.jogo); r.addView(web); setContentView(r);
         getWindow().getDecorView().setSystemUiVisibility(4 | 2 | 4096 | 256 | 512 | 1024);

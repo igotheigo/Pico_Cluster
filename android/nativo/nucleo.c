@@ -18,6 +18,7 @@ static struct {
     bool (*load)(const struct retro_game_info *), (*ser)(void *, size_t), (*unser)(const void *, size_t);
     size_t (*ser_size)(void), (*mem_size)(unsigned);
     void *(*mem)(unsigned);
+    int (*fim)(void), (*cpu)(void);                         /* so no PICO-8 oficial (android/oficial): o programa ja fechou? quanto processador gastou */
     void (*som_sep)(int), (*som)(int), (*grava)(void);      /* remendos nossos no FAKE-08: som quando pedido e gravar o save agora */
 } N;
 
@@ -149,6 +150,7 @@ int nuc_abrir(const char *so, const char *sis, const char *sav, const char *jogo
     } else { FILE *f = fopen(jogo, "rb"); if (!f) { nuc_fechar(); return NUC_SEM_ARQUIVO; } fclose(f); }
     if (!N.load(&gi)) { nuc_fechar(); return NUC_RECUSOU; }
     g_carregado = 1;
+    *(void **)&N.fim = dlsym(N.lib, "pc_oficial_fim"); *(void **)&N.cpu = dlsym(N.lib, "pc_oficial_cpu");
     *(void **)&N.som_sep = dlsym(N.lib, "pc_som_separado"); *(void **)&N.som = dlsym(N.lib, "pc_som"); *(void **)&N.grava = dlsym(N.lib, "pc_flush_cartdata");
     if (N.som_sep && N.som) N.som_sep(1); else N.som = NULL;
     N.av(&g_av);
@@ -171,6 +173,8 @@ int nuc_aberto(void) { return g_carregado; }
 void nuc_rodar(int com) { if (g_carregado) { g_imagem = com; N.run(); despeja(); } }
 int nuc_som(int n) { if (!g_carregado || !N.som) return 0; N.som(n); despeja(); return 1; }
 void nuc_grava(void) { if (g_carregado && N.grava) N.grava(); }
+int nuc_fim(void) { return g_carregado && N.fim ? N.fim() : 0; }
+int nuc_cpu(void) { return g_carregado && N.cpu ? N.cpu() : 0; }
 void nuc_reiniciar(void) { if (g_carregado) N.reset(); }
 const NucQuadro *nuc_quadro(void) { return &g_q; }
 double nuc_fps(void) { return g_av.timing.fps > 1 ? g_av.timing.fps : 60; }

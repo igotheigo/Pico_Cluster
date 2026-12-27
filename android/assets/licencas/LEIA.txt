@@ -1,0 +1,6 @@
+O app PicoCluster traz, para rodar jogos direto na TV:
+- FAKE-08 (MIT): FAKE08-LICENSE.md
+- GNU C Library 2.28 (LGPL 2.1): GLIBC-LGPL.txt. Codigo: github.com/bminor/glibc, etiqueta glibc-2.28. Mudanca e como compilar: android/oficial/build.sh
+- SDL 2.30.9 (zlib): SDL-LICENSE.txt. Codigo: github.com/libsdl-org/SDL, etiqueta release-2.30.9. Mudancas: android/oficial/remenda_sdl.py
+O codigo do PicoCluster esta em github.com/igotheigo/Pico_Cluster
+O PICO-8 NAO vem no app: quem tem a licenca poe o dele na propria VM.

@@ -115,5 +115,18 @@ sao os mesmos arquivos de sempre.
 | `nucleos/sorteio.py` | cartuchos sorteados para achar queda no emulador (com AddressSanitizer) |
 | `android/testes/prova_tv.py` | prova numa TV simulada: teclas, menu, saves e save states nos dois sentidos, filtros, Home, trocar de jogo |
 
+### PICO-8 oficial nativo na TV (app 2.1, em teste)
+A versao de ARM do PICO-8 (a do PocketCHIP, que o dono poe na VM) roda no app sem alteracao, num processo a parte. Para o motor ele e' so mais
+um nucleo. O app NAO traz o PICO-8: a TV baixa de `/api/nativo/pico8/<versao>` (arquivo so para administrador) na 1a vez.
+
+| Onde | O que |
+|---|---|
+| `android/oficial/nucleo_oficial.c` | o PICO-8 com cara de nucleo libretro: abre o processo, imagem, som e botoes pela memoria dividida (`ponte_memoria.h`) |
+| `android/oficial/remenda_sdl.py`, `pc_ponte.c` | a nossa SDL 2, que o PICO-8 carrega pelo caminho oficial da SDL (`SDL_DYNAMIC_API`); para o jogo quando o app para |
+| `android/oficial/partida.c` | atende as chamadas ao sistema que o Android nao deixa (senao ele mata o programa) |
+| `android/oficial/build.sh` | compila glibc 2.28 (a nova usa chamadas proibidas), SDL e partida: `lib/armeabi-v7a/libp8*.so` |
+| `android/src/.../Oficial.java` | baixa da VM, confere sha256, prepara a pasta e diz por que nao abriu |
+| `android/oficial/prova_oficial.c` | prova no computador, com o PICO-8 de verdade no qemu-arm; `falso8.c` e `android/testes/prova_tv_oficial.py`: na TV simulada |
+
 Save state: pagina e TV de 32 bits usam o MESMO formato. Programa de 64 bits usa outro; por isso o celular joga pela pagina e o APK leva
 o emulador so para armeabi-v7a. APK: `nucleos/build_fake08_android.sh`, `android/nativo/compila.sh`, depois `android/build.sh` com LIBS=...

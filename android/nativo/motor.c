@@ -349,7 +349,9 @@ J(void, filtro)(JNIEnv *e, jclass c, jobjectArray l) {
 J(jboolean, filtroRuim)(JNIEnv *e, jclass c) { (void)e; (void)c; return atomic_load(&f_erro) != 0; }
 /* [quadros, tempo jogado ms, tempo ocupado ms, vezes que o som secou, reserva de som ms, pior quadro ms x10, lado da tela do jogo] */
 J(jintArray, contas)(JNIEnv *e, jclass c) {
-    jint v[7]; jintArray a = (*e)->NewIntArray(e, 7); (void)c;
+    jint v[9]; jintArray a = (*e)->NewIntArray(e, 9); (void)c;
+    pthread_mutex_lock(&trava); v[7] = nuc_aberto() ? (jint)nuc_quadro()->serie : 0; v[8] = nuc_cpu(); pthread_mutex_unlock(&trava);
     v[0] = atomic_load(&c_quadros); v[1] = (jint)(c_tempo * 1000); v[2] = (jint)(c_ocupado * 1000); v[3] = atomic_load(&s_secou); v[4] = atomic_load(&s_alvo) * 1000 / SAIDA; v[5] = (jint)(c_pior * 10000); v[6] = tela_w < tela_h ? tela_w : tela_h;
-    (*e)->SetIntArrayRegion(e, a, 0, 7, v); return a;
+    (*e)->SetIntArrayRegion(e, a, 0, 9, v); return a;
 }
+J(jint, fim)(JNIEnv *e, jclass c) { int r; (void)e; (void)c; pthread_mutex_lock(&trava); r = nuc_fim(); pthread_mutex_unlock(&trava); return r; }

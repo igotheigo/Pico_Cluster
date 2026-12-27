@@ -203,7 +203,7 @@ public class MainActivity extends Activity {
     /* o que a pagina pode pedir ao app (window.PicoApp) */
     class Ponte {
         @JavascriptInterface public String endereco() { return prefs.getString("url", ""); }
-        @JavascriptInterface public String versao() { return "2.0"; }
+        @JavascriptInterface public String versao() { return "2.1"; }
         @JavascriptInterface public boolean tv() { return getPackageManager().hasSystemFeature("android.software.leanback"); }
         @JavascriptInterface public String insets() { return borda[0] + "," + borda[1] + "," + borda[2] + "," + borda[3]; }
         @JavascriptInterface public void salvar(String url) {

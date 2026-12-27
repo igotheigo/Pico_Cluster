@@ -29,4 +29,5 @@ final class Motor {
     static native void filtro(String[] passos);
     static native boolean filtroRuim();
     static native int[] contas();
+    static native int fim();             // PICO-8 oficial: 0 = rodando; 1000 = saiu; outro = caiu
 }

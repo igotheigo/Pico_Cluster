@@ -103,8 +103,9 @@
     lista = lista && lista.length ? lista : [{ id: 'nativo', ver: v || '' }];
     var abertos = CORE_LIST.filter(function (c) { return c[0] === 'fake08' || c[0] === 'retro8'; });
     Object.keys(CORE_NAME).forEach(function (k) { if (k === 'nativo' || k.indexOf('p8-') === 0) { delete CORE_NAME[k]; delete CORE_NOTE[k]; } });
-    CORE_LIST.length = 0;
+    CORE_LIST.length = 0; var arm = {}; if (window.PicoPlayer) window.PicoPlayer.p8arm = arm;
     lista.forEach(function (x) {
+      if (x.arq === 'armhf' && x.ver) arm[x.id] = x.ver;      // esta roda no app da TV
       var nome = 'PICO-8' + (x.ver ? ' ' + x.ver : '');
       CORE_LIST.push([x.id, nome]);
       CORE_NAME[x.id] = nome + ' (oficial)';

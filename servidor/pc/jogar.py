@@ -14,6 +14,7 @@ def registrar(ctx):
     glock = ctx.glock
     locks = ctx.locks
     need_user = ctx.need_user
+    need_admin = ctx.need_admin
 
     # ---------------- exportacao (PICO-8 nativo, sem tela) ----------------
     # Cada versao do PICO-8 exporta para a sua pasta: data/exports/<versao>/<jogo>.
@@ -154,7 +155,7 @@ def registrar(ctx):
         gid, core = request.args.get("g", ""), request.args.get("core", "")
         nat = request.args.get("nat") == "1"      # app Android na TV: quem roda o jogo e o app (static/nativo.js conversa com ele)
         game_row(gid)
-        if core not in CORE_JS:
+        if core not in CORE_JS and not (nat and core == "pico8"):      # pico8 = o PICO-8 oficial rodando no app da TV
             abort(404, "Emulador desconhecido.")
         html = ("<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\">"
                 "<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}"
@@ -165,6 +166,38 @@ def registrar(ctx):
                 + ("<script src=\"/static/nativo.js\"></script></body></html>" if nat else
                 "<script src=\"/static/somfila.js\"></script><script src=\"/static/corehost.js\"></script></body></html>"))   # o corehost.js carrega o nucleo (numa linha separada)
         return Response(html, mimetype="text/html", headers={"Cache-Control": "no-store"})
+
+    # ---------------- PICO-8 oficial nativo na TV: o app baixa da VM a versao de ARM que o dono comprou ----------------
+    nativo_sha = {}      # (arquivo, tamanho, data) -> sha256
+
+    def arm_de(ver):
+        for v in ctx.versoes():
+            if v["ver"] == ver and v["arq"] == "armhf" and (v["dir"] / "pico8.dat").is_file():
+                return v["dir"]
+        abort(404, "Esta versão do PICO-8 não está na VM (ou não é a de ARM).")
+
+    @app.get("/api/nativo/pico8/<ver>")
+    def nativo_lista(ver):
+        need_user()
+        d, out = arm_de(ver), []
+        for nome in ("pico8", "pico8.dat"):
+            f = d / nome
+            st = f.stat()
+            k = (str(f), st.st_size, st.st_mtime_ns)
+            if k not in nativo_sha:
+                nativo_sha[k] = hashlib.sha256(f.read_bytes()).hexdigest()
+            out.append({"nome": nome, "tam": st.st_size, "sha256": nativo_sha[k]})
+        return jsonify({"ver": ver, "arquivos": out})
+
+    @app.get("/api/nativo/pico8/<ver>/<nome>")
+    def nativo_arquivo(ver, nome):
+        """So para administrador: o PICO-8 e pago e a licenca e do dono. Uma vez na TV, vale para todas as contas dela."""
+        need_admin()
+        if nome not in ("pico8", "pico8.dat"):
+            abort(404)
+        r = send_file(arm_de(ver) / nome, mimetype="application/octet-stream", max_age=0)
+        r.headers["Cache-Control"] = "no-store"
+        return r
 
     # ---------------- save state (so nos emuladores que tem: FAKE-08) ----------------
     # 4 espacos + "auto" (gravado ao sair do jogo), por usuario, jogo e emulador. O navegador manda o estado ja comprimido

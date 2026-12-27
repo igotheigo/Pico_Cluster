@@ -289,7 +289,7 @@ with navegador() as (pw, br):
     check(voltar() is False, "app Android: Voltar no Lobby sem nada aberto = o app vai para o fundo")
     pa.goto(URL + "/#/ajustes"); pa.wait_for_selector("[data-appserver]")
     av = pa.inner_text("#appver")
-    check("1.0" in av and "versão nova (2.0)" in av and "/app.apk" in av, "Ajustes avisa que tem app Android novo (%s)" % av.replace("\n", " "))
+    check("1.0" in av and "versão nova (2.1)" in av and "/app.apk" in av, "Ajustes avisa que tem app Android novo (%s)" % av.replace("\n", " "))
     check("teste.ts.net" in pa.inner_text("#page"), "app Android: Ajustes mostra o endereco do servidor")
     pa.click("[data-appserver]")
     check(pa.evaluate("window.__trocou") == 1, "app Android: Trocar abre a tela do endereco")

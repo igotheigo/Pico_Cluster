@@ -28,9 +28,10 @@ final class JogoNativo implements SurfaceHolder.Callback {
     private final Handler ui = new Handler(Looper.getMainLooper()); private final Teclas teclas = new Teclas();
     private final File pasta;                  // aqui dentro: user_data (saves, igual ao /user_data da pagina), carts, sistema
     private volatile boolean aberto, rodando; private volatile Surface superficie; private String id = ""; private int espera;
+    final Oficial oficial; private boolean comOficial, encerrado;
 
     JogoNativo(Activity a, WebView w, SharedPreferences p) {
-        tela = a; web = w; prefs = p; pasta = new File(a.getFilesDir(), "nativo");
+        tela = a; web = w; prefs = p; pasta = new File(a.getFilesDir(), "nativo"); oficial = new Oficial(a, p);
         jogo = new SurfaceView(a); jogo.setVisibility(View.GONE); jogo.getHolder().addCallback(this); jogo.setFocusable(false);
     }
     boolean jogando() { return rodando; }
@@ -41,11 +42,12 @@ final class JogoNativo implements SurfaceHolder.Callback {
     @Override public void surfaceDestroyed(SurfaceHolder h) { superficie = null; if (Motor.tem(tela)) Motor.janela(null); }
     private final Runnable mostra = new Runnable() { @Override public void run() {       // a pagina so some quando o jogo ja desenhou
         if (!rodando) return;
-        if (Motor.contas()[0] > 1 || ++espera > 60) { web.setVisibility(View.INVISIBLE); vigia.run(); } else ui.postDelayed(this, 25);
+        if (Motor.contas()[comOficial ? 7 : 0] > 1 || ++espera > (comOficial ? 200 : 60)) { web.setVisibility(View.INVISIBLE); vigia.run(); } else ui.postDelayed(this, 25);
     } };
     private final Runnable vigia = new Runnable() { @Override public void run() {
         ui.removeCallbacks(this); if (!rodando) return;
         if (teclas.segurou()) { menu(); return; }
+        if (comOficial) { int f = Motor.fim(); if (f != 0) { acabou(f); return; } }
         ui.postDelayed(this, 100);
     } };
     private void anda(boolean sim) {           // na linha da tela
@@ -55,6 +57,11 @@ final class JogoNativo implements SurfaceHolder.Callback {
         else { Motor.pausar(true); teclas.solta(); ui.removeCallbacks(mostra); web.setVisibility(View.VISIBLE); web.requestFocus(); }
     }
     private void avisa(String ev) { web.evaluateJavascript("window.__pcNat&&window.__pcNat('" + ev + "')", null); }
+    /** o PICO-8 oficial fechou: 1000 = saiu por conta propria (SHUTDOWN no menu dele); outro numero = caiu */
+    private void acabou(int f) {
+        boolean viu = Motor.contas()[7] > 0; anda(false); marca("");
+        web.evaluateJavascript("window.__pcNat&&window.__pcNat('acabou'," + f + "," + viu + "," + JSONObject.quote(f == 1000 ? "" : Oficial.queixa(new File(pasta, "sistema"), new File(pasta, "user_data"))) + ")", null);
+    }
     private void menu() { if (rodando) { anda(false); avisa("menu"); } }
 
     /* ---------- controle ---------- */
@@ -88,7 +95,7 @@ final class JogoNativo implements SurfaceHolder.Callback {
         @JavascriptInterface public String info() {
             try {
                 String c = aberto ? "" : prefs.getString("natAberto", ""); if (!c.isEmpty()) marca("");
-                return new JSONObject().put("ok", Motor.tem(tela)).put("caiu", c).toString();
+                return new JSONObject().put("ok", Motor.tem(tela)).put("oficial", oficial.pode()).put("caiu", c).toString();
             } catch (Exception e) { return "{\"ok\":false}"; }
         }
         /** {id, nome, cart, arquivos:[{path, b64}], teclas:{...}, filtro:[...]} -> "" ou o que deu errado. Abre parado (natAnda comeca). */
@@ -106,8 +113,9 @@ final class JogoNativo implements SurfaceHolder.Callback {
                 }
                 teclas.configura(j.optJSONObject("teclas") == null ? new JSONObject() : j.getJSONObject("teclas"));
                 filtro(j.optJSONArray("filtro") == null ? "[]" : j.getJSONArray("filtro").toString());
-                id = j.optString("id"); marca(id);
-                int r = Motor.abrir(Motor.nucleo(tela).getPath(), new File(pasta, "sistema").getPath(), dados.getPath(), cart.getPath());
+                id = j.optString("id"); marca(id); String of = j.optString("oficial", ""); comOficial = !of.isEmpty(); encerrado = false;
+                if (comOficial) { if (!oficial.pode() || !oficial.tem(of)) { marca(""); return "o PICO-8 " + of + " não está nesta TV"; } oficial.prepara(of, new File(pasta, "sistema"), dados); }
+                int r = Motor.abrir((comOficial ? oficial.nucleo() : Motor.nucleo(tela)).getPath(), new File(pasta, "sistema").getPath(), dados.getPath(), cart.getPath());
                 if (r != 0) { marca(""); return "o emulador não abriu este cartucho (" + r + ")"; }
                 aberto = true;
                 naTela(new java.util.concurrent.Callable<Boolean>() { @Override public Boolean call() {
@@ -120,12 +128,21 @@ final class JogoNativo implements SurfaceHolder.Callback {
             naTela(new java.util.concurrent.Callable<Boolean>() { @Override public Boolean call() { JogoNativo.this.anda(false); aberto = false; jogo.setVisibility(View.GONE); return true; } });
             if (Motor.tem(tela)) Motor.fechar(); marca("");
         }
+        /** PICO-8 oficial: esta nesta TV? / baixar da VM / como vai */
+        @JavascriptInterface public boolean oficialTem(String v) { return oficial.tem(v); }
+        @JavascriptInterface public String oficialBaixa(String json) { return oficial.pode() ? oficial.baixa(json) : "este aparelho não roda o PICO-8 oficial"; }
+        @JavascriptInterface public String oficialEstado() { return oficial.estado(); }
+        /** fecha o programa mas deixa os arquivos: o PICO-8 oficial so termina de gravar o save ao fechar */
+        @JavascriptInterface public void encerra() { if (aberto && comOficial && !encerrado) { anda(false); encerrado = true; Motor.fechar(); } }
         @JavascriptInterface public void calar(boolean m) { if (aberto) Motor.calar(m); }
-        @JavascriptInterface public String estado() { return aberto ? b64(Motor.salvar()) : ""; }
-        @JavascriptInterface public boolean volta(String b) { return aberto && Motor.carregar(Base64.decode(b, Base64.DEFAULT)); }
+        @JavascriptInterface public String estado() { return aberto && !comOficial ? b64(Motor.salvar()) : ""; }
+        @JavascriptInterface public boolean volta(String b) { return aberto && !comOficial && Motor.carregar(Base64.decode(b, Base64.DEFAULT)); }
         @JavascriptInterface public String foto() { return aberto ? b64(Motor.foto()) : ""; }
         /** grava o save do jogo agora e devolve os arquivos: [{path: "/user_data/cdata/x.p8d.txt", b64}] */
-        @JavascriptInterface public String arquivos() { try { if (!aberto) return "[]"; Motor.gravar(); JSONArray o = new JSONArray(); lista(new File(pasta, "user_data"), "/user_data", o); return o.toString(); } catch (Exception e) { return "[]"; } }
+        @JavascriptInterface public String arquivos() { try { if (!aberto) return "[]"; if (!comOficial) Motor.gravar(); JSONArray o = new JSONArray();
+            if (comOficial) for (String d : new String[]{"cdata", "cstore"}) lista(new File(pasta, "user_data/" + d), "/user_data/" + d, o);       // o resto (config, log) e' so deste aparelho
+            else lista(new File(pasta, "user_data"), "/user_data", o);
+            return o.toString(); } catch (Exception e) { return "[]"; } }
         @JavascriptInterface public void teclas(String json) { try { final JSONObject j = new JSONObject(json); naTela(new java.util.concurrent.Callable<Boolean>() { @Override public Boolean call() { teclas.configura(j); return true; } }); } catch (Exception e) { /* mapa ruim: fica o de antes */ } }
         /** passos do filtro (PicoFilters.nativo): [[shader, "w h linear prev anim", "sampler entrada ...", "uniforme valores", ...], ...] */
         @JavascriptInterface public void filtro(String json) {
@@ -137,7 +154,7 @@ final class JogoNativo implements SurfaceHolder.Callback {
             } catch (Exception e) { Motor.filtro(new String[0]); }
         }
         @JavascriptInterface public String contas() {
-            try { int[] c = aberto ? Motor.contas() : new int[7]; return new JSONObject().put("quadros", c[0]).put("ms", c[1]).put("ocupado", c[2]).put("faltas", c[3]).put("folga", c[4]).put("pior", c[5]).put("lado", c[6]).put("filtroRuim", aberto && Motor.filtroRuim()).toString(); }
+            try { int[] c = aberto ? Motor.contas() : new int[9]; return new JSONObject().put("quadros", c[0]).put("ms", c[1]).put("ocupado", c[2]).put("faltas", c[3]).put("folga", c[4]).put("pior", c[5]).put("lado", c[6]).put("imagens", c[7]).put("cpu", c[8]).put("filtroRuim", aberto && Motor.filtroRuim()).toString(); }
             catch (Exception e) { return "{}"; }
         }
         @JavascriptInterface public void aviso(final String t) { ui.post(new Runnable() { @Override public void run() { android.widget.Toast.makeText(tela, t, android.widget.Toast.LENGTH_LONG).show(); } }); }

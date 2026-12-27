@@ -42,7 +42,7 @@ javac -nowarn -source 8 -target 8 -bootclasspath "$JAR" -d "$O/classes" $(find "
 (cd "$O/dex" && zip -q -u "$O/base.apk" classes.dex)
 for a in $ABIS; do
   mkdir -p "$O/z/lib/$a"; cp "$LIBS/$a/libmotor.so" "$O/z/lib/$a/"
-  [ "$a" = arm64-v8a ] || cp "$LIBS/$a/libfake08.so" "$O/z/lib/$a/"
+  [ "$a" = arm64-v8a ] || cp "$LIBS/$a/libfake08.so" "$LIBS/$a/liboficial.so" "$LIBS/$a"/libp8*.so "$O/z/lib/$a/"      # libp8*: oficial/build.sh
 done
 (cd "$O/z" && zip -q -r "$O/base.apk" lib)
 "$BT/zipalign" -p -f 4 "$O/base.apk" "$O/alinhado.apk"

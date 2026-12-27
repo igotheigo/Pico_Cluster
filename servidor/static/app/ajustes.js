@@ -117,7 +117,7 @@
 
   /* Testar controle: mostra ao vivo o que chega de cada botao (pelo navegador e pelo app Android). Serve para achar botao que
      nao chega ou que fica apertado sozinho. O controle nao navega aqui (todo botao e teste): sair segurando B ou em Fechar. */
-  var APP_ULTIMA = '2.0';   // versao do APK que o servidor entrega em /app.apk
+  var APP_ULTIMA = '2.1';   // versao do APK que o servidor entrega em /app.apk
   function appVersaoHtml() {
     var v = window.PicoApp.versao ? String(window.PicoApp.versao()) : '1.0', velho = verMenor(v, APP_ULTIMA);
     return '<div class="li" id="appver"><div><span>Versão do app</span><div class="small">' + esc(v) + (velho ? ' · tem versão nova (' + APP_ULTIMA +
@@ -130,9 +130,11 @@
     try { inf = JSON.parse(localStorage.getItem('pc.tvsom.info') || 'null'); } catch (e) { inf = null; }
     var txt = m === 'fila' ? 'Fila: o som fica pronto um pouco antes, para não picotar (sai uma fração de segundo atrasado).' : 'Normal: como no celular e no PC.';
     var N = window.PicoPlayer.nativo, nat = '';
-    if (N.existe()) nat = '<div class="li"><div><span>Emulador na TV</span><div class="small">Nativo: o jogo roda direto na TV, no FAKE-08, sem o navegador no meio. Página: como no PC, no emulador escolhido na ficha.</div></div>' +
+    if (N.existe()) nat = '<div class="li"><div><span>Emulador na TV</span><div class="small">Nativo: o jogo roda direto na TV, sem o navegador no meio, no FAKE-08 (ou no PICO-8 oficial, se você escolher na ficha). Página: como no PC, no emulador escolhido na ficha.</div></div>' +
       '<div class="seg" role="group" aria-label="Emulador na TV">' + [['on', 'Nativo'], ['off', 'Página']].map(function (o) { return '<button data-natseg="' + o[0] + '" aria-pressed="' + (N.ligado() === (o[0] === 'on')) + '">' + o[1] + '</button>'; }).join('') + '</div></div>';
-    if (inf && inf.modo === 'nativo') txt = 'Fila ou Normal só valem para jogos abertos pela página. Último jogo (emulador nativo): velocidade ' + inf.vel + '% · ' + (inf.faltas ? 'o som faltou ' + inf.faltas + (inf.faltas > 1 ? ' vezes' : ' vez') : 'nenhuma falha no som') +
+    if (inf && inf.modo === 'oficial') txt = 'Fila ou Normal só valem para jogos abertos pela página. Último jogo (PICO-8 ' + inf.ver + ' nativo): ' + inf.fps + ' imagens por segundo · ' + (inf.faltas ? 'o som faltou ' + inf.faltas + (inf.faltas > 1 ? ' vezes' : ' vez') : 'nenhuma falha no som') +
+      ' · processador ' + inf.carga + '% ocupado.';
+    else if (inf && inf.modo === 'nativo') txt = 'Fila ou Normal só valem para jogos abertos pela página. Último jogo (emulador nativo): velocidade ' + inf.vel + '% · ' + (inf.faltas ? 'o som faltou ' + inf.faltas + (inf.faltas > 1 ? ' vezes' : ' vez') : 'nenhuma falha no som') +
       ' · emulador ocupado ' + inf.carga + '% do tempo · quadro mais pesado ' + inf.pior + ' ms.';
     else if (inf && inf.nucleo) txt += ' Último jogo (emulador aberto): velocidade ' + inf.vel + '% · ' + (inf.faltas ? 'o som faltou ' + inf.faltas + (inf.faltas > 1 ? ' vezes' : ' vez') : 'nenhuma falha no som') +
       ' · emulador ocupado ' + inf.carga + '% do tempo' + (inf.modo === 'separado' ? '' : ' · sem linha separada') + '.';

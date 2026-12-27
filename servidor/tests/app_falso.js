@@ -2,7 +2,7 @@
    (o do navegador) dentro da pagina. Prova tudo o que e' da pagina: abrir, menu, saves, save states, filtros, sair. */
 (function () {
   if (window !== window.top) return;
-  window.PicoApp = { endereco: function () { return 'x'; }, versao: function () { return '2.0'; }, salvar: function () {}, trocar: function () {}, insets: function () { return '0,0,0,0'; }, tv: function () { return true; } };
+  window.PicoApp = { endereco: function () { return 'x'; }, versao: function () { return '2.1'; }, salvar: function () {}, trocar: function () {}, insets: function () { return '0,0,0,0'; }, tv: function () { return true; } };
   var N = window.__nat = { log: [], teclas: null, filtro: null, visivel: true, erro: '', caiu: '', bits: 0, avisos: [], prontos: [] };
   function b64(u) { var s = ''; for (var i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
   function by(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
@@ -15,9 +15,14 @@
   function str(s) { var n = M.lengthBytesUTF8(s) + 1, p = M._malloc(n); M.stringToUTF8(s, p, n); return p; }
   function passo() { M._retro_run(); M._pc_som(367); q++; }
   window.PicoNativo = {
-    info: function () { var c = N.caiu; N.caiu = ''; return JSON.stringify({ ok: !N.sem, caiu: c }); },
+    info: function () { var c = N.caiu; N.caiu = ''; return JSON.stringify({ ok: !N.sem, oficial: !!N.temOficial, caiu: c }); },
+    /* PICO-8 oficial: aqui quem roda ainda e' o FAKE-08; o que se prova e' a pagina (baixar, abrir, fechar, cair) */
+    oficialTem: function (v) { return N.baixado === v; },
+    oficialBaixa: function (j) { N.pedido = JSON.parse(j); N.log.push('baixa ' + N.pedido.ver); N.feito = 0; N.tot = N.pedido.arquivos.reduce(function (t, a) { return t + a.tam; }, 0); N.passos = 0; return ''; },
+    oficialEstado: function () { N.passos++; var fim = N.passos >= 3; if (fim && !N.erroBaixa) N.baixado = N.pedido.ver; return JSON.stringify({ baixando: !fim, feito: Math.min(N.tot, N.passos * N.tot / 3), total: N.tot, erro: fim ? N.erroBaixa || '' : '' }); },
+    encerra: function () { N.log.push('encerra'); clearInterval(tm); tm = 0; },
     abre: function (j) {
-      j = JSON.parse(j); N.log.push('abre ' + j.id); if (N.erro) return N.erro;
+      j = JSON.parse(j); N.log.push('abre ' + j.id); N.oficial = j.oficial; if (N.erro) return N.erro;
       this.fecha(); M = N.prontos.shift(); if (!M) return 'acabaram os emuladores do teste';
       N.teclas = j.teclas; N.filtro = j.filtro; N.arquivos = j.arquivos; q = 0; ms = 0;
       ['/user_data', '/user_data/cdata', '/system', '/carts'].forEach(function (d) { M.FS.mkdir(d); });
@@ -38,7 +43,7 @@
     foto: function () { return img ? b64(M.HEAPU8.slice(img, img + 32768)) : ''; },
     arquivos: function () { M._pc_flush_cartdata(); var o = []; (function v(d) { M.FS.readdir(d).forEach(function (f) { if (f === '.' || f === '..') return; var p = d + '/' + f; if (M.FS.isDir(M.FS.stat(p).mode)) v(p); else o.push({ path: p, b64: b64(M.FS.readFile(p)) }); }); })('/user_data'); return JSON.stringify(o); },
     teclas: function (j) { N.teclas = JSON.parse(j); }, filtro: function (j) { N.filtro = JSON.parse(j); },
-    contas: function () { return JSON.stringify({ quadros: q, ms: Math.round(ms + (t0 ? performance.now() - t0 : 0)), ocupado: 100, faltas: 0, folga: 80, pior: 52, lado: 540, filtroRuim: !!N.ruim }); },
+    contas: function () { return JSON.stringify({ quadros: q, ms: Math.round(ms + (t0 ? performance.now() - t0 : 0)), ocupado: 100, faltas: 0, folga: 80, pior: 52, lado: 540, imagens: Math.round(q / 2), cpu: 900, filtroRuim: !!N.ruim }); },
     aviso: function (t) { N.avisos.push(t); }
   };
 })();
