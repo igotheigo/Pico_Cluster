@@ -1220,3 +1220,17 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
   FAKE-08. Proximo passo: resposta do Igor + os numeros de Ajustes. Se o FAKE-08 ficar abaixo de ~80% de velocidade nos jogos dele,
   a saida e um emulador nativo dentro do APK.
 - Bloco 0f807a5 (1.12.3): instalador 24 OK; tarball conferido (TODOS OK).
+
+## 2026-12-26 (noite) - App Android 2.0: jogo no emulador NATIVO na TV (em andamento, ramo `nativo`)
+- Pedido do Igor: "essa tv box roda jogos de PS1 perfeitamente"; o peso estava no navegador, nao na box. Quer APK proprio (NAO por o
+  PICO-8 dentro do RomM; o RomM TV serve so de consulta), com o mesmo visual, temas etc., e saves e savestates sincronizados.
+- Desenho: a pagina continua sendo a tela toda (lobby, ficha, menu Home, temas). Ao jogar, o app roda o FAKE-08 nativo numa SurfaceView
+  embaixo da pagina e a pagina SOME (nao gasta nada). Menu Home: o jogo para, a pagina volta com a foto do jogo.
+  android/nativo (motor.c, nucleo.c), JogoNativo.java (ponte window.PicoNativo), Teclas.java (mesmos mapas de botoes da pagina),
+  servidor/static/nativo.js (no lugar do corehost.js, mesma cara). Filtros: os mesmos shaders do filters.js vao para o app.
+- Savestate: pagina (wasm) <-> TV de 32 bits (armeabi-v7a) e' o MESMO formato, conferido nos dois sentidos. 64 bits tem outro formato:
+  por isso o celular (arm64) continua jogando pela pagina.
+- FAKE-08 (vale tambem na pagina): (8) laco principal compilado com otimizacao (-fwrapv; 14 cartuchos x 1500 quadros identicos, ate 14%
+  mais leve); (9) campo vazio com nome de funcao do PICO-8 devolvia a funcao (Slimeclimb quebrava).
+- "Continuar de onde parou?" ficava fora do centro em todos os aparelhos (a animacao apagava o transform): corrigido.
+- Falta: testar o app de verdade na TV simulada; e2e completo; bloco; APK.

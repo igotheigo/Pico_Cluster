@@ -75,6 +75,28 @@ sub("libs/z8lua/lvm.c", """        Protect(luaV_gettable(L, RB(i), RKC(i), ra));
 """, """        Protect(luaV_gettable(L, RB(i), RKC(i), ra));
         ra = RA(i);
 """)
+# 8) a parte que executa os jogos (luaV_execute) era compilada SEM otimizacao, porque com ela o "for" errava ao passar de 32767
+#    (a conta que da a volta e' indefinida em C). Compilando com -fwrapv a volta e' definida: da para otimizar. Conferido com 14
+#    cartuchos, 1500 quadros identicos, e com um teste so de lacos nos limites. Quem compila TEM de usar -fwrapv.
+sub("libs/z8lua/lvm.c", "[[clang::optnone]]\nvoid luaV_execute", "void luaV_execute")
+# 9) campo vazio com nome de funcao do PICO-8 (obj.t, obj.del, obj.map...) devolvia a FUNCAO em vez de nil, e o jogo quebrava
+#    (Slimeclimb: "attempt to perform arithmetic on field 't' (a function value)"). Essa ajuda so vale para nomes soltos dentro de
+#    um _ENV trocado (for _ENV in all(objs) do circ() end), que e' para o que o FAKE-08 a criou: confere se a tabela e' o _ENV.
+sub("libs/z8lua/lvm.c", """        if (ttisnil(ra) && ttisstring(RKC(i))) {""", """        if (ttisnil(ra) && ttisstring(RKC(i)) && cl->p->upvalues[b].name && strcmp(getstr(cl->p->upvalues[b].name), "_ENV") == 0) {""")
+sub("libs/z8lua/lvm.c", """        if (ttisnil(ra) && ttisstring(RKC(i)) && ttistable(RB(i))) {
+          Table *reg = hvalue(&G(L)->l_registry);
+          TString *sandboxKey = luaS_newliteral(L, "__PICO8_SANDBOX");
+          const TValue *sandbox = luaH_getstr(reg, sandboxKey);
+          if (ttistable(sandbox)) {
+            const TValue *sandboxRes = luaH_get(hvalue(sandbox), RKC(i));
+            if (!ttisnil(sandboxRes)) {""", """        if (ttisnil(ra) && ttisstring(RKC(i)) && !ISK(GETARG_B(i)) && ttistable(RB(i))) {
+          Table *reg = hvalue(&G(L)->l_registry);
+          TString *sandboxKey = luaS_newliteral(L, "__PICO8_SANDBOX");
+          const TValue *sandbox = luaH_getstr(reg, sandboxKey);
+          if (ttistable(sandbox)) {
+            const TValue *sandboxRes = luaH_get(hvalue(sandbox), RKC(i));
+            const char *pcNome = ttisnil(sandboxRes) ? NULL : luaF_getlocalname(cl->p, GETARG_B(i) + 1, pcRel(ci->u.l.savedpc, cl->p));
+            if (pcNome && strcmp(pcNome, "_ENV") == 0) {""")
 # 5) carregar estado: a limpeza de memoria do Lua (GC) rodava no meio e apagava funcoes que ainda estavam sendo montadas
 #    (heap-use-after-free em eris.c u_proto, visto com AddressSanitizer): travava ou derrubava a pagina, ao acaso. Fica parada ali.
 sub("source/vm.cpp", """void Vm::deserializeLuaState(const char* src, size_t len) {

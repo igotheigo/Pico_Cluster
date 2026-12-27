@@ -33,7 +33,7 @@
 
   /* ---------- cliques (delegacao) ---------- */
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-go],[data-game],[data-play],[data-offline],[data-fav],[data-status],[data-core],[data-backups],[data-restore],[data-rename],[data-rencancel],[data-renauto],[data-upload],[data-coltoggle],[data-newcollfor],[data-colren],[data-coldel],[data-compat],[data-ucur],[data-ustore],[data-pick],[data-dev] button,[data-mrep],[data-tvsom],[data-appserver],[data-uadmin],[data-uactive],[data-upass],[data-padcfg],[data-padtest],[data-padreset],[data-haptest],#scan,#clear,#out,[data-pl]');
+    var t = e.target.closest('[data-go],[data-game],[data-play],[data-offline],[data-fav],[data-status],[data-core],[data-backups],[data-restore],[data-rename],[data-rencancel],[data-renauto],[data-upload],[data-coltoggle],[data-newcollfor],[data-colren],[data-coldel],[data-compat],[data-ucur],[data-ustore],[data-pick],[data-dev] button,[data-mrep],[data-tvsom],[data-natseg],[data-appserver],[data-uadmin],[data-uactive],[data-upass],[data-padcfg],[data-padtest],[data-padreset],[data-haptest],#scan,#clear,#out,[data-pl]');
     if (!t) return;
     var D = t.dataset, P = window.PicoPlayer;
     if (D.go) return go('#/' + D.go);
@@ -42,6 +42,11 @@
     if (D.offline) return offToggle(D.offline);
     if (D.fav) return favToggle(D.fav, t);
     if (D.appserver && window.PicoApp) return window.PicoApp.trocar();   // app Android: tela do endereco do servidor
+    if (D.natseg) {   // Ajustes > App Android > Emulador na TV
+      P.nativo.liga(D.natseg === 'on');
+      $$('[data-natseg]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === t)); });
+      toast(D.natseg === 'on' ? 'Os jogos abrem no emulador nativo.' : 'Os jogos abrem pela página, no emulador da ficha.'); return;
+    }
     if (D.tvsom) {   // Ajustes > App Android > Som dos jogos (so na TV, neste aparelho): vale no proximo jogo aberto
       try { localStorage.setItem('pc.tvsom', D.tvsom); localStorage.removeItem('pc.tvsom.info'); localStorage.removeItem('pc.tvsom.folga2'); } catch (er) { /* ok */ }
       $$('#tvsom [data-tvsom]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === t)); });
@@ -53,6 +58,15 @@
     }
     if (D.core && (t.closest('[data-coreseg]') || D.coreuse)) {   // escolher o emulador (ou "Usar" da sugestao de compatibilidade)
       var gk = gameById(S.sheetId), prevCore = gk.core;
+      if (PC.natTV()) {   // TV com o app nativo: vale so nesta TV. O PICO-8 oficial tambem vai para a conta (o servidor precisa saber a versao)
+        P.nativo.escolhe(gk.id, D.core); $('#sheet').innerHTML = sheetHtml(gk);
+        var bn = $('#sheet [data-coreseg] [data-core="' + D.core + '"]'); if (bn) bn.focus({ preventScroll: true });
+        var nomeN = D.core === 'fake08' ? 'FAKE-08 nativo' : CORE_NAME[D.core];
+        if (D.core === 'fake08' || D.core === 'retro8') return toast('Nesta TV, este jogo vai abrir no ' + nomeN + '.');
+        gk.core = D.core;
+        return api('/api/games/' + gk.id + '/state', { method: 'PUT', body: { core: D.core } }).then(function () { toast('Este jogo vai abrir no ' + nomeN + '.'); })
+          .catch(function (x) { gk.core = prevCore; P.nativo.escolhe(gk.id, 'fake08'); $('#sheet').innerHTML = sheetHtml(gk); toast(x.message); });
+      }
       gk.core = D.core; $('#sheet').innerHTML = sheetHtml(gk); attachDrag($('#sheet'));
       if (PC.tvOn()) { var bk = $('#sheet [data-coreseg] [data-core="' + D.core + '"]'); if (bk) bk.focus({ preventScroll: true }); }   // TV: o foco fica no emulador escolhido
       return api('/api/games/' + gk.id + '/state', { method: 'PUT', body: { core: D.core } }).then(function () {

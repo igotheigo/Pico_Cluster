@@ -17,14 +17,14 @@
   /* Ficha na TV (tela cheia): capa grande a esquerda; Jogar e Favoritar, Status, Emulador (com a compatibilidade) e Colecoes.
      Sem Baixar, Offline, Renomear, Anotacoes e backups (pedido do Igor: so o que se usa com o controle). */
   function sheetTV(g) {
-    var tags = g.tags.filter(function (t) { return TAGS[t]; });
+    var tags = g.tags.filter(function (t) { return TAGS[t]; }), nat = PC.natTV();
     return '<img class="cover tvs-cover" alt="" src="/api/games/' + g.id + '/cover?v=' + (g.v || '') + '"><div class="tvs-info"><div id="sh-name">' + nameHtml(g) + '</div>' +
       '<div class="muted small">Tempo jogado: <b>' + fmtTime(g.seconds) + '</b>' + (g.last_played ? ' · último: ' + fmtDate(g.last_played) : '') + '</div>' +
       '<div class="actions tvs-main"><button class="btn primary" data-play="' + g.id + '">Jogar</button><button class="btn fav" data-fav="' + g.id + '" aria-pressed="' + g.favorite + '">' + favInner(g.favorite) + '</button></div>' +
       '<div><div class="eyebrow tvs-lb">Status</div><div class="seg" data-statusseg>' + STATUS.map(function (x) { return '<button data-status="' + x[0] + '" aria-pressed="' + (g.status === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
-      '<div><div class="eyebrow tvs-lb">Emulador</div><div class="seg' + (CORE_LIST.length > 3 ? ' seg-grade' : '') + '" data-coreseg role="group" aria-label="Emulador">' +
-        CORE_LIST.map(function (c) { return '<button data-core="' + c[0] + '" aria-pressed="' + (PC.coreDe(g) === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>' +
-        '<div class="small" style="margin-top:.35rem">' + (CORE_NOTE[PC.coreDe(g)] || '') + '</div></div>' +
+      '<div><div class="eyebrow tvs-lb">Emulador' + (nat ? ' nesta TV' : '') + '</div><div class="seg' + (CORE_LIST.length > 3 ? ' seg-grade' : '') + '" data-coreseg role="group" aria-label="Emulador">' +
+        (nat ? CORE_LIST.slice().sort(function (a, b) { return (b[0] === 'fake08') - (a[0] === 'fake08'); }) : CORE_LIST).map(function (c) { return '<button data-core="' + c[0] + '" aria-pressed="' + (PC.coreDe(g) === c[0]) + '">' + (nat && c[0] === 'fake08' ? 'FAKE-08 nativo' : c[1]) + '</button>'; }).join('') + '</div>' +
+        '<div class="small" style="margin-top:.35rem">' + (nat && PC.coreDe(g) === 'fake08' ? 'Roda direto na TV, sem navegador: o mais leve. Tem save state no menu Home.' : (CORE_NOTE[PC.coreDe(g)] || '') + (nat ? ' Roda pela página: na TV pode picotar.' : '')) + '</div></div>' +
       '<div id="sh-compat">' + compatHtml(g) + '</div>' +
       '<div><div class="eyebrow tvs-lb">Coleções</div><div class="chips static-wrap" id="sh-cols">' + sheetColls(g) + '</div></div>' +
       (g.top ? '<div class="top-line">🏆 <b>' + g.top + 'º</b> entre os Melhores da Lexaloffle</div>' : '') +

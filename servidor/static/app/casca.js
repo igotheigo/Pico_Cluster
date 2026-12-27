@@ -113,7 +113,9 @@
     });
     abertos.forEach(function (c) { CORE_LIST.push(c); });
   }
-  function coreDe(g) { var c = (g && g.core) || 'nativo'; return CORE_NAME[c] ? c : 'nativo'; }   // versao que saiu da VM: volta ao padrao
+  /* app da TV com emulador nativo: o emulador e escolhido por TV (nao na conta) e o padrao e o FAKE-08 nativo */
+  function natTV() { var P = window.PicoPlayer; return !!(P && P.nativo && P.nativo.ligado()); }
+  function coreDe(g) { var c = (g && natTV() ? window.PicoPlayer.nativo.core(g.id) : g && g.core) || 'nativo'; return CORE_NAME[c] ? c : 'nativo'; }   // versao que saiu da VM: volta ao padrao
   var CORE_NOTE = { nativo: 'PICO-8 oficial. Sem save state.', fake08: 'FAKE-08 (código aberto). Tem save state no menu Home; alguns jogos podem rodar diferente.',
     retro8: 'Retro8 (código aberto, parado desde 2020): só roda jogos mais antigos; nos novos aparece um aviso. Sem save state; som mais simples.' };
   /* compatibilidade: a do PICO-8 oficial e guardada pela versao ("p8-0.2.6b"); "nativo" = a versao padrao (a 1a da lista) */
@@ -156,5 +158,5 @@
   PC.COMPAT = COMPAT; PC.CORE_LIST = CORE_LIST; PC.CORE_NAME = CORE_NAME; PC.CORE_NOTE = CORE_NOTE; PC.TAGS = TAGS; PC.card = card;
   PC.compatOf = compatOf; PC.bestCompat = bestCompat; PC.RANK_OF = RANK_OF; PC.compatKey = compatKey; PC.emptyMsg = emptyMsg; PC.gameById = gameById; PC.go = go; PC.loadColls = loadColls; PC.loadGames = loadGames;
   PC.newCollection = newCollection; PC.onRoute = onRoute; PC.peekUpd = peekUpd; PC.renderAuth = renderAuth; PC.route = route;
-  PC.setPico8Version = setPico8Version; PC.coreDe = coreDe; PC.setUpdBadge = setUpdBadge;
+  PC.setPico8Version = setPico8Version; PC.coreDe = coreDe; PC.natTV = natTV; PC.setUpdBadge = setUpdBadge;
 })(window.PC = window.PC || {});

@@ -23,7 +23,7 @@
   function navScope() {
     var P = window.PicoPlayer, md = document.querySelector('.modal');
     if (md) return md;
-    if (P.on) return document.querySelector('#player .homemenu.on');   // no jogo so navega dentro do menu Home
+    if (P.on) return document.querySelector('#player .homemenu.on') || (P.nat && document.querySelector('#player .resume')) || null;   // no jogo so navega no menu Home (e em "Continuar de onde parou?", no nativo)
     return $('#sheet') || $('#app');
   }
   function visible(el) { var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; }
@@ -168,8 +168,12 @@
     Nav.raf = 0;
     var b = padButtons();
     if (!b) return;   // sem controle: para de olhar (volta no gamepadconnected)
+    if (window.__navEspera) {   // voltou do jogo nativo: os botoes que abriram o menu so valem depois de soltos
+      if (Object.keys(b).some(function (k) { return b[k]; })) { Nav.prev = b; Nav.raf = requestAnimationFrame(navLoop); return; }
+      window.__navEspera = false;
+    }
     if (window.__padWizard) { Nav.prev = b; Nav.raf = requestAnimationFrame(navLoop); return; }   // configurando botoes: o controle nao navega
-    var now = performance.now(), P = window.PicoPlayer, inGame = P.on && !$('#player .homemenu.on') && !document.querySelector('.modal');
+    var now = performance.now(), P = window.PicoPlayer, inGame = P.on && !navScope();
     function edge(k) { return b[k] && !Nav.prev[k]; }
     if (P.on) {   // atalho para abrir/fechar o menu Home no jogo
       var key = P.dev.menuKey || 'select_start', fire = false;
@@ -208,7 +212,7 @@
     var H = document.documentElement;
     if (!(H.classList.contains('app-android') || H.classList.contains('tv')) || window.__padWizard) return;   // app Android ou layout da TV
     var P = window.PicoPlayer;
-    if (P.on && !$('#player .homemenu.on') && !document.querySelector('.modal')) return;
+    if (P.on && !navScope()) return;
     var t = e.target, texto = t && t.matches && t.matches('input:not([type]), input[type=text], input[type=search], input[type=url], input[type=password], textarea');
     var d = REMOTO[e.key];
     if (d) {

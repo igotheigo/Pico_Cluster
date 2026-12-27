@@ -1,12 +1,15 @@
 #!/bin/bash
 # PicoCluster para Android - compila o APK so com as ferramentas do Android (sem Gradle, sem bibliotecas).
-# Uso: CHAVE=/caminho/picocluster.jks SENHA=... ./build.sh [versionCode] [versionName]
+# Uso: CHAVE=/caminho/picocluster.jks SENHA=... LIBS=/pasta ./build.sh [versionCode] [versionName]
+# LIBS tem uma pasta por ABI com libmotor.so (nativo/compila.sh) e libfake08.so (../nucleos/build_fake08_android.sh). Padrao: armeabi-v7a (TV box)
+# e arm64-v8a so com o motor: o celular continua um app de 64 bits e joga pela pagina (o savestate de 64 bits tem outro formato).
 # Baixa (1a vez) build-tools 36.1 (o d8 do 34 quebra com classes internas do javac 21) e a plataforma android-34 de dl.google.com para $ANDROID_SDK (padrao ~/android-sdk).
 # A chave de assinatura NUNCA vai para o repositorio (o repositorio e publico).
 set -euo pipefail
 AQUI="$(cd "$(dirname "$0")" && pwd)"
 SDK="${ANDROID_SDK:-$HOME/android-sdk}"
 VC="${1:-1}"; VN="${2:-1.0}"
+: "${LIBS:?defina LIBS=/pasta/das/bibliotecas}"; ABIS="${ABIS:-armeabi-v7a arm64-v8a}"
 : "${CHAVE:?defina CHAVE=/caminho/da/chave.jks}"; : "${SENHA:?defina SENHA=senha da chave}"
 mkdir -p "$SDK"
 baixa() {   # baixa e descompacta o pacote $1 (nome no repositorio do Android) em $SDK/$2
@@ -37,6 +40,11 @@ javac -nowarn -source 8 -target 8 -bootclasspath "$JAR" -d "$O/classes" $(find "
 [ -n "$(find "$O/classes" -name '*.class')" ] || { echo "ERRO: javac nao gerou classes"; exit 1; }
 "$BT/d8" --min-api 24 --release --lib "$JAR" --output "$O/dex" $(find "$O/classes" -name '*.class')
 (cd "$O/dex" && zip -q -u "$O/base.apk" classes.dex)
+for a in $ABIS; do
+  mkdir -p "$O/z/lib/$a"; cp "$LIBS/$a/libmotor.so" "$O/z/lib/$a/"
+  [ "$a" = arm64-v8a ] || cp "$LIBS/$a/libfake08.so" "$O/z/lib/$a/"
+done
+(cd "$O/z" && zip -q -r "$O/base.apk" lib)
 "$BT/zipalign" -p -f 4 "$O/base.apk" "$O/alinhado.apk"
 "$BT/apksigner" sign --ks "$CHAVE" --ks-pass "pass:$SENHA" --out "$O/PicoCluster.apk" "$O/alinhado.apk"
 "$BT/apksigner" verify --verbose "$O/PicoCluster.apk" | head -5

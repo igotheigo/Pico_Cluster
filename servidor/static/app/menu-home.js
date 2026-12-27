@@ -51,7 +51,7 @@
   function fillMenu() {
     var P = window.PicoPlayer, g = P.game || {};
     $('#hm-title').textContent = g.title || '';
-    $('#hm-sub').textContent = (CORE_NAME[P.core || PC.coreDe(P.game)] || CORE_LIST[0][1]) + (P.pausedOk ? ' · pausado' : '');
+    $('#hm-sub').textContent = (P.nat ? 'FAKE-08 nativo' : CORE_NAME[P.core || PC.coreDe(P.game)] || CORE_LIST[0][1]) + (P.pausedOk ? ' · pausado' : '');
     $('#player .hm-cover').style.backgroundImage = g.id ? 'url("/api/games/' + g.id + '/cover?v=' + (g.v || '') + '")' : '';
     soundBtn(); tilesMenu(); statesStrip();
   }
@@ -109,7 +109,7 @@
     var act = a === 'ssave' ? P.saveState(slot) : P.loadState(slot);
     return act.then(function () {
       HM.sel = '';
-      if (a === 'sload') { closeMenu(); return toast('Carregado: ' + SLOT_NAMES[slot].toLowerCase() + '.'); }
+      if (a === 'sload') { closeMenu(); return P.toast('Carregado: ' + SLOT_NAMES[slot].toLowerCase() + '.'); }
       toast('Estado salvo no ' + SLOT_NAMES[slot].toLowerCase() + '.'); statesStrip();
     }).catch(function (x) { toast(x.message); });
   }
@@ -293,10 +293,10 @@
     if (a === 'slast') return stateDo('sload', lastSlot());
     if (a === 'ssave' || a === 'sload') return stateDo(a, t.dataset.slot);
     if (a === 'swapplayers') { P.swapPlayers(); if (HM.page === 'players') $('#hm-body').innerHTML = pageHtml('players'); return toast('Jogadores trocados.'); }
-    if (a === 'exit') { closeMenu(); var id = P.game && P.game.id; return P.stop(false).then(function () { if (id) { history.replaceState(null, '', '#/jogo/' + id); } }); }
+    if (a === 'exit') { P.saindo = !!P.nat; closeMenu(); var id = P.game && P.game.id; return P.stop(false).then(function () { if (id) { history.replaceState(null, '', '#/jogo/' + id); } }); }
   }
 
   /* usado pelos outros arquivos */
   PC.HM = HM; PC.closeMenu = closeMenu; PC.hmOpen = hmOpen; PC.openPage = openPage; PC.pageHtml = pageHtml; PC.playerAct = playerAct;
-  PC.playerHtml = playerHtml; PC.tilesMenu = tilesMenu;
+  PC.playerHtml = playerHtml; PC.openMenu = openMenu; PC.tilesMenu = tilesMenu;
 })(window.PC = window.PC || {});

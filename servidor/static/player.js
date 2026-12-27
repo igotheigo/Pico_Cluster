@@ -156,7 +156,46 @@
     mask: 0, pad: { dir: 0, a: false, b: false }, padActive: false, menuOpen: false, lastSeen: 0, onExit: null
   };
 
-  P.init = function (api, toast) { P.api = api; P.toast = toast; };
+  P.init = function (api, toast) {
+    P.api = api;
+    P.toast = function (m) { if (P.nat && P.on && !P.paused && window.PicoNativo) window.PicoNativo.aviso(String(m)); else toast(m); };   // jogando no nativo a pagina nao aparece
+  };
+
+  /* ---------- emulador nativo do app Android (TV box) ----------
+     O jogo roda no app, fora do navegador (static/nativo.js). Na TV e o padrao de todos os jogos; quem escolhe outro emulador na
+     ficha muda so NESTA TV (pc.nat.jogos), sem mexer na escolha da conta para o PC e o celular. */
+  var NAT = { info: null };
+  function natInfo() {
+    if (NAT.info) return NAT.info;
+    try { NAT.info = window.PicoNativo && naTV() ? JSON.parse(window.PicoNativo.info()) : { ok: false }; } catch (e) { NAT.info = { ok: false }; }
+    return NAT.info;
+  }
+  function natJogos(id, core) {
+    var j = {}; try { j = JSON.parse(localStorage.getItem('pc.nat.jogos') || '{}') || {}; } catch (e) { j = {}; }
+    if (id) { if (core) j[id] = core; else delete j[id]; try { localStorage.setItem('pc.nat.jogos', JSON.stringify(j)); } catch (e) { /* ok */ } }
+    return j;
+  }
+  P.nativo = {
+    existe: function () { return !!natInfo().ok; },
+    ligado: function () { return !!natInfo().ok && localStorage.getItem('pc.nat') !== 'off'; },
+    liga: function (on) { try { localStorage.setItem('pc.nat', on ? 'on' : 'off'); } catch (e) { /* ok */ } },
+    core: function (id) { return natJogos()[id] || 'fake08'; },               // o emulador deste jogo nesta TV
+    escolhe: function (id, core) { natJogos(id, core === 'fake08' ? '' : core); },
+    caiu: function () { var c = natInfo().caiu || ''; natInfo().caiu = ''; return c; }
+  };
+  P.natFalhou = function (msg) {   // o app nao conseguiu: abre pela pagina, como antes
+    if (!P.on || !P.nat) return;
+    P.nat = false; P.frame.src = '/frame/core.html?core=' + encodeURIComponent(P.core) + '&g=' + encodeURIComponent(P.game.id);
+    requestAnimationFrame(pollPads); if (P.toast) P.toast('O emulador nativo não abriu este jogo (' + msg + '); abrindo pela página.');
+  };
+  /* recados do app: 'menu' = apertou o atalho ou Voltar no jogo; 'saiu' = foi para outro app (Home da TV) */
+  window.__pcNat = function (ev) {
+    if (!P.on || !P.nat) return;
+    var c = coreApi(); if (c) c.parou();
+    window.__navEspera = true;      // o botao que abriu o menu ainda esta apertado: so vale depois de solto
+    if (P.natMenu) P.natMenu();
+    if (ev === 'saiu') P.saveState('auto').catch(function () {}).then(function () { return flushSave(false); });
+  };
 
   P.applyDev = function () {
     var d = P.dev, el = document.getElementById('player');
@@ -200,6 +239,7 @@
   /* Junta toque (jogador 1) e controles fisicos (jogador 1, 2...) e escreve em pico8_buttons[jogador]. Cada fonte guarda o que
      escreveu da ultima vez (P.written) para soltar so o que era dela. */
   function flushBits() {
+    if (P.nat) return;   // no nativo quem le o controle e o app
     var w = win(); if (!w || !w.pico8_buttons) return;
     var n = Math.max(1, P.padBits.length);
     for (var s = 0; s < Math.max(n, P.written.length); s++) {
@@ -381,7 +421,7 @@
   window.PicoPads = Pads;
   P.padBits = []; P.written = []; P.touchBits = 0; P.padsBlocked = false; P.latch = {};
   function pollPads() {
-    if (!P.on) return;
+    if (!P.on || P.nat) return;
     var pads = Pads.list(), used = false, bits = [], combo = (P.dev.menuKey || 'select_start') === 'select_start';
     pads.slice(0, 8).forEach(function (gp, slot) {
       for (var b = 0; b < gp.buttons.length; b++) if (gp.buttons[b].pressed) used = true;
@@ -439,9 +479,10 @@
       m.innerHTML = '<div class="box glass glass-thick"><h2>Save em conflito</h2><p class="muted">Outro aparelho salvou este jogo depois de voce abrir. Qual save manter?</p>' +
         '<div class="stack"><button class="btn primary" data-k="local">Manter o deste aparelho</button><button class="btn" data-k="server">Usar o do servidor</button></div></div>';
       document.body.appendChild(m);
+      var volta = P.nat && !P.paused; if (volta) P.setPaused(true);   // no nativo a pagina esta escondida: para o jogo e mostra a pergunta
       m.addEventListener('click', function (e) {
         var k = e.target.getAttribute && e.target.getAttribute('data-k'); if (!k) return;
-        m.remove();
+        m.remove(); if (volta && k === 'local') P.setPaused(false);
         if (k === 'local') { P.serverStamp = 0; flushSave(true).then(done); }
         else { P.stop(true).then(function () { P.toast('Reabra o jogo para carregar o save do servidor.'); done(); }); }
       });
@@ -479,7 +520,7 @@
 
   P.start = function (game, onExit) {
     var el = stage();
-    P.game = game; P.onExit = onExit; P.on = true; P.muted = false; P.paused = false; P.suspended = []; P.padActive = false; P.menuOpen = false; P.touchBits = 0; P.padBits = []; P.written = []; P.padsBlocked = false; P.latch = {}; P.pad = { dir: 0, a: false, b: false, at: false, bt: false, st: false }; turboStop();
+    P.game = game; P.onExit = onExit; P.on = true; P.saindo = false; P.muted = false; P.paused = false; P.suspended = []; P.padActive = false; P.menuOpen = false; P.touchBits = 0; P.padBits = []; P.written = []; P.padsBlocked = false; P.latch = {}; P.pad = { dir: 0, a: false, b: false, at: false, bt: false, st: false }; turboStop();
     document.documentElement.classList.add('playing');
     el.classList.add('on');
     el.querySelector('.homemenu').classList.remove('on'); el.classList.remove('menu-on', 'menu-ctl');
@@ -487,11 +528,14 @@
     var touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
     P.setMouse(touch && (game.tags || []).indexOf('mouse') >= 0);   // liga sozinho em jogo de mouse no celular
     P.applyDev();
-    Awake.start();
+    var coreTv = P.nativo.ligado() ? P.nativo.core(game.id) : null;       // TV com o app 2.0: vale a escolha desta TV
+    P.nat = coreTv === 'fake08';
+    if (!P.nat) Awake.start();
     status('Preparando o jogo…', true);
     var base = '/api/games/' + game.id;
     // emulador escolhido para este jogo: '' = PICO-8 nativo (exportado); 'fake08' = nucleo aberto em WebAssembly (sem exportar)
-    P.core = game.core && game.core !== 'nativo' && game.core.indexOf('p8-') !== 0 ? game.core : '';   // p8-<versao> = PICO-8 oficial (outra versao)
+    var gc = coreTv || game.core;
+    P.core = gc && gc !== 'nativo' && gc.indexOf('p8-') !== 0 ? gc : '';   // p8-<versao> = PICO-8 oficial (outra versao)
     var O = window.PicoOffline, pend0 = O && O.pendingSave(game.id);
     P.offWarned = false;
     P.leve = !P.core && naTV() && !(O && O.isOn(game.id)) && !semLeve(game.id);
@@ -513,11 +557,16 @@
       .then(function () {
         var f = el.querySelector('iframe'); P.frame = f;
         f.allow = 'autoplay; gamepad; fullscreen';
-        f.onload = function () { if (!P.on) return; status(''); setTimeout(kick, 400); P.applyFilter(); if (P.core) whenCoreReady(offerResume); };
-        f.src = P.core ? '/frame/core.html?core=' + encodeURIComponent(P.core) + '&g=' + encodeURIComponent(game.id) : '/frame/game.html?g=' + encodeURIComponent(game.id) + (P.leve ? '&w=1' : '');
+        f.onload = function () {
+          if (!P.on) return;
+          if (P.nat) { whenCoreReady(function () { natComeca(true); }); return; }
+          status(''); setTimeout(kick, 400); P.applyFilter(); if (P.core) whenCoreReady(offerResume);
+        };
+        f.src = P.core ? '/frame/core.html?core=' + encodeURIComponent(P.core) + '&g=' + encodeURIComponent(game.id) + (P.nat ? '&nat=1' : '') : '/frame/game.html?g=' + encodeURIComponent(game.id) + (P.leve ? '&w=1' : '');
         if (P.leve) vigiaLeve(game, base);
-        P.timers.push(setInterval(function () { if (document.visibilityState === 'visible') flushSave(false); }, 15000));
-        P.timers.push(setInterval(function () { if (document.visibilityState === 'visible') sendPlay(game.id, 30); P.lastSeen = Date.now(); }, 30000));
+        var vivo = function () { return P.nat ? !P.paused : document.visibilityState === 'visible'; };   // no nativo a pagina fica escondida de proposito
+        P.timers.push(setInterval(function () { if (vivo()) flushSave(false); }, 15000));
+        P.timers.push(setInterval(function () { if (vivo()) sendPlay(game.id, 30); P.lastSeen = Date.now(); }, 30000));
         P.lastSeen = Date.now();
         requestAnimationFrame(pollPads);
       })
@@ -526,6 +575,17 @@
         status((off ? (O.isOn(game.id) ? 'Sem internet e a cópia deste jogo no aparelho está incompleta. Quando a conexão voltar, desligue e ligue "Disponível offline" de novo.'
           : 'Sem internet. Este jogo não está guardado neste aparelho: quando a conexão voltar, ligue "Disponível offline" na página dele.') : 'Nao foi possivel abrir o jogo: ' + (e.message || e)) + '<br><br><button class="btn" id="pl-back">Voltar</button>'); var b = document.getElementById('pl-back'); if (b) b.onclick = function () { P.stop(false); }; });
   };
+  /* nativo: o jogo abre parado. Se ha estado salvo ao sair, a pergunta aparece ANTES de comecar (depois a pagina some). */
+  function natComeca(pergunta) {
+    var g = P.game, comeca = function () { if (!P.on || P.game !== g) return; status(''); P.applyFilter(); P.paused = true; P.setPaused(false); };
+    P.paused = true;
+    if (!pergunta) return comeca();
+    P.listStates().then(function (sl) { return !!sl.auto; }, function () { return false; }).then(function (tem) {
+      if (!P.on || P.game !== g) return;
+      if (!tem) return comeca();
+      status(''); offerResume(comeca);
+    });
+  }
   function kick() { // tenta liberar o audio e iniciar (o toque em "Jogar" vale como gesto do usuario)
     var w = win(); if (!w) return;
     try { var s = w.document.getElementById('p8_start_button'); if (s) s.click(); } catch (e) { /* ok */ }
@@ -539,6 +599,7 @@
     hideResume();
     P.timers.forEach(clearInterval); P.timers = [];
     return done.then(function () {
+      var cn = P.nat && win() && win().__pcCore; if (cn && cn.fecha) cn.fecha();
       if (g && secs > 3 && secs <= 600 && !skipSave) sendPlay(g.id, secs);
       P.on = false; P.game = null; Awake.stop(); P.applyFilter();
       var el = stage(); el.classList.remove('on');
@@ -548,7 +609,7 @@
       if (P.onExit) P.onExit();
     });
   };
-  P.restart = function () { P.muted = false; P.paused = false; flushSave(false).then(function () { var f = P.frame; if (f) { f.onload = function () { status(''); setTimeout(kick, 400); }; f.src = f.src; } }); };
+  P.restart = function () { P.muted = false; P.paused = false; flushSave(false).then(function () { var f = P.frame; if (f) { f.onload = function () { if (P.nat) return whenCoreReady(function () { natComeca(false); }); status(''); setTimeout(kick, 400); }; f.src = f.src; } }); };
   P.pause = function () { buzz(); tap(BTN.MENU); };
   P.toggleSound = function () {   // devolve true se ficou mudo (o menu Home mostra o estado)
     var w = win(); if (!w) return P.muted;
@@ -563,6 +624,7 @@
      e suspende o som; ao fechar, so volta o que NOS paramos. */
   P.setPaused = function (on) {
     var w = win(); on = !!on;
+    if (P.nat && P.saindo) return P.pausedOk;      // saindo pelo menu: o jogo nao volta a aparecer
     if (!w || P.paused === on) { P.paused = on; return P.pausedOk; }
     P.paused = on; P.pausedOk = false;
     try {
@@ -605,7 +667,7 @@
   P.listStates = function () { return P.api('/api/games/' + P.game.id + '/states?core=' + P.core).then(function (r) { return r.slots; }); };
   P.saveState = function (slot) {
     var c = coreApi(); if (!c) return Promise.reject(new Error('o jogo ainda nao comecou'));
-    var thumb = '', raw;
+    var thumb = '', raw; if (c.foto) c.foto();
     try { thumb = win().document.getElementById('canvas').toDataURL('image/png'); } catch (e) { /* ok */ }
     return Promise.resolve(c.saveState()).then(function (r) { raw = r; return gz(raw); }).then(function (z) {   // o emulador roda em outra linha: responde depois
       return P.api('/api/games/' + P.game.id + '/states/' + slot + '?core=' + P.core, { method: 'PUT', body: { data: b64enc(z || raw), gz: !!z, thumb: thumb } });
@@ -620,28 +682,30 @@
   };
   /* ao abrir: se houver estado automatico, oferece continuar de onde parou */
   function hideResume() { var r = document.querySelector('#player .resume'); if (r) r.remove(); }
-  function offerResume() {
+  function offerResume(comeca) {   // comeca (so no nativo): o jogo espera a resposta, sem prazo
     P.listStates().then(function (sl) {
-      if (!sl.auto || !P.on) return;
+      if (!sl.auto || !P.on) { if (comeca) comeca(); return; }
       hideResume();
-      var d = document.createElement('div'); d.className = 'resume glass glass-thick'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Continuar de onde parou');
+      var d = document.createElement('div'); d.className = 'resume glass glass-thick' + (comeca ? ' nat' : ''); d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Continuar de onde parou');
       d.innerHTML = (sl.auto.thumb ? '<img alt="" src="' + sl.auto.thumb + '">' : '') + '<div><b>Continuar de onde parou?</b><div class="small">Estado salvo ao sair em ' +
         new Date(sl.auto.at * 1000).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) + '</div></div>' +
-        '<button class="btn sm primary" data-rs="yes">Continuar</button><button class="btn sm" data-rs="no">Do começo</button>';
+        '<div class="rs-b"><button class="btn' + (comeca ? '' : ' sm') + ' primary" data-rs="yes">Continuar</button><button class="btn' + (comeca ? '' : ' sm') + '" data-rs="no">Do começo</button></div>';
       stage().appendChild(d);
       d.onclick = function (e) {
         var b = e.target.closest('[data-rs]'); if (!b) return;
         hideResume();
-        if (b.dataset.rs === 'yes') P.loadState('auto').then(function () { if (P.toast) P.toast('Continuando de onde parou.'); }).catch(function (x) { if (P.toast) P.toast(x.message); });
+        if (b.dataset.rs === 'yes') P.loadState('auto').then(function () { if (P.toast) P.toast('Continuando de onde parou.'); }).catch(function (x) { if (P.toast) P.toast(x.message); }).then(function () { if (comeca) comeca(); });
+        else if (comeca) comeca();
       };
-      setTimeout(hideResume, 12000);
-    }).catch(function () {});
+      if (!comeca) setTimeout(hideResume, 12000);
+      else { document.documentElement.classList.add('padnav'); d.querySelector('[data-rs=yes]').focus({ preventScroll: true }); }
+    }).catch(function () { if (comeca) comeca(); });
   }
 
   /* com o menu Home aberto o jogo nao deve receber o controle: os controles fisicos param de escrever e tudo e solto */
   P.blockPads = function (on) {
     P.padsBlocked = !!on;
-    if (on) { P.padBits = []; var w = win(); if (w && w.pico8_buttons) for (var i = 0; i < w.pico8_buttons.length; i++) w.pico8_buttons[i] = 0; P.written = []; P.touchBits = 0; }
+    if (on && !P.nat) { P.padBits = []; var w = win(); if (w && w.pico8_buttons) for (var i = 0; i < w.pico8_buttons.length; i++) w.pico8_buttons[i] = 0; P.written = []; P.touchBits = 0; }
     flushBits();
   };
   P.buzzTap = function () { buzz(); };
@@ -652,7 +716,7 @@
     var ok = false; try { ok = navigator.vibrate([+P.dev.hapticMs || 30, 120, 60, 120, 250]); } catch (e) { ok = false; }
     return ok ? 'aceitou' : 'recusou';
   };
-  P.swapPlayers = function () { P.dev.swapPlayers = !P.dev.swapPlayers; saveDev(P.dev); };
+  P.swapPlayers = function () { P.dev.swapPlayers = !P.dev.swapPlayers; saveDev(P.dev); var c = P.nat && coreApi(); if (c) c.teclas(); };
   /* ---------- toque como mouse (jogos com mouse no celular) ----------
      Uma camada transparente sobre a tela do jogo recebe o toque e escreve pico8_mouse = [x, y, botoes] no iframe
      (x, y de 0 a 127 na tela do PICO-8; botoes: 1 = esquerdo, 2 = direito). Tocar = clique; arrastar = segurando;
@@ -741,6 +805,7 @@
     var el = stage(); if (!window.PicoFilters) return;
     var got = window.PicoFilters.set(P.on ? P.dev.filter : 'none', el.querySelector('canvas.fx'), function (msg) { if (P.toast) P.toast(msg); });
     if (P.on && got !== P.dev.filter) { P.dev.filter = got; saveDev(P.dev); }
+    var c = P.on && P.nat && coreApi(); if (c) c.filtro();
   };
   /* Tela cheia: no app instalado entra sozinha no 1o toque (pedido do Igor), sem a barra do celular. O navegador so deixa
      entrar em tela cheia depois de um toque, por isso nao da para ser ja na abertura. Sair pelo botao "Tela cheia" do menu

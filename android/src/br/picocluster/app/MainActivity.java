@@ -5,7 +5,8 @@ package br.picocluster.app;
    - Tela cheia de verdade (sem barra do navegador nem do sistema), tela sempre acesa, musica sem precisar tocar antes.
    - Voltar do Android: fecha o que estiver aberto no PicoCluster (ficha, menu, jogo...); na tela inicial, sai.
    - Enviar cartuchos (escolher arquivo) e Baixar cartucho funcionam. Links de fora (Lexaloffle...) abrem no navegador.
-   Nada do PICO-8 vai no app: tudo vem do servidor. Sem bibliotecas: so o Android. */
+   - 2.0: na TV box o jogo roda no FAKE-08 nativo (JogoNativo.java + nativo/), sem o navegador no meio.
+   Nada do PICO-8 vai no app: tudo vem do servidor. */
 
 import android.app.Activity;
 import android.app.DownloadManager;
@@ -39,6 +40,7 @@ public class MainActivity extends Activity {
     static final String INICIO = "file:///android_asset/inicio.html";
     static final int ESCOLHER_ARQUIVO = 7;
     WebView web;
+    JogoNativo nativo;   // o jogo fora do navegador (TV box)
     SharedPreferences prefs;
     ValueCallback<Uri[]> arquivoCb;
     float[] borda = {0, 0, 0, 0};   // area do furo da camera/entalhe (topo, direita, baixo, esquerda), em px da pagina
@@ -54,7 +56,11 @@ public class MainActivity extends Activity {
         web.setBackgroundColor(Color.rgb(11, 13, 26));
         web.setVerticalScrollBarEnabled(false);              // sem barra de rolagem desenhada por cima
         web.setHorizontalScrollBarEnabled(false);
-        setContentView(web);
+        nativo = new JogoNativo(this, web, prefs);
+        android.widget.FrameLayout raiz = new android.widget.FrameLayout(this);
+        raiz.setBackgroundColor(Color.BLACK);
+        raiz.addView(nativo.jogo); raiz.addView(web);        // a pagina fica por cima; jogando no emulador nativo, ela some
+        setContentView(raiz);
         telaCheia();
         // a pagina precisa saber onde fica o furo da camera para nao por nada embaixo dele (--safe-t etc.)
         web.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
@@ -77,6 +83,7 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         web.addJavascriptInterface(new Ponte(), "PicoApp");
+        web.addJavascriptInterface(nativo.new Ponte(), "PicoNativo");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -163,6 +170,7 @@ public class MainActivity extends Activity {
        nao consome nada. Teclas do controle remoto (sem ser controle de jogo) nao passam por aqui. */
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (nativo != null && nativo.tecla(e)) return true;      // jogando no emulador nativo: a tecla e do jogo
         int fonte = e.getSource(), c = e.getKeyCode(), a = e.getAction();
         boolean doControle = KeyEvent.isGamepadButton(c) || (fonte & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
                 || (fonte & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
@@ -172,6 +180,8 @@ public class MainActivity extends Activity {
         }
         return super.dispatchKeyEvent(e);
     }
+
+    @Override public boolean dispatchGenericMotionEvent(android.view.MotionEvent e) { return nativo != null && nativo.eixos(e) || super.dispatchGenericMotionEvent(e); }
 
     /* Voltar: o PicoCluster fecha o que estiver aberto (window.__pcBack); se nao tinha nada, o app vai para o fundo */
     @Override
@@ -185,14 +195,15 @@ public class MainActivity extends Activity {
         });
     }
 
-    @Override protected void onPause() { super.onPause(); web.onPause(); CookieManager.getInstance().flush(); }
-    @Override protected void onResume() { super.onResume(); web.onResume(); telaCheia(); }
+    @Override protected void onPause() { super.onPause(); nativo.saiu(); web.onPause(); CookieManager.getInstance().flush(); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); nativo.voltou(); telaCheia(); }
+    @Override protected void onDestroy() { nativo.acabou(); super.onDestroy(); }
     @Override protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); web.saveState(o); }
 
     /* o que a pagina pode pedir ao app (window.PicoApp) */
     class Ponte {
         @JavascriptInterface public String endereco() { return prefs.getString("url", ""); }
-        @JavascriptInterface public String versao() { return "1.3"; }
+        @JavascriptInterface public String versao() { return "2.0"; }
         @JavascriptInterface public boolean tv() { return getPackageManager().hasSystemFeature("android.software.leanback"); }
         @JavascriptInterface public String insets() { return borda[0] + "," + borda[1] + "," + borda[2] + "," + borda[3]; }
         @JavascriptInterface public void salvar(String url) {
