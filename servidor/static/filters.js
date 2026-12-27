@@ -91,6 +91,7 @@
     'precision mediump float; varying vec2 uv; uniform sampler2D t; uniform sampler2D glow; uniform float k;',
     'void main(){ vec3 c = texture2D(t, (floor(uv * 128.0) + 0.5) / 128.0).rgb; vec3 g = texture2D(glow, uv).rgb;',
     '  gl_FragColor = vec4(1.0 - (1.0 - c) * (1.0 - g * k), 1.0); }'].join('\n');
+  var FS_COPIA = 'precision mediump float; varying vec2 uv; uniform sampler2D t; void main(){ gl_FragColor = vec4(texture2D(t, uv).rgb, 1.0); }';
   /* Suave HD: xBR nivel 2 (algoritmo do Hyllian, reescrito para WebGL 1). Para cada ponto da tela olha uma vizinhanca 5x5 do PICO-8,
      decide se ha uma borda diagonal (45, 30 ou 60 graus) em cada um dos 4 cantos do pixel e mistura com o vizinho ao longo dela,
      com a borda suavizada em ~1 pixel da tela. Feito direto na resolucao da tela (nao tem tamanho fixo como o Suave/EPX).
@@ -367,6 +368,22 @@
     if (F.mode !== 'none') { size(); F.raf = requestAnimationFrame(frame); }
     return F.mode;
   }
+  /* o mesmo filtro para o jogo nativo do app Android: a lista de passos com os shaders daqui (o motor compila igual: GLSL do WebGL 1).
+     Cada passo: [shader, "largura altura macio guarda-o-anterior anima" (0 0 = a tela), "sampler entrada ..." (-1 = o jogo, -2 = este
+     passo no quadro anterior, n = saida do passo n), "uniforme valores", ...]. lado = tamanho do jogo na tela, em pixels. */
+  function nativo(mode, lado) {
+    lado = Math.round(lado) || 720;
+    var grade = Math.min(0.3, Math.max(0.06, 128 / lado)), T = '0 0 0 0 0', still = document.documentElement.classList.contains('rm'), g;
+    if (mode === 'smooth') return [[FS_EPX, '256 256 0 0 0', 't -1', 'n 128'], [FS_EPX, '512 512 1 0 0', 't 0', 'n 256'], [FS_COPIA, T, 't 1']];
+    if (mode === 'crt') return [[FS_CRT, T, 't -1', 'res ' + lado + ' ' + lado]];
+    if (mode === 'lines') return [[FS_LINES, T, 't -1']];
+    if (mode === 'xbr') return [[FS_XBR, T, 't -1', 'delta ' + Math.max(0.04, Math.min(0.5, 64 / lado))]];
+    if (mode === 'ntsc') return [[FS_NTSC, '0 0 0 0 ' + (still ? 0 : 1), 't -1', 'anim ' + (still ? 0 : 1)]];
+    if (mode === 'lcd') return [[FS_GHOST, '128 128 0 1 0', 't -1 prev -2', 'keep 0.42'], [FS_LCD, T, 't 0', 'grid ' + grade]];
+    if (mode === 'gb') { g = gbTables(); return [[FS_GB, T, 't -1', 'pal ' + Array.prototype.join.call(g.pal, ' '), 'outc ' + Array.prototype.join.call(g.out, ' '), 'grid ' + grade * 0.8]]; }
+    if (mode === 'bloom') return [[FS_BRIGHT, '64 64 1 0 0', 't -1'], [FS_BLUR, '64 64 1 0 0', 't 0', 'dir ' + 1 / 64 + ' 0'], [FS_BLUR, '64 64 1 0 0', 't 1', 'dir 0 ' + 1 / 64], [FS_BLOOM, T, 't -1 glow 2', 'k 1.15']];
+    return [];
+  }
   addEventListener('resize', function () { if (F.mode !== 'none') size(); });
-  window.PicoFilters = { set: set, mode: function () { return F.mode; }, gbTones: function () { return gbTables().tone; }, gbPalette: function () { var t = gbTables(); return { pal: t.pal, out: t.out }; }, GB: GB };
+  window.PicoFilters = { nativo: nativo, set: set, mode: function () { return F.mode; }, gbTones: function () { return gbTables().tone; }, gbPalette: function () { var t = gbTables(); return { pal: t.pal, out: t.out }; }, GB: GB };
 })();

@@ -1220,3 +1220,30 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
   FAKE-08. Proximo passo: resposta do Igor + os numeros de Ajustes. Se o FAKE-08 ficar abaixo de ~80% de velocidade nos jogos dele,
   a saida e um emulador nativo dentro do APK.
 - Bloco 0f807a5 (1.12.3): instalador 24 OK; tarball conferido (TODOS OK).
+
+## 2026-12-27 - 1.13.0 e app Android 2.0: jogo no emulador NATIVO na TV
+- Pedido do Igor: "essa tv box roda jogos de PS1 perfeitamente"; o peso estava no navegador, nao na box. Quer APK proprio (NAO por o
+  PICO-8 dentro do RomM; o RomM TV serviu so de consulta), com o mesmo visual, temas etc., e saves e savestates sincronizados.
+- Desenho: a pagina continua sendo a tela toda (lobby, ficha, menu Home, temas). Ao jogar, o app roda o FAKE-08 nativo numa SurfaceView
+  embaixo da pagina e a pagina SOME (nao gasta nada). Menu Home: o jogo para, a pagina volta com a foto do jogo.
+  Arquivos: ver ESTRUTURA.md, "Emulador nativo na TV".
+- Savestate: pagina (wasm) <-> TV de 32 bits (armeabi-v7a) e' o MESMO formato, conferido nos dois sentidos. 64 bits tem outro formato:
+  por isso o celular (arm64) continua jogando pela pagina, como antes.
+- FAKE-08, vale tambem na pagina (remendos 8 a 14 em nucleos/patch_fake08.py):
+  - mais leve com imagem E som identicos (14 cartuchos de verdade + 12 sorteados): laco principal otimizado, som com tabelas e canal
+    calado pulado (o som custava mais que o jogo em varios), letras, figuras e mapa copiados direto. Celeste 0,26 -> 0,10 ms por quadro
+    no computador, petal_quest 0,38 -> 0,13, loop 0,35 -> 0,21, up_and_away 0,99 -> 0,67; catastrophe quase igual (o peso e' do proprio jogo).
+  - argumento fora do normal nao derruba mais (no app nativo fecharia o app): 620 cartuchos sorteados sob AddressSanitizer, nenhum erro de
+    memoria (antes: em 48 dos 60 primeiros). sspr/reload/print/sfx/poke no fim da memoria; sin(0.25) e cos(0) liam depois do fim da tabela.
+  - campo vazio com nome de funcao do PICO-8 devolvia a funcao (Slimeclimb quebrava); poke2/poke4 com varios valores e peek2/peek4 com
+    quantidade agora como no PICO-8; repeticao do btnp (0x5f5d) usava o valor errado.
+- Pagina: teclado do computador (setas, Z, X...) nao funcionava no FAKE-08 e no Retro8, so toque e controle. Agora joga, tambem jogador 2,
+  e depois do menu Home o teclado volta a ser do jogo. Na TV o OK do controle remoto = X.
+- "Continuar de onde parou?" ficava fora do centro em todos os aparelhos (a animacao apagava o transform): corrigido.
+- TV simulada (Android 12 de TV, x86; prova_tv.py) achou e corrigi: toque rapido do controle remoto se perdia entre dois quadros; o app
+  caia ao sair do jogo (memoria fixa ia para o delete); save nao carregava, mas so na versao x86 de teste (-malign-double): a de verdade foi
+  conferida com qemu-arm (sorteio.py PASTA save).
+- O que a TV simulada NAO prova: velocidade e som (o processador dela e' simulado) e a pagina dentro do WebView (o navegador de la nao abre;
+  a pagina rodou num Chromium ligado na ponte de verdade). Nada disso foi visto numa Mi Box: falta o Igor testar.
+- Testes: e2e 586 OK, 0 FALHA (parte nova `nativo`, 25); pytest 135 OK.
+- Possivel depois, nao pedido: PICO-8 oficial nativo na TV (pela versao de Raspberry Pi; nao verificado), Retro8 nativo.

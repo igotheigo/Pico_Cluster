@@ -152,6 +152,7 @@ def registrar(ctx):
         Caminho fixo para todos os jogos (o IndexedDB dos saves e o mesmo)."""
         need_user()
         gid, core = request.args.get("g", ""), request.args.get("core", "")
+        nat = request.args.get("nat") == "1"      # app Android na TV: quem roda o jogo e o app (static/nativo.js conversa com ele)
         game_row(gid)
         if core not in CORE_JS:
             abort(404, "Emulador desconhecido.")
@@ -161,7 +162,8 @@ def registrar(ctx):
                 ".pc-err{position:fixed;inset:0;display:grid;place-items:center;padding:1rem;text-align:center;color:#fff;font:600 15px system-ui;white-space:pre-line}</style>"
                 "</head><body><canvas id=\"canvas\" width=\"128\" height=\"128\"></canvas>"
                 "<script>window.pico8_buttons=[0,0,0,0,0,0,0,0];window.pico8_mouse=[0,0,0];</script>"
-                "<script src=\"/static/somfila.js\"></script><script src=\"/static/corehost.js\"></script></body></html>")   # o corehost.js carrega o nucleo (numa linha separada)
+                + ("<script src=\"/static/nativo.js\"></script></body></html>" if nat else
+                "<script src=\"/static/somfila.js\"></script><script src=\"/static/corehost.js\"></script></body></html>"))   # o corehost.js carrega o nucleo (numa linha separada)
         return Response(html, mimetype="text/html", headers={"Cache-Control": "no-store"})
 
     # ---------------- save state (so nos emuladores que tem: FAKE-08) ----------------

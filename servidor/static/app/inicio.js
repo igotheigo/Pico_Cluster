@@ -85,7 +85,16 @@
     addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () { /* ok: segue como site */ }); });
   }
   var pl = document.createElement('div'); pl.id = 'player'; pl.innerHTML = playerHtml(); document.body.appendChild(pl);
-  window.PicoPlayer.init(api, toast); window.PicoPlayer.wire(); window.PicoPlayer.applyDev();
+  window.PicoPlayer.init(api, toast);
+  window.PicoPlayer.natMenu = function () {   // o app pediu o menu Home (jogo nativo): abre com o foco em Continuar
+    if (PC.hmOpen()) return;
+    PC.openMenu(); document.documentElement.classList.add('padnav'); setTimeout(function () { PC.focusEl($('#player .hm-go')); }, 50);
+  };
+  window.PicoPlayer.wire(); window.PicoPlayer.applyDev();
+  setTimeout(function () {   // o app fechou sozinho no meio de um jogo nativo: esse jogo passa a abrir pela pagina (da para voltar na ficha)
+    var N = window.PicoPlayer.nativo, c = N.existe() && N.caiu(); if (!c) return;
+    N.escolhe(c, 'nativo'); toast('O emulador nativo fechou sozinho no último jogo. Nesta TV, esse jogo agora abre no PICO-8 oficial; para voltar, escolha FAKE-08 nativo na ficha dele.');
+  }, 1500);
   window.PicoMusic.init(api, $('#mplayer'));
   window.PicoMusic.onOpen(function (g) { if (S.user && !window.PicoPlayer.on) PC.go('#/jogo/' + g.id); });   // tocar no nome da musica abre o jogo
   applyPrefs();

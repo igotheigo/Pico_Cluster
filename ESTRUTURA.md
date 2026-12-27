@@ -98,3 +98,23 @@ a cada tecla do controle de jogo (player.js junta com a Gamepad API; mapas aceit
 mostra ao vivo o que chega. Versao mais nova do APK: `APP_ULTIMA` em ajustes.js. Controle remoto: setas/OK em
 `modo-tv.js` (so dentro do app).
 
+### Emulador nativo na TV (app 2.0)
+Na TV box (Android 8+, programa de 32 bits) o jogo roda no FAKE-08 compilado para o aparelho, fora do navegador. A pagina continua
+sendo a tela toda; jogando ela some, no menu Home volta com a foto do jogo parado. Por isso menu, temas, filtros, saves e save states
+sao os mesmos arquivos de sempre.
+
+| Onde | O que |
+|---|---|
+| `servidor/static/nativo.js` | entra no lugar do corehost.js (`/frame/core.html?nat=1`), mesma cara (`window.__pcCore`); leva e traz os saves |
+| `servidor/static/player.js` (P.nativo) | quando usar o nativo, escolha por TV (`pc.nat`, `pc.nat.jogos`), recados do app (`window.__pcNat`) |
+| `android/src/.../JogoNativo.java` | tela do jogo embaixo da pagina e a ponte `window.PicoNativo` (abre, anda, fecha, estado, volta, foto, arquivos...) |
+| `android/src/.../Teclas.java` | controle, controle remoto e teclado -> botoes do PICO-8, com os mapas de Ajustes > Controles fisicos |
+| `android/nativo/motor.c` | linha do jogo, imagem (os shaders do filters.js), som (AAudio, reserva que se ajusta) |
+| `android/nativo/nucleo.c` | abre o libfake08.so (libretro), saves e save states |
+| `nucleos/build_fake08_android.sh` | compila o FAKE-08 (mesmos remendos da pagina) e a `prova` (teste sem Android: qemu-arm) |
+| `nucleos/sorteio.py` | cartuchos sorteados para achar queda no emulador (com AddressSanitizer) |
+| `android/testes/prova_tv.py` | prova numa TV simulada: teclas, menu, saves e save states nos dois sentidos, filtros, Home, trocar de jogo |
+
+Save state: pagina e TV de 32 bits usam o MESMO formato. Programa de 64 bits usa outro; por isso o celular joga pela pagina e o APK leva
+o emulador so para armeabi-v7a. APK: `nucleos/build_fake08_android.sh`, `android/nativo/compila.sh`, depois `android/build.sh` com LIBS=...
+

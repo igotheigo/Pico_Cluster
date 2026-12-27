@@ -36,6 +36,10 @@ with navegador() as (pw, br):
         pf.evaluate("() => { document.querySelector('#player iframe').contentWindow.pico8_buttons[0] = 0; }"); pf.wait_for_timeout(120)
     x0 = ffr[0].evaluate(redx); hold(2, 900); x1 = ffr[0].evaluate(redx)   # 900 ms: o navegador de teste pode estar a 25 quadros/s
     check(x0 > 0 and x1 > x0 + 15, "FAKE-08: direcional move o quadrado (%s -> %s)" % (x0, x1))
+    pf.keyboard.down("ArrowLeft"); pf.wait_for_timeout(500); pf.keyboard.up("ArrowLeft"); pf.wait_for_timeout(120); xk = ffr[0].evaluate(redx)
+    check(xk < x1 - 5, "FAKE-08: as setas do teclado do computador tambem jogam (%s -> %s)" % (x1, xk))
+    menu_open(pf); menu_close(pf); pf.keyboard.down("ArrowRight"); pf.wait_for_timeout(300); pf.keyboard.up("ArrowRight"); pf.wait_for_timeout(120); x1 = ffr[0].evaluate(redx)
+    check(x1 > xk + 5, "depois do menu Home o teclado volta a ser do jogo (%s -> %s)" % (xk, x1))
     pf.screenshot(path=str(SHOTS / "41-fake08-jogando.png"))
     menu_open(pf)
     fa = ffr[0].evaluate("window.__pcCore.frames"); pf.wait_for_timeout(500); fb = ffr[0].evaluate("window.__pcCore.frames")

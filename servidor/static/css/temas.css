@@ -165,6 +165,7 @@ html[data-theme="1996"] #mplayer { background: #c0c0c0; box-shadow: var(--w-out)
 html[data-theme="1996"] ::-webkit-scrollbar { width: 16px; height: 16px; background: #dfdfdf linear-gradient(45deg, #c0c0c0 25%, transparent 25% 75%, #c0c0c0 75%) 0 0 / 2px 2px; }
 html[data-theme="1996"] ::-webkit-scrollbar-thumb { background: #c0c0c0; box-shadow: var(--w-out); }
 /* menu Home do jogo: janela cinza (os controles de toque ficam como estao) */
+html[data-theme="1996"] #player .resume, html[data-theme="1996"] #player .resume :is(img, .btn) { border-radius: 0; }
 html[data-theme="1996"] #player .homemenu { border-radius: 0; box-shadow: var(--w-out); border: 0; padding-top: 3px; }
 html[data-theme="1996"] #player .homemenu :is(*, *::before) { border-radius: 0; }
 html[data-theme="1996"] #player .homemenu .hm-grab { margin: 0 -13px 10px; height: 22px; background: var(--w-title); place-items: center start; padding: 0 6px; }
