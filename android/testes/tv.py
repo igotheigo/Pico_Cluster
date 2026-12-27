@@ -59,3 +59,23 @@ def entra(br):
 def abre(p, titulo):
     gid = p.evaluate("t => fetch('/api/games').then(r => r.json()).then(j => j.games.find(g => g.title.toLowerCase().indexOf(t) >= 0).id)", titulo.lower())
     p.goto(URL + "/#/jogo/" + gid); p.reload(); p.wait_for_selector("#sheet.on [data-play]"); p.wait_for_timeout(500); p.click("#sheet [data-play]"); return gid
+
+
+# cartucho de prova (vai na pasta de cartuchos do servidor de laboratorio, como guarda.p8): conta os toques e guarda a conta no save
+GUARDA = """pico-8 cartridge // http://www.pico-8.com
+version 41
+__lua__
+-- guarda
+-- by picocluster
+cartdata("pc_guarda_1")
+n=dget(0) t=0 ant=0
+function _update60()
+ t+=1
+ local b=btn() if b~=0 and ant==0 then n+=1 dset(0,n) end ant=b ult=b~=0 and b or ult
+end
+function _draw()
+ cls(n%16) rectfill(0,0,127,20,0) print("n="..n.." ult="..(ult or 0).." t="..flr(t/60),2,2,7)
+ for i=0,15 do rectfill(i*8,100,i*8+7,127,i) end
+ circ(64,60,20,7)
+end
+"""

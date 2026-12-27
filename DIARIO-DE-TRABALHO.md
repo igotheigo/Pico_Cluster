@@ -1242,7 +1242,7 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
 - "Continuar de onde parou?" ficava fora do centro em todos os aparelhos (a animacao apagava o transform): corrigido.
 - TV simulada (Android 12 de TV, x86; prova_tv.py) achou e corrigi: toque rapido do controle remoto se perdia entre dois quadros; o app
   caia ao sair do jogo (memoria fixa ia para o delete); save nao carregava, mas so na versao x86 de teste (-malign-double): a de verdade foi
-  conferida com qemu-arm (nucleos/prova_save.p8).
+  conferida com qemu-arm (sorteio.py PASTA save).
 - O que a TV simulada NAO prova: velocidade e som (o processador dela e' simulado) e a pagina dentro do WebView (o navegador de la nao abre;
   a pagina rodou num Chromium ligado na ponte de verdade). Nada disso foi visto numa Mi Box: falta o Igor testar.
 - Testes: e2e 586 OK, 0 FALHA (parte nova `nativo`, 25); pytest 135 OK.

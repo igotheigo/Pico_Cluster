@@ -1,5 +1,5 @@
 """Prova do app na TV simulada (Android 12 de TV, x86): python3 prova_tv.py [pasta das fotos]. Precisa do servidor de laboratorio (LAB) com
-o cartucho guarda.p8 (abaixo) e um jogo de verdade (celeste). A TV simulada e' lenta: aqui se confere o que acontece, nao a velocidade."""
+o cartucho guarda.p8 (GUARDA em tv.py) e um jogo de verdade (celeste). A TV simulada e' lenta: aqui se confere o que acontece, nao a velocidade."""
 import sys, os, re; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tv import *
 FOTOS = sys.argv[1] if len(sys.argv) > 1 else "/tmp/tvfotos"; os.makedirs(FOTOS, exist_ok=True); ruins = []

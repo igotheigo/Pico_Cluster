@@ -1,5 +1,6 @@
 """Cartuchos sorteados (sem nada do PICO-8 dentro) para achar queda no FAKE-08: chamam as funcoes com argumentos fora do normal.
-python3 sorteio.py PASTA DE ATE     -> PASTA/aN.p8; rodar cada um com a "prova" (prova_android.cpp) compilada com -fsanitize=address."""
+python3 sorteio.py PASTA DE ATE     -> PASTA/aN.p8; rodar cada um com a "prova" (prova_android.cpp) compilada com -fsanitize=address.
+python3 sorteio.py PASTA save       -> PASTA/save.p8: escreve ABERTO 0, 1, 2... a cada "PASTA=pasta_dos_saves prova roda" (o save voltou)."""
 import random, sys
 PASTA = sys.argv[1]
 API = """spr:nnnFFbb sspr:nnnnnnnnbb map:nnnnnnn mget:nn mset:nnn sget:nn sset:nnn pget:nn pset:nnn line:nnnnn rect:nnnnn rectfill:nnnnn circ:nnnn circfill:nnnn oval:nnnnn ovalfill:nnnnn
@@ -25,4 +26,12 @@ function _draw() if(rnd(9)<1) cls() pal() camera() clip()
 __gfx__
 0123456789abcdef
 """ % (seed, seed, corpo, corpo)
+SAVE = """pico-8 cartridge // http://www.pico-8.com
+version 41
+__lua__
+cartdata("pc_prova_save")
+n=dget(0) printh("ABERTO "..n) dset(0,n+1) dset(63,-1.5)
+function _draw() cls(n) end
+"""
+if sys.argv[2] == "save": open(PASTA + "/save.p8", "w").write(SAVE); sys.exit()
 for s in range(int(sys.argv[2]), int(sys.argv[3])): open(PASTA + '/a%d.p8' % s, 'w').write(cart(s))
