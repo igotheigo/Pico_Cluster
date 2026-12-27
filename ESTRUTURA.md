@@ -35,7 +35,7 @@ sozinho no Docker (`COPY pc ./pc`) e no instalador (`servidor/pc/*`).
   Partes: `principal` (primeiro acesso, biblioteca, jogo, saves entre aparelhos, usuarios, colecoes, temas), `controles`
   (celular em pe/deitado), `contas_tv` (curador, Modo TV, toque como mouse, iPhone), `loja`, `nucleos` (FAKE-08, Retro8),
   `offline`, `grande` (biblioteca com centenas de jogos: Mostrar mais, Filtros, Me surpreenda, favoritar, filtro de imagem com jogo lento; Admin > Cartuchos pequenos), `musica` (todas as musicas do cartucho, sorteio, repetir, pilula),
-  `motor` (emuladores em linha separada, som inteiro com o jogo lento, pausa, plano B, save state pesado). O que todas usam (subir
+  `motor` (emuladores em linha separada, som inteiro com o jogo lento, pausa, plano B, save state pesado), `nativo` (emulador nativo da TV, com o app de mentira de `app_falso.js`). O que todas usam (subir
   servidor, login, criar admin/usuario pela API) fica em `e2e_base.py`. Os cartuchos de teste sao minusculos: os testes rodam
   com `PICO_MIN_TOKENS=0` (tests/conftest.py, e2e_base, retrato) e so os testes do minimo ligam o minimo.
 
@@ -117,4 +117,3 @@ sao os mesmos arquivos de sempre.
 
 Save state: pagina e TV de 32 bits usam o MESMO formato. Programa de 64 bits usa outro; por isso o celular joga pela pagina e o APK leva
 o emulador so para armeabi-v7a. APK: `nucleos/build_fake08_android.sh`, `android/nativo/compila.sh`, depois `android/build.sh` com LIBS=...
-
