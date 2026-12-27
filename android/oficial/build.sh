@@ -36,7 +36,7 @@ set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
 set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
 T2
-  rm -rf "$B/SDL" "$B/s"; cp -r "$W/SDL" "$B/SDL"; python3 "$A/remenda_sdl.py" "$B/SDL"
+  rm -rf "$B/SDL" "$B/s"; cp -rL "$W/SDL" "$B/SDL"; python3 "$A/remenda_sdl.py" "$B/SDL"
   D=""; for o in STATIC TEST X11 WAYLAND KMSDRM RPI OPENGL OPENGLES VULKAN ALSA PULSEAUDIO OSS DISKAUDIO HIDAPI DBUS IBUS LIBUDEV JACK PIPEWIRE SNDIO ESD ARTS NAS FUSIONSOUND LIBSAMPLERATE; do D="$D -DSDL_$o=OFF"; done
   cmake -S "$B/SDL" -B "$B/s" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$B/t.cmake" -DCMAKE_BUILD_TYPE=Release -DSDL_UNIX_CONSOLE_BUILD=ON $D > "$B/s.log" 2>&1 || { grep -A6 Error "$B/s.log" | head -20; exit 1; }
   ninja -C "$B/s" > "$B/n.log" 2>&1 || { grep -E "error|undefined" "$B/n.log" | head; exit 1; }

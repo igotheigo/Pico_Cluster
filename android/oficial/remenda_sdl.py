@@ -56,7 +56,10 @@ static void SDLCALL PC_Atualiza(void *quem)
 {
     static const Uint8 qual[7] = {SDL_CONTROLLER_BUTTON_DPAD_LEFT, SDL_CONTROLLER_BUTTON_DPAD_RIGHT, SDL_CONTROLLER_BUTTON_DPAD_UP, SDL_CONTROLLER_BUTTON_DPAD_DOWN,
         SDL_CONTROLLER_BUTTON_A, SDL_CONTROLLER_BUTTON_B, SDL_CONTROLLER_BUTTON_START};
-    int i, n = (int)(intptr_t)quem; unsigned b = atomic_load(&pc_ponte()->botoes[n]); joystick_hwdata *h;
+    static unsigned segura[4], desde[4];      /* o toque vale ate o jogo desenhar duas vezes, mesmo que o dedo ja tenha saido */
+    int i, n = (int)(intptr_t)quem; Ponte *p = pc_ponte(); unsigned q = atomic_load(&p->quadro), novo = atomic_exchange(&p->novos[n], 0), b; joystick_hwdata *h;
+    if (novo) { segura[n] |= novo; desde[n] = q; } else if (segura[n] && q - desde[n] >= 2) segura[n] = 0;
+    b = atomic_load(&p->botoes[n]) | segura[n];
     for (h = g_VJoys; h; h = h->next) if (h->desc.userdata == quem) for (i = 0; i < 7; i++) h->buttons[qual[i]] = (b >> i) & 1;
 }
 static int VIRTUAL_JoystickInit(void)

@@ -6,8 +6,8 @@ ADB = os.path.expanduser("~/android-sdk/platform-tools/adb"); APP = "br.picoclus
 PONTE = """(function () { if (window !== window.top) return;
   window.PicoApp = { endereco: function () { return 'x'; }, versao: function () { return '2.0'; }, salvar: function () {}, trocar: function () {}, insets: function () { return '0,0,0,0'; }, tv: function () { return true; } };
   function chama(m, a) { var x = new XMLHttpRequest(); x.open('POST', 'http://127.0.0.1:9777/' + m, false); x.send(JSON.stringify(a)); return x.responseText; }
-  window.PicoNativo = {}; ['info', 'abre', 'fecha', 'calar', 'estado', 'volta', 'foto', 'arquivos', 'teclas', 'filtro', 'contas', 'aviso', 'anda'].forEach(function (m) {
-    window.PicoNativo[m] = function () { var r = chama(m, Array.prototype.slice.call(arguments)); (window.__log = window.__log || []).push(m + ':' + String(r).length); return m === 'volta' ? r === 'true' : r; }; });
+  window.PicoNativo = {}; ['info', 'abre', 'fecha', 'oficialTem', 'oficialBaixa', 'oficialEstado', 'encerra', 'calar', 'estado', 'volta', 'foto', 'arquivos', 'teclas', 'filtro', 'contas', 'aviso', 'anda'].forEach(function (m) {
+    window.PicoNativo[m] = function () { var r = chama(m, Array.prototype.slice.call(arguments)); (window.__log = window.__log || []).push(m + ':' + String(r).length); return m === 'volta' || m === 'oficialTem' ? r === 'true' : r; }; });
 })();"""
 
 
@@ -42,8 +42,8 @@ def contas():
     return json.loads(ponte("contas"))
 
 
-def recomeca():
-    adb("shell", "am", "force-stop", APP); adb("logcat", "-c"); adb("shell", "am", "start", "-W", "-n", APP + "/.TesteActivity")
+def recomeca(*extras):
+    adb("shell", "am", "force-stop", APP); adb("logcat", "-c"); adb("shell", "am", "start", "-W", "-n", APP + "/.TesteActivity", *extras)
     for _ in range(60):
         try:
             return ponte("info")

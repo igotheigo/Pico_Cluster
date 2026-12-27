@@ -15,7 +15,8 @@ typedef struct {
     atomic_uint quadro;                                 /* quantas imagens ja vieram; a ultima esta em img[quadro % PONTE_IMGS] */
     atomic_uint botoes[4];                              /* bits do PICO-8: 1 esq, 2 dir, 4 cima, 8 baixo, 16 O, 32 X, 64 Start */
     atomic_uint poe, tira; atomic_int taxa;
-    uint32_t sobra[5];
+    atomic_uint novos[4];                               /* botoes que desceram e o PICO-8 ainda nao viu: toque rapido nao se perde */
+    uint32_t sobra;
     uint16_t img[PONTE_IMGS][PONTE_L * PONTE_L];        /* RGB 565 */
     int16_t som[PONTE_SOM];
 } Ponte;

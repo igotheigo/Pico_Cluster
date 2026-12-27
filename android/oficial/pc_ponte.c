@@ -20,13 +20,13 @@ Ponte *pc_ponte(void) {
 Uint64 pc_desconto(void) { return desconto; }        /* tempo (ns) em que o jogo ficou parado: para o PICO-8 ele nao passou */
 /* o app parou de bater o pulso (menu Home, outro app na frente): fica aqui ate ele voltar. O app morreu: sai junto */
 void pc_congela(void) {
-    uint32_t p; Uint64 t, desde;
+    uint32_t p; Uint64 t, desde; int voltas = 0;
     if (!pc_ponte()) return;
     p = atomic_load(&P->pulso); t = agora();
     if (p != visto) { visto = p; visto_em = t; return; }
     if (t - visto_em < 150000000u || atomic_load(&P->sair)) return;
     for (desde = visto_em;;) {
-        struct timespec d = {0, 8000000};
+        struct timespec d = {0, ++voltas < 40 ? 8000000 : 40000000};      /* parado ha tempo: olha 25 vezes por segundo, quase de graca */
         nanosleep(&d, NULL);
         if (getppid() != pai) _exit(0);
         if (atomic_load(&P->sair) || atomic_load(&P->pulso) != visto) break;
@@ -42,7 +42,8 @@ void pc_imagem(const Uint32 *px, int passo, int w, int h) {
 }
 /* espera haver lugar; devolve 0 se o PICO-8 esta saindo */
 int pc_som_espera(void) {
-    while (P && atomic_load(&P->poe) - atomic_load(&P->tira) >= PONTE_PRONTO) { struct timespec d = {0, 3000000}; if (atomic_load(&P->sair)) return 0; if (getppid() != pai) _exit(0); nanosleep(&d, NULL); }
+    int voltas = 0;
+    while (P && atomic_load(&P->poe) - atomic_load(&P->tira) >= PONTE_PRONTO) { struct timespec d = {0, ++voltas < 100 ? 3000000 : 40000000}; if (atomic_load(&P->sair)) return 0; if (getppid() != pai) _exit(0); nanosleep(&d, NULL); }
     return 1;
 }
 void pc_som(const Sint16 *a, int n) {

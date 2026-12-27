@@ -102,7 +102,7 @@ FORA void retro_run(void) {
     static const unsigned char id[7] = {RETRO_DEVICE_ID_JOYPAD_LEFT, RETRO_DEVICE_ID_JOYPAD_RIGHT, RETRO_DEVICE_ID_JOYPAD_UP, RETRO_DEVICE_ID_JOYPAD_DOWN, RETRO_DEVICE_ID_JOYPAD_B, RETRO_DEVICE_ID_JOYPAD_A, RETRO_DEVICE_ID_JOYPAD_START};
     unsigned p, i, b, q; static uint16_t img[PONTE_L * PONTE_L];
     if (!P) return;
-    poll_(); for (p = 0; p < 4; p++) { b = 0; for (i = 0; i < 7; i++) if (tecla(p, RETRO_DEVICE_JOYPAD, 0, id[i])) b |= 1u << i; atomic_store(&P->botoes[p], b); }
+    poll_(); for (p = 0; p < 4; p++) { b = 0; for (i = 0; i < 7; i++) if (tecla(p, RETRO_DEVICE_JOYPAD, 0, id[i])) b |= 1u << i; atomic_fetch_or(&P->novos[p], b & ~atomic_exchange(&P->botoes[p], b)); }
     atomic_fetch_add(&P->pulso, 1);
     q = atomic_load(&P->quadro);
     if (q != visto) { visto = q; memcpy(img, P->img[q % PONTE_IMGS], sizeof img); video(img, PONTE_L, PONTE_L, PONTE_L * 2); }
