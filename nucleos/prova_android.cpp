@@ -27,7 +27,9 @@ int main(int n, char **v) {
     if (n < 4) return 2; std::string m = v[1]; auto b = le(v[2]); size_t t = b.size(); b.push_back(0);
     retro_set_environment(env); retro_set_video_refresh(video); retro_set_audio_sample(som1); retro_set_audio_sample_batch(som); retro_set_input_poll(poll); retro_set_input_state(tecla);
     retro_init(); retro_game_info g{}; g.path = v[2]; g.data = b.data(); g.size = t; if (!retro_load_game(&g)) { puts("recusou"); return 1; } pc_som_separado(1);
-    if (m == "roda") { conta = true; clock_t a = clock(); roda(atoi(v[3])); pc_flush_cartdata(); printf("imagem %u som %u  %.3f ms/quadro\n", h, hs, 1000.0 * (clock() - a) / CLOCKS_PER_SEC / atoi(v[3])); return 0; }
+    if (m == "roda") { conta = true; clock_t a = clock(); roda(atoi(v[3])); pc_flush_cartdata(); printf("imagem %u som %u  %.3f ms/quadro\n", h, hs, 1000.0 * (clock() - a) / CLOCKS_PER_SEC / atoi(v[3]));
+        for (int k = 0; k < 2; k++) { retro_unload_game(); retro_deinit(); if (k) break; retro_init(); retro_load_game(&g); fr = 0; roda(60); }     // fechar e abrir de novo, como o app faz
+        return 0; }
     if (m == "salva") { roda(atoi(v[3])); std::vector<char> e(retro_serialize_size()); if (!retro_serialize(e.data(), e.size())) { puts("nao salvou"); return 1; } FILE *f = fopen(v[4], "wb"); fwrite(e.data(), 1, e.size(), f); fclose(f); }
     else { roda(5); auto e = le(v[3]); if (!retro_unserialize(e.data(), e.size())) { puts("nao carregou"); return 1; } }
     fr = 0; conta = true; roda(120); printf("depois: imagem %u\n", h); return 0;

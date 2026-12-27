@@ -49,7 +49,9 @@ with sync_playwright() as pw:
     # --- abre, teclas, menu
     gid = p.evaluate("fetch('/api/games').then(r => r.json()).then(j => j.games.find(g => /guarda/i.test(g.title)).id)")
     [p.evaluate("u => fetch(u, {method: 'DELETE', headers: {'X-PC': '1'}}).then(r => r.status)", "/api/games/%s/%s" % (gid, x)) for x in ["states/auto?core=fake08", "states/1?core=fake08", "states/2?core=fake08"]]
+    antes = [int(__import__("base64").b64decode(f["b64"])[:4], 16) for f in api(p, "GET", "/api/games/%s/save" % gid).get("files", []) if f["path"].endswith("pc_guarda_1.p8d.txt")]
     abre(p, "guarda"); check(jogando(p), "abre no nativo (%s)" % contas()); time.sleep(3); n0 = n_da_tela("1-jogo")
+    check(n0 == (antes or [0])[0] % 16, "o save que estava na conta chega ao jogo (%s = %s)" % (n0, antes))
     im = tela(FOTOS + "/1-jogo.png"); faixa = [cor(im, 280 + 22 + i * 45, 640) for i in range(16)]
     check(faixa == list(range(16)), "as 16 cores certas e no lugar (%s)" % faixa); check(im.getpixel((100, 300)) == (0, 0, 0), "lados pretos, a pagina sumiu")
     for k, nome in [("KEYCODE_DPAD_LEFT", "esquerda"), ("KEYCODE_DPAD_CENTER", "OK"), ("KEYCODE_Z", "Z")]:
@@ -80,7 +82,7 @@ with sync_playwright() as pw:
     if w.locator("#player .resume [data-rs=no]").count():
         w.click("#player .resume [data-rs=no]")
     w.wait_for_timeout(1500); check(fundo_da_foto(w) == n1, "computador: o save feito na TV vale (n=%s)" % fundo_da_foto(w))
-    quadro = [x for x in w.frames if "/frame/core.html" in x.url][0]; quadro.evaluate("window.focus()"); w.keyboard.press("ArrowLeft", delay=120); w.wait_for_timeout(400); w.keyboard.press("ArrowLeft", delay=120); w.wait_for_timeout(600); nw = fundo_da_foto(w); check(nw == (n1 + 2) % 16, "computador: joga mais (n=%s)" % nw)
+    w.locator("#player iframe").focus(); w.wait_for_timeout(200); w.keyboard.press("ArrowLeft", delay=120); w.wait_for_timeout(400); w.keyboard.press("ArrowLeft", delay=120); w.wait_for_timeout(600); nw = fundo_da_foto(w); check(nw == (n1 + 2) % 16, "computador: joga mais (n=%s)" % nw)
     r = w.evaluate("PicoPlayer.loadState ? PicoPlayer.loadState('1') : null"); w.wait_for_timeout(1500); check(fundo_da_foto(w) == n1, "computador: savestate feito na TV abre (%s)" % fundo_da_foto(w))
     w.keyboard.press("ArrowLeft", delay=120); w.wait_for_timeout(300); [(w.keyboard.press("ArrowRight", delay=120), w.wait_for_timeout(300)) for _ in range(3)]; nw = fundo_da_foto(w)
     w.evaluate("PicoPlayer.saveState('2')"); w.wait_for_timeout(2500); check("2" in api(w, "GET", "/api/games/%s/states?core=fake08" % gid)["slots"], "computador: salva no espaco 2 (n=%s)" % nw); cx.close()

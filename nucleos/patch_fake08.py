@@ -300,6 +300,9 @@ sub("platform/libretro/libretro.cpp", "	_memory = new PicoRam();\n", """	alignas
 	memset(pcFolga, 0, sizeof(pcFolga));
 	_memory = new (pcFolga + 0x10000) PicoRam();
 """)
+sub("source/vm.cpp", """        if (_memory != nullptr) {
+            delete _memory;
+        }""", """        // a memoria agora e' fixa (libretro.cpp): nao e' do new, nao pode ir para o delete""")
 sub("platform/libretro/libretro.cpp", "#include \"../../source/Audio.h\"\n", "#include \"../../source/Audio.h\"\n#include <new>\n#include <cstring>\n")
 #     sspr com origem fora da folha de figuras: ponto vazio, como ja era do lado direito e embaixo;
 sub("source/graphics.cpp", "			if (sprY > 127) {", "			if (sprY > 127 || sprY < 0) {", 2)
