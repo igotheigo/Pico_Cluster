@@ -121,8 +121,11 @@ with navegador() as (pw, br):
     check(tx[:2] == ["FAKE-08 nativo", "PICO-8 0.2.6b nativo"] and "PICO-8 0.2.5g" in tx and b.first.get_attribute("aria-pressed") == "true", "ficha: a versao de ARM aparece como nativa; o padrao continua o FAKE-08 (%s)" % tx)
     p.click("#sheet [data-core=nativo]"); p.wait_for_timeout(300)
     check("oficial, direto na TV" in p.inner_text("#sheet") and p.evaluate("PicoPlayer.nativo.core('%s')" % GID) == "nativo", "escolher o PICO-8 nativo: explica que esta em teste e que a TV baixa da VM")
+    vaza = p.evaluate("Array.from(document.querySelectorAll('#sheet [data-coreseg] button')).filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.innerText)"); check(not vaza, "nomes dos emuladores cabem nos botoes %s" % vaza)
     p.screenshot(path=str(SHOTS / "of-ficha.png")); joga(p)
     check(espera(p, "/Baixando o PICO-8 0.2.6b para esta TV .*%/.test(document.querySelector('#player').innerText)", 8), "1a vez: mostra que esta baixando, com a porcentagem"); p.screenshot(path=str(SHOTS / "of-baixando.png"))
+    cab = p.evaluate("[document.querySelector('#toast').offsetHeight, document.querySelector('#toast').getBoundingClientRect().top]")
+    check(cab[0] < 80 and cab[1] < 60, "o aviso no jogo fica pequeno, em cima (altura %s, topo %s)" % tuple(cab))
     check(jogando(p) and p.evaluate("PicoPlayer.nat && PicoPlayer.core") == "pico8" and p.evaluate("__nat.oficial") == "0.2.6b", "depois de baixar, o jogo abre no oficial")
     ped = p.evaluate("__nat.pedido"); import hashlib as _h
     check([a["nome"] for a in ped["arquivos"]] == ["pico8", "pico8.dat"] and ped["arquivos"][0]["sha256"] == _h.sha256(b"ARM" * 5000).hexdigest(), "o app recebe a lista com tamanho e sha256")
