@@ -1272,3 +1272,6 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
 - e2e: 603 OK, 0 FALHA (`nativo` agora com 42). A parte `principal` parou uma vez no meio por tempo (o botao "nome automatico" do teste nao
   apareceu em 30 s) e passou inteira nas 3 vezes seguintes; nao mexi nessa tela. pytest 136 OK.
 - As copias do PICO-8 usadas aqui ficam fora do repositorio; nada foi para o GitHub.
+- Bloco 160bb67 (1.14.0): instalador 24 OK; tarball conferido (67 arquivos, TODOS OK). APK 2.1 (versionCode 6), mesma chave das outras.
+- Proximo passo: o Igor cola o bloco, instala o app 2.1 na TV, escolhe "PICO-8 0.2.6b nativo" na ficha de um jogo e conta se abriu. Se abrir pela
+  pagina, o aviso traz o motivo (codigo). A linha de Ajustes > App Android > Som dos jogos diz imagens por segundo e processador.
