@@ -293,6 +293,60 @@ sub("source/graphics.cpp", """	for (int y = 0; y < celh; y++) {
 			const int tx = sx + x * 8 - ds.camera_x;
 			if (tx >= ds.clip_xe || tx + 8 <= ds.clip_xb) continue;
 			uint8_t cell = mget(celx + x, cely + y);""")
+# 13) jogo com argumento fora do normal nao pode derrubar o emulador (no navegador a pagina se protege; no app nativo o app fecharia).
+#     Achados com AddressSanitizer e cartuchos sorteados (nucleos/sorteio.py):
+#     a memoria do PICO-8 ganha uma folga de 64 KB antes e depois (poke no ultimo endereco, tela apontada para o fim...);
+sub("platform/libretro/libretro.cpp", "	_memory = new PicoRam();\n", """	alignas(16) static uint8_t pcFolga[0x10000 * 3 + 64];      // zeros | PicoRam | zeros
+	memset(pcFolga, 0, sizeof(pcFolga));
+	_memory = new (pcFolga + 0x10000) PicoRam();
+""")
+sub("platform/libretro/libretro.cpp", "#include \"../../source/Audio.h\"\n", "#include \"../../source/Audio.h\"\n#include <new>\n#include <cstring>\n")
+#     sspr com origem fora da folha de figuras: ponto vazio, como ja era do lado direito e embaixo;
+sub("source/graphics.cpp", "			if (sprY > 127) {", "			if (sprY > 127 || sprY < 0) {", 2)
+sub("source/graphics.cpp", "					if (shiftedPixIndex > 127) {", "					if (shiftedPixIndex > 127 || shiftedPixIndex < 0) {", 4)
+#     sin(0.25), cos(0) e vizinhos liam UM valor depois do fim da tabela (o certo ali e' 0: seno exato de 1);
+sub("libs/z8lua/lpico8lib.c", "lua_Number::frombits((a >> 2 << 4) + sintable[a >> 2])", "lua_Number::frombits((a >> 2 << 4) + ((a >> 2) < 4096 ? sintable[a >> 2] : 0))")
+#     sfx em canal que nao existe;
+sub("source/Audio.cpp", "channel < -2 || channel > 4 ||", "channel < -2 || channel > 3 ||")
+#     reload alem do fim do cartucho;
+sub("source/vm.cpp", "    memcpy(&_memory->data[destaddr], &cart->CartRom.data[sourceaddr], len);\n", """    if (sourceaddr < 0 || sourceaddr >= (int)sizeof(CartRomData)) return;
+    if (len > (int)sizeof(CartRomData) - sourceaddr) len = (int)sizeof(CartRomData) - sourceaddr;
+    if (destaddr < 0 || destaddr >= (int)sizeof(PicoRam)) return;
+    if (len > (int)sizeof(PicoRam) - destaddr) len = (int)sizeof(PicoRam) - destaddr;
+    memcpy(&_memory->data[destaddr], &cart->CartRom.data[sourceaddr], len);
+""")
+#     print: codigo de controle cortado no fim do texto, texto de musica (\\a) com mais de 32 letras (passava por cima de outras variaveis),
+#     tabulacao de tamanho zero, e rolar a tela apagando memoria depois dela.
+sub("source/printHelper.cpp", "    int length = str.length();\n", "    int length = str.length();\n    str.append(40, '\\0');      // os codigos de controle leem as letras seguintes sem conferir se o texto acabou\n")
+sub("source/printHelper.cpp", "audioStrBytes[audioStrIdx++] = nextChar;", "audioStrBytes[audioStrIdx++ & 31] = nextChar;")
+sub("source/printHelper.cpp", "while (x % (tabStopWidth*4) > 0) {", "while (tabStopWidth > 0 && x % (tabStopWidth*4) > 0) {")
+sub("source/printHelper.cpp", "for(size_t i = 0; i < size; i++) {", "for(size_t i = 0; i < size && i < binStr.size() && addr + i < 0x10000; i++) {", 2)
+sub("source/printHelper.cpp", "                int size = length - n;\n", "                int size = std::max(0, length - (int)n);\n")
+sub("source/printHelper.cpp", "            startY * 64);", "            std::min(startY, 7) * 64);", 2)
+sub("source/printHelper.cpp", "#include <string>\n", "#include <string>\n#include <algorithm>\n")
+#     btnp com o intervalo de repeticao trocado pelo atraso (poke(0x5f5d, n) sozinho dividia por zero).
+sub("source/Input.cpp", """        ? 4 
+        : _memory->hwState.btnpRepeatDelay;""", """        ? 4 
+        : _memory->hwState.btnpRepeatInterval;""")
+# 14) poke2/poke4 com varios valores gravavam um por cima do outro (andavam 1 byte por valor, nao 2 ou 4); peek2/peek4 ignoravam
+#     a quantidade (peek4(e, 8) devolvia so o primeiro). Como no PICO-8.
+sub("source/picoluaapi.cpp", "_vmForLuaApi->vm_poke2(dest + i, (int16_t)val);", "_vmForLuaApi->vm_poke2(dest + i * 2, (int16_t)val);")
+sub("source/picoluaapi.cpp", "_vmForLuaApi->vm_poke4(dest + i, val);", "_vmForLuaApi->vm_poke4(dest + i * 4, val);")
+for tam, tipo, poe in ((2, "int16_t", "integer"), (4, "fix32", "number")):
+    sub("source/picoluaapi.cpp", """    %s val = _vmForLuaApi->vm_peek%d(addr);
+
+    lua_push%s(L, val);
+
+    return 1;""" % (tipo, tam, poe), """    int quantos = lua_gettop(L) > 1 ? (int)lua_tonumber(L, 2) : 1;
+    if (quantos < 1) quantos = 1;
+    if (quantos > 8192) quantos = 8192;
+    lua_checkstack(L, quantos);
+    for (int i = 0; i < quantos; i++) {
+        %s val = _vmForLuaApi->vm_peek%d(addr + i * %d);
+        lua_push%s(L, val);
+    }
+
+    return quantos;""" % (tipo, tam, tam, poe))
 # 5) carregar estado: a limpeza de memoria do Lua (GC) rodava no meio e apagava funcoes que ainda estavam sendo montadas
 #    (heap-use-after-free em eris.c u_proto, visto com AddressSanitizer): travava ou derrubava a pagina, ao acaso. Fica parada ali.
 sub("source/vm.cpp", """void Vm::deserializeLuaState(const char* src, size_t len) {
