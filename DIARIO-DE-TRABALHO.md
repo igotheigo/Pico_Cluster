@@ -1246,4 +1246,7 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
 - O que a TV simulada NAO prova: velocidade e som (o processador dela e' simulado) e a pagina dentro do WebView (o navegador de la nao abre;
   a pagina rodou num Chromium ligado na ponte de verdade). Nada disso foi visto numa Mi Box: falta o Igor testar.
 - Testes: e2e 586 OK, 0 FALHA (parte nova `nativo`, 25); pytest 135 OK.
+- Sinal bom: o RomM TV usa o mesmo jeito de motor nativo e o Igor disse em 26/12 que os jogos rodam "perfeitamente" na box dele.
+- Bloco b662d3a (1.13.0): instalador 24 OK; tarball conferido (67 arquivos, TODOS OK). APK 2.0 (versionCode 5), mesma chave das outras.
+- Proximo passo: o Igor cola o bloco, instala o app 2.0 na TV e manda a linha de Ajustes > App Android > Som dos jogos.
 - Possivel depois, nao pedido: PICO-8 oficial nativo na TV (pela versao de Raspberry Pi; nao verificado), Retro8 nativo.
