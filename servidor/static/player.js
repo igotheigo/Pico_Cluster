@@ -179,23 +179,37 @@
     existe: function () { return !!natInfo().ok; },
     ligado: function () { return !!natInfo().ok && localStorage.getItem('pc.nat') !== 'off'; },
     liga: function (on) { try { localStorage.setItem('pc.nat', on ? 'on' : 'off'); } catch (e) { /* ok */ } },
+    /* o PICO-8 oficial de ARM (como o do PocketCHIP) roda no app; devolve a versao, ou '' se este emulador abre pela pagina */
+    oficial: function (core) { return core && natInfo().ok && natInfo().oficial && !NAT.ruim && P.p8arm && P.p8arm[core] || ''; },
     core: function (id) { return natJogos()[id] || 'fake08'; },               // o emulador deste jogo nesta TV
     escolhe: function (id, core) { natJogos(id, core === 'fake08' ? '' : core); },
     caiu: function () { var c = natInfo().caiu || ''; natInfo().caiu = ''; return c; }
   };
   P.natFalhou = function (msg) {   // o app nao conseguiu: abre pela pagina, como antes
     if (!P.on || !P.nat) return;
+    if (P.oficial) {      // o oficial nao abriu aqui: ate fechar o app, ele abre pela pagina
+      NAT.ruim = msg; var jogo = P.game, volta = P.onExit; if (window.PicoNativo) window.PicoNativo.fecha();
+      if (P.toast) P.toast('O PICO-8 nativo não abriu (' + msg + '); abrindo pela página.');
+      return P.stop(true).then(function () { P.start(jogo, volta); });
+    }
     P.nat = false; P.frame.src = '/frame/core.html?core=' + encodeURIComponent(P.core) + '&g=' + encodeURIComponent(P.game.id);
     requestAnimationFrame(pollPads); if (P.toast) P.toast('O emulador nativo não abriu este jogo (' + msg + '); abrindo pela página.');
   };
   /* recados do app: 'menu' = apertou o atalho ou Voltar no jogo; 'saiu' = foi para outro app (Home da TV) */
-  window.__pcNat = function (ev) {
+  window.__pcNat = function (ev, codigo, viu, queixa) {
     if (!P.on || !P.nat) return;
+    if (ev === 'acabou') {      // o PICO-8 oficial fechou: por conta propria (1000, "SHUTDOWN" no menu dele) ou caiu
+      if (codigo !== 1000 && !viu) return P.natFalhou('código ' + codigo + (queixa ? ': ' + String(queixa).slice(-160) : ''));
+      P.saindo = true; P.paused = true;
+      return P.stop(false).then(function () { if (codigo !== 1000) P.toast('O PICO-8 nativo fechou sozinho (código ' + codigo + '). O save do jogo foi guardado.'); });
+    }
     var c = coreApi(); if (c) c.parou();
     window.__navEspera = true;      // o botao que abriu o menu ainda esta apertado: so vale depois de solto
     if (P.natMenu) P.natMenu();
-    if (ev === 'saiu') P.saveState('auto').catch(function () {}).then(function () { return flushSave(false); });
+    if (ev === 'saiu') (P.hasStates() ? P.saveState('auto') : Promise.resolve()).catch(function () {}).then(function () { return flushSave(false); });
   };
+
+  P.diz = function (t) { status(t, true); };      // nativo.js: "Baixando o PICO-8..."
 
   P.applyDev = function () {
     var d = P.dev, el = document.getElementById('player');
@@ -529,13 +543,14 @@
     P.setMouse(touch && (game.tags || []).indexOf('mouse') >= 0);   // liga sozinho em jogo de mouse no celular
     P.applyDev();
     var coreTv = P.nativo.ligado() ? P.nativo.core(game.id) : null;       // TV com o app 2.0: vale a escolha desta TV
-    P.nat = coreTv === 'fake08';
+    var ofi = P.nativo.oficial(coreTv);                                    // versao de ARM do PICO-8 oficial: roda no app
+    P.nat = coreTv === 'fake08' || !!ofi; P.oficial = ofi;
     if (!P.nat) Awake.start();
     status('Preparando o jogo…', true);
     var base = '/api/games/' + game.id;
     // emulador escolhido para este jogo: '' = PICO-8 nativo (exportado); 'fake08' = nucleo aberto em WebAssembly (sem exportar)
     var gc = coreTv || game.core;
-    P.core = gc && gc !== 'nativo' && gc.indexOf('p8-') !== 0 ? gc : '';   // p8-<versao> = PICO-8 oficial (outra versao)
+    P.core = ofi ? 'pico8' : gc && gc !== 'nativo' && gc.indexOf('p8-') !== 0 ? gc : '';   // p8-<versao> = PICO-8 oficial (outra versao)
     var O = window.PicoOffline, pend0 = O && O.pendingSave(game.id);
     P.offWarned = false;
     P.leve = !P.core && naTV() && !(O && O.isOn(game.id)) && !semLeve(game.id);
@@ -580,7 +595,7 @@
     var g = P.game, comeca = function () { if (!P.on || P.game !== g) return; status(''); P.applyFilter(); P.paused = true; P.setPaused(false); };
     P.paused = true;
     if (!pergunta) return comeca();
-    P.listStates().then(function (sl) { return !!sl.auto; }, function () { return false; }).then(function (tem) {
+    (P.hasStates() ? P.listStates() : Promise.resolve({})).then(function (sl) { return !!sl.auto; }, function () { return false; }).then(function (tem) {
       if (!P.on || P.game !== g) return;
       if (!tem) return comeca();
       status(''); offerResume(comeca);
@@ -594,8 +609,8 @@
   }
   P.stop = function (skipSave) {
     var secs = Math.round((Date.now() - P.lastSeen) / 1000);
-    var g = P.game, auto = !skipSave && coreApi() ? P.saveState('auto').catch(function () {}) : Promise.resolve();   // save state automatico ao sair
-    var done = skipSave ? Promise.resolve() : auto.then(function () { return flushSave(false); });
+    var g = P.game, auto = !skipSave && coreApi() && P.hasStates() ? P.saveState('auto').catch(function () {}) : Promise.resolve();   // save state automatico ao sair
+    var done = skipSave ? Promise.resolve() : auto.then(function () { var c = P.nat && coreApi(); if (c && c.encerra) c.encerra(); return flushSave(false); });      // oficial: so termina de gravar o save ao fechar
     hideResume();
     P.timers.forEach(clearInterval); P.timers = [];
     return done.then(function () {
@@ -657,7 +672,7 @@
     return new Response(new Blob([u8]).stream().pipeThrough(cs)).arrayBuffer().then(function (b) { return new Uint8Array(b); });
   }
   function whenCoreReady(cb, n) {
-    n = n || 0; var w = win();
+    n = n || 0; var w = win(); if (w && w.__pcCore && w.__pcCore.baixando) n = 0;      // baixando o PICO-8 para a TV: sem prazo
     if (!P.on || n > 200) return;
     if (w && w.__pcCore && w.__pcCore.ready) return cb();
     if (w && w.__pcCore && w.__pcCore.error) return;

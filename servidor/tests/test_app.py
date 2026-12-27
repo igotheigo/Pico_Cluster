@@ -1,5 +1,6 @@
 import base64
 from datetime import datetime
+import hashlib
 import json
 import os
 import stat
@@ -1269,6 +1270,30 @@ def test_varias_versoes_do_pico8(env, tmp_path):
     f.write_text("pico-8 cartridge\nversion 42\n__lua__\n-- pico racer\n-- by zep\nprint(2)\n"); os.utime(f, (7, 7))
     c.post("/api/admin/scan", headers=H)
     assert not list((tmp / "data2" / "exports").glob("*/" + g))
+
+
+def test_pico8_oficial_para_a_tv(env, tmp_path):
+    """O app da TV baixa da VM a versao de ARM do PICO-8 (a que o dono comprou): a lista e de quem entrou, o arquivo so do administrador."""
+    _, _, tmp = env
+    b = tmp_path / "bin3"
+    for ver, arq in (("0.2.5g", "amd64"), ("0.2.6b", "armhf")):
+        d = b / ver; d.mkdir(parents=True); (d / "pico8").write_bytes(b"exe" + ver.encode()); (d / "pico8.dat").write_bytes(b"dat" * 10); (d / "ARQ").write_text(arq)
+    app = create_app({"DATA": str(tmp / "data3"), "CARTS": str(tmp / "carts"), "BIN": str(b), "TESTING": True})
+    anon = app.test_client(); c = app.test_client(); setup_admin(c)
+    assert anon.get("/api/nativo/pico8/0.2.6b").status_code == 401 and anon.get("/api/nativo/pico8/0.2.6b/pico8").status_code == 401
+    j = c.get("/api/nativo/pico8/0.2.6b").get_json()
+    assert j["ver"] == "0.2.6b" and [(a["nome"], a["tam"]) for a in j["arquivos"]] == [("pico8", 9), ("pico8.dat", 30)]
+    for a in j["arquivos"]:
+        r = c.get("/api/nativo/pico8/0.2.6b/" + a["nome"])
+        assert r.status_code == 200 and hashlib.sha256(r.data).hexdigest() == a["sha256"] and r.headers["Cache-Control"] == "no-store"
+    assert c.get("/api/nativo/pico8/0.2.5g").status_code == 404                  # a de PC nao roda na TV
+    for ruim in ("/api/nativo/pico8/9.9.9", "/api/nativo/pico8/0.2.6b/ARQ", "/api/nativo/pico8/0.2.6b/..%2F0.2.5g%2Fpico8", "/api/nativo/pico8/..", "/api/nativo/pico8/%2e%2e/pico8"):
+        assert c.get(ruim).status_code == 404, ruim
+    c.post("/api/admin/users", json={"username": "ana", "password": "senha123"}, headers=H)
+    ana, _ = login(app, "ana", "senha123")
+    assert ana.get("/api/nativo/pico8/0.2.6b").status_code == 200 and ana.get("/api/nativo/pico8/0.2.6b/pico8").status_code == 403
+    g = _gid_by_title(c, "Pico Racer")[0]
+    assert c.get("/frame/core.html?core=pico8&nat=1&g=" + g).status_code == 200 and c.get("/frame/core.html?core=pico8&g=" + g).status_code == 404
 
 
 def test_compat_antiga_nativo_vai_para_a_versao_certa(tmp_path):

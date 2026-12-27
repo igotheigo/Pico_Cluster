@@ -7,6 +7,7 @@
   'use strict';
   var q = new URLSearchParams(location.search), GAME = q.get('g') || '', CORE = q.get('core') || 'fake08', A = window.PicoNativo || window.parent.PicoNativo, P = window.parent.PicoPlayer;
   window.pico8_buttons = [0, 0, 0, 0, 0, 0, 0, 0]; window.pico8_mouse = [0, 0, 0];
+  var OF = CORE === 'pico8' ? P.oficial : '';      // versao do PICO-8 oficial (de ARM), ou '' = FAKE-08
   var cv = document.getElementById('canvas'), cx = cv.getContext('2d');
   var state = { ready: false, frames: 0, error: '', core: CORE, modo: 'nativo', paused: true, vel: 0, uso: 0, faltas: 0, log: [] }, mudo = false;
   window.__pcCore = state;
@@ -58,6 +59,11 @@
     state.frames = c.quadros; state.faltas = c.faltas;
     if (c.filtroRuim) { A.filtro('[]'); if (P.dev.filter !== 'none') { P.dev.filter = 'none'; P.applyDev(); A.aviso('Este aparelho não aceita esse filtro; filtro desligado.'); } }
     if (c.ms < 3000) return;
+    if (OF) {      // o oficial tem o proprio ritmo: conta as imagens que ele mandou e o processador que gastou
+      state.vel = c.imagens * 1000 / c.ms; state.uso = Math.min(1, c.cpu / c.ms);
+      try { window.parent.localStorage.setItem('pc.tvsom.info', JSON.stringify({ nucleo: true, modo: 'oficial', ver: OF, faltas: c.faltas, folga: c.folga, fps: Math.round(state.vel), carga: Math.round(state.uso * 100), t: Date.now() })); } catch (e) { /* ok */ }
+      return;
+    }
     state.vel = Math.min(1, c.quadros * 1000 / 60 / c.ms); state.uso = Math.min(1, c.ocupado / c.ms);
     try { window.parent.localStorage.setItem('pc.tvsom.info', JSON.stringify({ nucleo: true, modo: 'nativo', faltas: c.faltas, folga: c.folga, vel: Math.round(state.vel * 100), carga: Math.round(state.uso * 100), pior: Math.round(c.pior / 10), t: Date.now() })); } catch (e) { /* ok */ }
   }
@@ -71,16 +77,35 @@
   state.saveState = function () { return Promise.resolve().then(function () { var b = A.estado(); if (!b) throw new Error('o emulador não conseguiu salvar o estado'); return bytes(b); }); };
   state.loadState = function (u8) { return Promise.resolve().then(function () { if (!A.volta(b64(u8))) throw new Error('estado salvo incompatível'); state.foto(); return true; }); };
   state.toggleSound = function () { mudo = !mudo; A.calar(mudo); return mudo; };
+  if (OF) state.encerra = function () { A.encerra(); };
   state.fecha = function () { state.ready = false; A.fecha(); };
 
-  Promise.all([
+  /* PICO-8 oficial: a TV baixa da VM na primeira vez (uns 13 MB) */
+  function busca() {
+    if (!OF || A.oficialTem(OF)) return Promise.resolve();
+    P.diz('Baixando o PICO-8 ' + OF + ' para esta TV (só na primeira vez)…'); state.baixando = true;
+    return fetch('/api/nativo/pico8/' + encodeURIComponent(OF), { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error('a VM não tem o PICO-8 ' + OF + ' (' + r.status + ')'); return r.text(); }).then(function (j) {
+      var e = A.oficialBaixa(j); if (e) throw new Error(e);
+      return new Promise(function (ok, ruim) {
+        var t = setInterval(function () {
+          var s = {}; try { s = JSON.parse(A.oficialEstado()); } catch (x) { /* tenta de novo */ }
+          if (!P.on) { clearInterval(t); return; }
+          if (s.erro) { clearInterval(t); return ruim(new Error(s.erro)); }
+          if (s.total) P.diz('Baixando o PICO-8 ' + OF + ' para esta TV (só na primeira vez)… ' + Math.floor(s.feito * 100 / s.total) + '%');
+          if (s.baixando === false) { clearInterval(t); state.baixando = false; if (A.oficialTem(OF)) { P.diz('Abrindo o PICO-8 ' + OF + '…'); ok(); } else ruim(new Error('o PICO-8 não ficou guardado na TV')); }
+        }, 400);
+      });
+    });
+  }
+
+  busca().then(function () { return Promise.all([
     fetch('/api/games/' + encodeURIComponent(GAME) + '/cart', { credentials: 'same-origin' }).then(function (r) {
       if (!r.ok) throw new Error('não consegui abrir o cartucho (' + r.status + ')');
       return r.arrayBuffer().then(function (b) { return { nome: r.headers.get('X-Cart-Name') || 'cart.p8.png', b: b64(new Uint8Array(b)) }; });
     }), P.snapshotAll()
-  ]).then(function (r) {
+  ]); }).then(function (r) {
     var arqs = (r[1] && r[1].files || []).filter(function (f) { return f.b64 && f.path.indexOf('/user_data/') === 0; }).map(function (f) { ultimo[f.path] = f.b64; return { path: f.path, b64: f.b64 }; });
-    var erro = A.abre(JSON.stringify({ id: GAME, nome: r[0].nome, cart: r[0].b, arquivos: arqs, teclas: teclas(), filtro: filtro() }));
+    var erro = A.abre(JSON.stringify({ id: GAME, nome: r[0].nome, cart: r[0].b, arquivos: arqs, teclas: teclas(), filtro: filtro(), oficial: OF }));
     if (erro) throw new Error(erro);
     A.calar(false); state.ready = true; window.__ready = true;
   }).catch(function (e) { falha(String(e && e.message || e)); });

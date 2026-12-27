@@ -61,8 +61,8 @@
       if (PC.natTV()) {   // TV com o app nativo: vale so nesta TV. O PICO-8 oficial tambem vai para a conta (o servidor precisa saber a versao)
         P.nativo.escolhe(gk.id, D.core); $('#sheet').innerHTML = sheetHtml(gk);
         var bn = $('#sheet [data-coreseg] [data-core="' + D.core + '"]'); if (bn) bn.focus({ preventScroll: true });
-        var nomeN = D.core === 'fake08' ? 'FAKE-08 nativo' : CORE_NAME[D.core];
-        if (D.core === 'fake08' || D.core === 'retro8') return toast('Nesta TV, este jogo vai abrir no ' + nomeN + '.');
+        var ofN = P.nativo.oficial(D.core), nomeN = D.core === 'fake08' ? 'FAKE-08 nativo' : ofN ? 'PICO-8 ' + ofN + ' nativo' : CORE_NAME[D.core];
+        if (D.core === 'fake08' || D.core === 'retro8' || ofN) return toast('Nesta TV, este jogo vai abrir no ' + nomeN + '.');
         gk.core = D.core;
         return api('/api/games/' + gk.id + '/state', { method: 'PUT', body: { core: D.core } }).then(function () { toast('Este jogo vai abrir no ' + nomeN + '.'); })
           .catch(function (x) { gk.core = prevCore; P.nativo.escolhe(gk.id, 'fake08'); $('#sheet').innerHTML = sheetHtml(gk); toast(x.message); });

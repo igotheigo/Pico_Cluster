@@ -93,6 +93,7 @@
   window.PicoPlayer.wire(); window.PicoPlayer.applyDev();
   setTimeout(function () {   // o app fechou sozinho no meio de um jogo nativo: esse jogo passa a abrir pela pagina (da para voltar na ficha)
     var N = window.PicoPlayer.nativo, c = N.existe() && N.caiu(); if (!c) return;
+    if (N.oficial(N.core(c))) { N.escolhe(c, 'fake08'); return toast('O app fechou sozinho com o PICO-8 nativo aberto. Nesta TV, esse jogo voltou para o FAKE-08 nativo; dá para trocar na ficha dele.'); }
     N.escolhe(c, 'nativo'); toast('O emulador nativo fechou sozinho no último jogo. Nesta TV, esse jogo agora abre no PICO-8 oficial; para voltar, escolha FAKE-08 nativo na ficha dele.');
   }, 1500);
   window.PicoMusic.init(api, $('#mplayer'));

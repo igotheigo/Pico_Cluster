@@ -23,6 +23,8 @@ int nuc_aberto(void);
 void nuc_rodar(int com_imagem);
 int nuc_som(int n);          /* pede n amostras de som ao nucleo; 0 = este nucleo nao sabe (o som vem junto do quadro) */
 void nuc_grava(void);        /* grava o save do jogo no arquivo agora */
+int nuc_fim(void);           /* PICO-8 oficial: 0 = rodando; 1000 = saiu sozinho; outro = caiu */
+int nuc_cpu(void);           /* PICO-8 oficial: processador gasto, em ms */
 void nuc_reiniciar(void);
 const NucQuadro *nuc_quadro(void);
 double nuc_fps(void);
