@@ -117,7 +117,7 @@
 
   /* Testar controle: mostra ao vivo o que chega de cada botao (pelo navegador e pelo app Android). Serve para achar botao que
      nao chega ou que fica apertado sozinho. O controle nao navega aqui (todo botao e teste): sair segurando B ou em Fechar. */
-  var APP_ULTIMA = '2.0';   // versao do APK que o servidor entrega em /app.apk
+  var APP_ULTIMA = '2.1';   // versao do APK que o servidor entrega em /app.apk
   function appVersaoHtml() {
     var v = window.PicoApp.versao ? String(window.PicoApp.versao()) : '1.0', velho = verMenor(v, APP_ULTIMA);
     return '<div class="li" id="appver"><div><span>Versão do app</span><div class="small">' + esc(v) + (velho ? ' · tem versão nova (' + APP_ULTIMA +

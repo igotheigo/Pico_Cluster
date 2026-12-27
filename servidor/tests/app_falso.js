@@ -2,7 +2,7 @@
    (o do navegador) dentro da pagina. Prova tudo o que e' da pagina: abrir, menu, saves, save states, filtros, sair. */
 (function () {
   if (window !== window.top) return;
-  window.PicoApp = { endereco: function () { return 'x'; }, versao: function () { return '2.0'; }, salvar: function () {}, trocar: function () {}, insets: function () { return '0,0,0,0'; }, tv: function () { return true; } };
+  window.PicoApp = { endereco: function () { return 'x'; }, versao: function () { return '2.1'; }, salvar: function () {}, trocar: function () {}, insets: function () { return '0,0,0,0'; }, tv: function () { return true; } };
   var N = window.__nat = { log: [], teclas: null, filtro: null, visivel: true, erro: '', caiu: '', bits: 0, avisos: [], prontos: [] };
   function b64(u) { var s = ''; for (var i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
   function by(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }

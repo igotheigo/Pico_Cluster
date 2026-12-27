@@ -1250,3 +1250,25 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
 - Bloco b662d3a (1.13.0): instalador 24 OK; tarball conferido (67 arquivos, TODOS OK). APK 2.0 (versionCode 5), mesma chave das outras.
 - Proximo passo: o Igor cola o bloco, instala o app 2.0 na TV e manda a linha de Ajustes > App Android > Som dos jogos.
 - Possivel depois, nao pedido: PICO-8 oficial nativo na TV (pela versao de Raspberry Pi; nao verificado), Retro8 nativo.
+
+## 2026-12-27 (tarde) - 1.14.0 e app Android 2.1: PICO-8 OFICIAL nativo na TV (em teste)
+- Igor perguntou da dificuldade de por os nucleos nativos (o PICO-8 oficial) no APK, e por que a versao do Raspberry e nao a do chip, que ja roda
+  na VM. Ele tinha razao: a do chip (0.2.6b, ARM de 32 bits) serve e e' mais nova. Mandou o zip de novo e autorizou.
+- Como ficou: ver ESTRUTURA.md, "PICO-8 oficial nativo na TV". O programa dele nao e' alterado: a SDL embutida nele aceita ser trocada por
+  outra (SDL_DYNAMIC_API). Tela de 128x128 por software = a imagem exata que os filtros esperam. 4 controles virtuais.
+- Riscos do Android e como foram tratados: chamadas proibidas (glibc 2.28 sem set_robust_list + partida.so); programa de fora dentro do app (quem
+  e' executado e' o carregador da glibc, que vem no APK; o PICO-8 e' lido por ele, entao vale tambem no Android 10+).
+- Provado com o PICO-8 DE VERDADE, no computador (qemu-arm): 14 cartuchos abrem (advent2026 pede a 0.2.7; prism_planet, que o FAKE-08 nao roda,
+  roda aqui); som, botoes, menu dele, parar e voltar, fechar em ~30 ms; 20 de 20 toques de um quadro vistos num jogo de 30 quadros; save vai e
+  volta entre o oficial e o FAKE-08; 36 chamadas ao sistema diferentes, nenhuma bloqueada pelo filtro de ARM do Android 9.
+- Provado na TV simulada (Android 12, x86) com um programa de mentira do mesmo jeito (falso8): baixar, abrir dentro do app, imagem, botoes, menu,
+  Home, sair, save na conta, SHUTDOWN, cair ao abrir (abre pela pagina, com o motivo), app fechado a forca (o processo morre junto).
+- NAO provado: o PICO-8 de ARM dentro de um Android de verdade (nada aqui roda isso), nem a velocidade na Mi Box.
+- Regras: sem savestate (o PICO-8 nao tem). Save: ao sair, fecha o programa ANTES de mandar o save (ele so grava o fim ao fechar). Na TV o FAKE-08
+  nativo continua o padrao; o oficial e' escolha por jogo, na ficha, e vale so nesta TV. Se nao abrir, o jogo abre pela pagina, com aviso.
+- Baixar o PICO-8 para a TV: so conta de administrador (licenca do dono); depois vale para todas as contas da TV.
+- O PICO-8 mostra "WARNING: NO PERMANENT STORAGE" ao ligar, mas os saves funcionam (conferido).
+- Corrigido: aviso no jogo da TV esticava ate embaixo; nomes dos emuladores vazavam do botao.
+- e2e: 603 OK, 0 FALHA (`nativo` agora com 42). A parte `principal` parou uma vez no meio por tempo (o botao "nome automatico" do teste nao
+  apareceu em 30 s) e passou inteira nas 3 vezes seguintes; nao mexi nessa tela. pytest 136 OK.
+- As copias do PICO-8 usadas aqui ficam fora do repositorio; nada foi para o GitHub.
