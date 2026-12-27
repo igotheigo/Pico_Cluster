@@ -1275,3 +1275,12 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
 - Bloco 160bb67 (1.14.0): instalador 24 OK; tarball conferido (67 arquivos, TODOS OK). APK 2.1 (versionCode 6), mesma chave das outras.
 - Proximo passo: o Igor cola o bloco, instala o app 2.1 na TV, escolhe "PICO-8 0.2.6b nativo" na ficha de um jogo e conta se abriu. Se abrir pela
   pagina, o aviso traz o motivo (codigo). A linha de Ajustes > App Android > Som dos jogos diz imagens por segundo e processador.
+
+## 2026-12-27 (noite) - Igor: "a melhoria no desempenho do app foi quase nenhuma"
+- Ainda SEM causa confirmada: ele nao disse o aparelho, o jogo nem o emulador, e nao mandou a linha "Ultimo jogo". Nada foi mudado no codigo.
+- Conferido no codigo: o app novo com o servidor antigo (1.12.3 ou antes) NAO usa o emulador nativo (essas versoes nem citam PicoNativo): o jogo
+  segue pela pagina, igual a antes. No celular tambem (nativo e' so na TV). Menus e capas continuam sendo pagina: nesses o app 2.x nao muda nada.
+- Peso do FAKE-08 nativo (versao x86 de 32 bits, neste computador, 1800 quadros): 13 dos 14 cartuchos entre 0,11 e 0,44 ms por quadro; catastrophe
+  2,4 ms. O quadro tem 16,7 ms. Mesmo com a box 10 vezes mais lenta (estimativa, nao medida) so o catastrophe passaria do limite.
+- Como separar as causas em Ajustes > App Android, na TV: sem a linha "Emulador na TV" = nativo fora de uso (bloco nao colado). Com ela, "Ultimo
+  jogo (emulador nativo)": velocidade baixa e emulador ocupado perto de 100% = processador; velocidade baixa e ocupado baixo = imagem (filtro/tela).
