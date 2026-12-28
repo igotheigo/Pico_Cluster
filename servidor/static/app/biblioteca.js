@@ -43,7 +43,7 @@
   /* ---------- biblioteca / busca / favoritos ---------- */
   /* Com milhares de cartuchos, desenhar todos de uma vez trava o celular: mostra 100 por vez e, no fim da lista,
      "Mostrar mais" acrescenta os proximos 100 (pedido do Igor). Filtro, busca e contagens continuam valendo para todos. */
-  var PAGE = 100;
+  var PAGE = 100, PAGE_TV = 36;      // na TV entram sozinhos, em porcoes menores: 100 de uma vez dava um tranco na rolagem
   var DICE = '<svg class="dice" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.3"/><circle cx="15" cy="15" r="1.3"/><circle cx="15" cy="9" r="1.3"/><circle cx="9" cy="15" r="1.3"/><circle cx="12" cy="12" r="1.3"/></svg>';
   function sortear(list, n) {   // n jogos ao acaso, sem repetir (Fisher-Yates parcial)
     var a = list.map(function (g) { return g.id; }), k = Math.min(n, a.length);
@@ -118,13 +118,13 @@
     var shownList = [], shownTop = false;
     function showMore(semFoco) {
       var pg = S.pag[mode], grid = $('#gal .grid'), row = $('#gal .more-row'); if (!pg || !grid) return;
-      var from = Math.min(pg.n, shownList.length); pg.n = from + PAGE;
+      var from = Math.min(pg.n, shownList.length); pg.n = from + (semFoco ? PAGE_TV : PAGE);
       grid.insertAdjacentHTML('beforeend', shownList.slice(from, pg.n).map(function (g) { return card(g, shownTop); }).join(''));
       if (row) row.outerHTML = moreHtml(Math.min(pg.n, shownList.length), shownList.length);
       if (semFoco) return;
       var first = grid.children[from]; if (first) first.focus({ preventScroll: true });   // controle/teclado seguem do 1o jogo novo
     }
-    /* TV: sem botao "Mostrar mais": chegando perto do fim da grade, os proximos 100 entram sozinhos (o foco nao pula) */
+    /* TV: sem botao "Mostrar mais": chegando perto do fim da grade, os proximos entram sozinhos, de 36 em 36 (o foco nao pula) */
     tvMais = function (el) {
       if (!page.isConnected || !el.matches('#gal .grid > .card')) return;
       var grid = el.parentNode, i = Array.prototype.indexOf.call(grid.children, el), pg = S.pag[mode];

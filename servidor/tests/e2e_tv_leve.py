@@ -52,6 +52,8 @@ with navegador() as (pw, br):
     p.evaluate("location.hash = '#/biblioteca'"); p.wait_for_function("document.querySelectorAll('#gal .card').length === 100")
     check(listas(p) == ["api/games?leve=1"], "Jogos baixa a biblioteca uma vez, no formato enxuto %s" % listas(p))
     check(p.evaluate(IGUAL), "os jogos ficam iguais aos da lista normal, campo por campo")
+    p.evaluate("PC.focusEl(document.querySelectorAll('#gal .card')[92])"); p.wait_for_timeout(300)
+    check(p.locator("#gal .card").count() == 136 and p.evaluate("document.activeElement === document.querySelectorAll('#gal .card')[92]"), "perto do fim entram mais 36 jogos, sem o foco pular")
     p.pedidos.clear()
     for h in ("lobby", "biblioteca", "favoritos", "lobby", "biblioteca"):
         p.evaluate("location.hash = '#/%s'" % h); p.wait_for_selector(".card"); p.wait_for_timeout(350)
