@@ -103,7 +103,7 @@ def registrar(ctx):
     def lista_meus(ug):
         """O que e do usuario em cada jogo que ele usou: {id: [favorito, status, segundos, ultima vez, anotacoes, emulador]}."""
         return {i: [int(bool(v["favorite"])), v["status"] or "", v["seconds"] or 0, v["last_played"] or 0, v["notes"] or "", v["core"] or ""] for i, v in ug.items()}
-    ctx.lista_marca, ctx.lista_meus = lista_marca, lista_meus
+    ctx.lista_marca, ctx.lista_meus, ctx.top_ranks = lista_marca, lista_meus, top_ranks
 
     @app.get("/api/games")
     def games_list():

@@ -1317,3 +1317,14 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
   controles deslizantes (color-mix), nome de autor vazando do cartao.
 - Feito: vh antes de cada svh; antigo.css; sem :has() e linear(). Conferido no Chromium 99: tablet deitado e em pe, e TV nos 7 temas. So servidor, sem APK novo.
 - pytest 139 OK; e2e 644 OK, 0 FALHA. Bloco 2adfc95 (1.14.2): instalador 24 OK; tarball conferido (68 arquivos, TODOS OK). Proximo passo: Igor cola o bloco e reabre o app no tablet.
+
+## 2026-12-27 22:55 - App novo da TV, sem navegador (PicoCluster TV 1.0)
+- Igor: "nao seria melhor apagarmos tudo e seguir um padrao identico ao do RomM?" e "Daria para fazer em um estilo mais simples identico ao do RomM? Eu
+  nao teria problema com isso". Decidido: app novo so para a TV, com as telas do RomM TV (desenhadas pelo app, sem WebView), no estilo simples dele
+  (fundo escuro com a cor da capa, sem os temas do site). O app 2.1 (pagina) continua para celular, tablet e, por enquanto, tambem na TV.
+- Pasta android-tv/; pacote br.picocluster.tv (instala ao lado do atual); motor, FAKE-08 e PICO-8 oficial sao os mesmos de android/.
+- Base: codigo do RomM TV 2.0 (projeto SERVIDOR, mibox/romm/v2). Servidor: pc/tv.py, lista em paginas de 60.
+
+**Andamento 23:35:** o app novo compila (`android-tv/build.sh`) e roda na TV simulada: entrar, lobby, grade A-Z com letras, busca, ficha, jogar no FAKE-08,
+menu do jogo, savestates, filtro CRT, sair e subir tudo para a conta. Sem rede: abre a biblioteca guardada, joga e continua de onde parou.
+Falta: conflito de saves, painel Mais, colecoes, ajustes, controle, PICO-8 oficial, APK final (armeabi-v7a), bloco 1.15.0.

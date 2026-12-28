@@ -236,6 +236,45 @@ def test_lista_enxuta_e_lobby_da_tv(env):
     assert app.test_client().get("/api/games?leve=1").status_code == 401 and app.test_client().get("/api/lobby?tv=1").status_code == 401
 
 
+def test_paginas_da_tv(env):
+    app, c, tmp = env
+    setup_admin(c)
+    nomes = ["Água Viva", "agua 2", "1942 b", "[beta]", "Zebra", "bola", "Élan", "casa", "dado"]
+    for i in range(9):
+        (tmp / "carts" / ("pag%d.p8" % i)).write_text("pico-8 cartridge\nversion 42\n__lua__\n-- paginado %d\n-- by x\nx=%d\n" % (i, i))
+    c.post("/api/admin/scan", headers=H)
+    for j in c.get("/api/games").get_json()["games"]:
+        if j["title"].lower().startswith("paginado"):
+            c.patch("/api/admin/games/" + j["id"], json={"title": nomes[int(j["title"][-1])], "author": "Zé"}, headers=H)
+    pega = lambda q="": c.get("/api/tv/jogos" + q).get_json()      # noqa: E731
+    tudo = pega("?n=200")
+    n = len(c.get("/api/games").get_json()["games"])
+    assert tudo["total"] == n == len(tudo["jogos"])
+    t = [j["title"] for j in tudo["jogos"]]
+    assert t.index("[beta]") < t.index("1942 b") < t.index("agua 2") < t.index("Água Viva") < t.index("bola") < t.index("Élan") < t.index("Zebra")
+    assert tudo["indice"]["#"] == 0 and t[tudo["indice"]["Z"]] == "Zebra" and tudo["indice"]["A"] <= t.index("agua 2")
+    p = [pega("?de=%d&n=4" % d) for d in range(0, n, 4)]
+    assert [j["title"] for x in p for j in x["jogos"]] == t and "indice" not in p[1]      # as paginas juntas dao a lista
+    assert [j["title"] for j in pega("?q=AGUA")["jogos"]] == ["agua 2", "Água Viva"] and pega("?q=z%C3%A9")["total"] == 10 and pega("?q=nada_disso")["total"] == 0
+    g = [j for j in tudo["jogos"] if j["title"] == "bola"][0]["id"]
+    c.put("/api/games/%s/state" % g, json={"favorite": True, "status": "quero_jogar"}, headers=H)
+    c.put("/api/games/%s/compat" % g, json={"core": "fake08", "level": "perfeito", "note": ""}, headers=H)
+    cid = c.post("/api/collections", json={"name": "Minha"}, headers=H).get_json()["id"]
+    assert c.get("/api/tv/colecoes").get_json()["colecoes"] == [{"id": cid, "nome": "Minha", "jogos": 0, "ids": [], "capa": None}]
+    c.put("/api/collections/%s/games/%s" % (cid, g), headers=H)
+    for f in ("fav", "st:quero_jogar", "cmp:perfeito", "col:%s" % cid):
+        r = pega("?f=" + f)
+        assert [j["id"] for j in r["jogos"]] == [g] and r["jogos"][0]["favorite"] is True, f
+    k = c.get("/api/tv/colecoes").get_json()["colecoes"][0]
+    assert k["jogos"] == 1 and k["ids"] == [g] and k["capa"]["id"] == g
+    assert c.get("/api/tv/jogos?f=xis").status_code == 400 and c.get("/api/tv/jogos?de=a").status_code == 400
+    c.post("/api/admin/users", json={"username": "ana", "password": "senha123"}, headers=H)
+    ana, _ = login(app, "ana", "senha123")
+    assert ana.get("/api/tv/jogos?f=fav").get_json()["total"] == 0 and ana.get("/api/tv/jogos?f=col:%s" % cid).get_json()["total"] == 0 and ana.get("/api/tv/colecoes").get_json()["colecoes"] == []
+    anon = app.test_client()
+    assert anon.get("/api/tv/jogos").status_code == 401 and anon.get("/api/tv/colecoes").status_code == 401
+
+
 def test_ordem_az():
     from pc.jogos import ordem_az
     t = ["zebra", "Água", "agua 2", "1942", "Banana", "[demo]", "ábaco", "", None, "élan", "Eco"]

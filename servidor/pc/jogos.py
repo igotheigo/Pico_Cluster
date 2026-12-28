@@ -2,15 +2,17 @@
 Parte do servidor (antes tudo no create_app do app.py). registrar(ctx) cria as rotas e funcoes desta parte;
 no comeco, os nomes que ela usa das partes registradas ANTES (ctx.nome); ctx.nome no meio do codigo = parte registrada DEPOIS.
 No fim, ctx.nome = nome para o que as outras partes usam."""
+import functools
 import unicodedata
 
 from .comum import *  # noqa: F401,F403
 
 
+@functools.lru_cache(maxsize=65536)      # a TV pede a lista em ordem a cada pagina
 def ordem_az(t):
     """Ordem alfabetica como a da pagina (pt-BR): sem ligar para acento nem maiuscula; sinais antes dos numeros, numeros antes das letras."""
     t = "".join(c for c in unicodedata.normalize("NFKD", t or "") if not unicodedata.combining(c)).casefold()
-    return [(2 if c.isalpha() else 1 if c.isdigit() else 0, c) for c in t]
+    return tuple((2 if c.isalpha() else 1 if c.isdigit() else 0, c) for c in t)
 
 
 def registrar(ctx):

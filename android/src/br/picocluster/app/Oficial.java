@@ -1,6 +1,6 @@
 package br.picocluster.app;
 
-import android.app.Activity;
+import android.content.Context;
 import android.content.SharedPreferences;
 import android.system.Os;
 import android.webkit.CookieManager;
@@ -18,12 +18,12 @@ import org.json.JSONObject;
 /** O PICO-8 oficial (a versao de ARM que o dono comprou e pos na VM) rodando na TV. O app NAO traz o PICO-8: baixa da VM na primeira vez e
     guarda so aqui dentro. O programa e' de Linux; as pecas que ele precisa (biblioteca C e a nossa SDL) vem no app com nome lib*.so, unico
     jeito que o instalador do Android aceita, e aqui ganham os nomes de verdade por atalhos. Quem abre e' android/oficial/nucleo_oficial.c. */
-final class Oficial {
+class Oficial {
     private static final String[][] PECAS = {{"libp8c.so", "libc.so.6"}, {"libp8m.so", "libm.so.6"}, {"libp8pt.so", "libpthread.so.0"}, {"libp8dl.so", "libdl.so.2"}, {"libp8rt.so", "librt.so.1"}, {"libp8sdl.so", "libSDL2.so"}, {"libp8partida.so", "libpartida.so"}};
-    private final Activity tela; private final SharedPreferences prefs; private final File pasta, libs;
+    private final Context tela; private final SharedPreferences prefs; private final File pasta, libs;
     private volatile long feito, total; private volatile String erro = ""; private volatile boolean baixando;
 
-    Oficial(Activity a, SharedPreferences p) { tela = a; prefs = p; pasta = new File(a.getFilesDir(), "oficial"); libs = new File(a.getApplicationInfo().nativeLibraryDir); }
+    Oficial(Context a, SharedPreferences p) { tela = a; prefs = p; pasta = new File(a.getFilesDir(), "oficial"); libs = new File(a.getApplicationInfo().nativeLibraryDir); }
     File nucleo() { return new File(libs, "liboficial.so"); }
     boolean pode() { return Motor.tem(tela) && nucleo().exists() && new File(libs, "libp8ld.so").exists(); }
     private static boolean nomeBom(String v) { return v != null && v.matches("[0-9][0-9a-z.]{0,15}"); }
@@ -55,10 +55,12 @@ final class Oficial {
             return "";
         } catch (Exception e) { baixando = false; return String.valueOf(e.getMessage()); }
     }
+    /** a conta aberta (o app da TV, sem navegador, troca isto) */
+    String cookie(String url) { return CookieManager.getInstance().getCookie(url); }
     private void um(String url, File f, String sha) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(15000); c.setReadTimeout(30000); c.setInstanceFollowRedirects(false);
-        String k = CookieManager.getInstance().getCookie(url); if (k != null) c.setRequestProperty("Cookie", k);
+        String k = cookie(url); if (k != null) c.setRequestProperty("Cookie", k);
         try {
             int r = c.getResponseCode(); if (r != 200) throw new IOException(r == 403 ? "só a conta de administrador pode baixar o PICO-8 para esta TV" : "o servidor respondeu " + r);
             MessageDigest d = MessageDigest.getInstance("SHA-256"); byte[] b = new byte[65536]; int n;

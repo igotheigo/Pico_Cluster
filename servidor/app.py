@@ -9,10 +9,10 @@ As rotas ficam em pc/<parte>.py (ver ESTRUTURA.md); aqui so a configuracao e a o
 from types import SimpleNamespace
 
 from pc.comum import *  # noqa: F401,F403  (testes e o gunicorn importam create_app, local_tz, next_daily daqui)
-from pc import admin, banco, biblioteca, contas, inicio, jogar, jogos, loja, pequenos, pico8, saves
+from pc import admin, banco, biblioteca, contas, inicio, jogar, jogos, loja, pequenos, pico8, saves, tv
 
 # ordem de registro (cada parte pode usar o que as anteriores ja deixaram em ctx)
-PARTES = (banco, pico8, contas, admin, biblioteca, pequenos, loja, jogos, jogar, saves, inicio)
+PARTES = (banco, pico8, contas, admin, biblioteca, pequenos, loja, jogos, jogar, saves, tv, inicio)
 
 
 def create_app(config=None):
