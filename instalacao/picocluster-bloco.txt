@@ -1,7 +1,7 @@
 # PicoCluster - instala o servico na VM (porta 8097 no Tailscale). Cole tudo e de Enter.
 bash <<'INSTALAR'
 # PicoCluster - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=2adfc95883a844429c007f46bc3fbe3d4b2b2c37
+REV=1ca285b7542c691ff13d3af6937528a98fbd918b
 REPO=igotheigo/Pico_Cluster
 IP=${PC_IP:-100.80.17.50}
 PORT=${PC_PORT:-8097}
@@ -41,7 +41,7 @@ tar -xzf "$TMP/src.tgz" -C "$TMP/src" --strip-components=2 --wildcards '*/servid
   '*/servidor/Dockerfile' '*/servidor/pc/*' '*/servidor/static/*' 2>/dev/null
 cat > "$TMP/manifest" <<'MANIFESTO'
 4f1999d10c82393ca51c3be447864f77faa17fe06b56ffc898aa0869a338ba14  Dockerfile
-8fd4a1d17c64d1757bbbbb883a310e7cab1fb6449b4e4732281bb2dd7652c48e  app.py
+10377c5d5eace4821af286ec8998dd9b34925749ad6c80b3b11cd5fd91613c02  app.py
 cc6a940676088b826663d9d3f49ea69eb7b30b9424f2a5eaf18601b3fc9f64bf  bbs.py
 55f871b9255424d4a2a57013367f0b112a0f50aa8343caf87a8c684eb09ad022  cartinfo.py
 f0b8db947580d2f57e196f6b7983c567085964aa67f7aeeed0dfa5670e686582  pc/__init__.py
@@ -52,15 +52,17 @@ eef77aa9720f88658b94ef5c364e6968e3f7a5980461a647e7ac47a8e6828751  pc/comum.py
 b58146d84600e159acf049eafe6a8a77a3e6e7f1f103af8e9b3026364379a2f3  pc/contas.py
 3e880b4d06b3239c0559f37db9fb82839e4dd3582b1d4b3745c217366394849c  pc/inicio.py
 9994cbd8a3177ccee9efaa66c8b6e01ad09bdc691b0435bd82d8c2aafde3c68c  pc/jogar.py
-4a88372194ebd4d3b3eb48c773686f3096d65449775adb6fdb7d81cff1643da4  pc/jogos.py
-c0e6b29cdec9f7d369cd57563bb90b6654a459453c2e2d94685010ca838703b9  pc/loja.py
+4de2f2f08ecbb33493ca820a64867c40a2b7b88a0b603db1a2e2311eb85f15f0  pc/jogos.py
+9339911202df533a375e7ce8880c0321eafc755d2ee1a92a5eb999a0ddb22b7c  pc/loja.py
 7e03b3dce008c16fafff9a9ecb9016b687550929593fcd1d95db9d7d96f67703  pc/pequenos.py
 d6cab580581bcd67cb3c65bc100fb4587b364bcbf879757ba37062aa76a2c43d  pc/pico8.py
 c9fc74c45430c014aca5f510be89501c3d125a6542b53ecd02b287bbd6576cb1  pc/saves.py
+18b5efa92ea9320520c18c8a11cd81080062302d107b4d3c4962467ffdd16c60  pc/tv.py
 c391d5db196a50e81b6ce7a9fdeba333ef3a9f44e61611abe7490c96f17ca591  requirements.txt
 1bda139280a089a194bc73509ae39cb97007b75c834b07fdb081652ee6e7adcd  static/PicoCluster.apk
+f609ec69130fc0ee03d79003b1cbbe4ed1ee6631c4dac114d7a79dac8ab0c5a6  static/PicoClusterTV.apk
 bde271885171616e923ea225fe7ed051084a26466222a48ad7a37bd6ae032fd9  static/app/admin.js
-04b22067bfead1dbedaf5b663a72d48c57dcc6fded6f8923f2264fa97e8a9a9d  static/app/ajustes.js
+d1bf8f51b54de0105be00bfdf190718c0056f0ad7c595f833f012bea25299a73  static/app/ajustes.js
 70933fa3100be3f187c3147c80122c023a4d53ac8f2ea130e857742a6d298f1e  static/app/biblioteca.js
 24e3c673f9e6a75853f66fed7b507be7273e4463b4528683033e9aa6e015f7a1  static/app/casca.js
 ece0e77c61d4453cf66f46a8c4b48f83439499f91ed5ae283aa2a8092a9eefba  static/app/cenas.js
@@ -107,7 +109,7 @@ b2a827b2839ac54287412edca7ece7b50fbd94216fc38d00490101f724f94016  static/index.h
 2406c61404b784a7d2820743ec96d137bce98ee392561c1416b08b1651d43a9a  static/offline.js
 c1d23ebe5ec9ad7c51ca95088ea12e6cf55ee74e103c836e0e39f8234f680a92  static/player.js
 5a9726151bb4ec9c52343354fab7d8bf4ecd6dd726730a91937eeaac9bc7c7c5  static/somfila.js
-077b2b5cc9325e3ad14c6e25caed78a35b7ea63d272c542af45127cda620058c  static/sw.js
+4035fe5745c7be489c36217cfcd1c51c779bd96db223fcfa825a49330431b57c  static/sw.js
 MANIFESTO
 if (cd "$TMP/src" && sha256sum --quiet -c "$TMP/manifest" > "$TMP/chk" 2>&1); then :; else
   echo "ERRO: arquivos baixados nao conferem:"; head -5 "$TMP/chk"; echo "Nada foi alterado."; exit 1; fi
