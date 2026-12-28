@@ -14,7 +14,7 @@ final class Botoes {
     static final String PADRAO = "{\"up\":[{\"b\":12},{\"a\":1,\"s\":-1}],\"down\":[{\"b\":13},{\"a\":1,\"s\":1}],\"left\":[{\"b\":14},{\"a\":0,\"s\":-1}],\"right\":[{\"b\":15},{\"a\":0,\"s\":1}],"
         + "\"o\":[{\"b\":0},{\"b\":3}],\"x\":[{\"b\":1},{\"b\":2}],\"ot\":[{\"b\":6},{\"k\":\"n104\"}],\"xt\":[{\"b\":7},{\"k\":\"n105\"}],\"start\":[{\"b\":9},{\"k\":\"n108\"}],\"select\":[{\"b\":8},{\"k\":\"n109\"}],\"home\":[{\"b\":16},{\"k\":\"n110\"}]}";
     static final String[] ACOES = {"o", "x", "start", "select", "ot", "xt", "home"}, NOMES = {"Botão O", "Botão X", "Start (pausa)", "Select", "O turbo", "X turbo", "Abrir o menu"};
-    static List<InputDevice> controles() { List<InputDevice> l = new ArrayList<>(); for (int i : InputDevice.getDeviceIds()) { InputDevice d = InputDevice.getDevice(i); if (Teclas.dePad(d)) l.add(d); } return l; }
+    static List<InputDevice> controles() { List<InputDevice> l = new ArrayList<>(); for (int i : InputDevice.getDeviceIds()) { InputDevice d = InputDevice.getDevice(i); if (d != null && !d.isVirtual() && Teclas.dePad(d)) l.add(d); } return l; }
     static JSONObject mapas(SharedPreferences p) { try { return new JSONObject(p.getString("mapas", "{}")); } catch (Exception x) { return new JSONObject(); } }
     static JSONObject config(SharedPreferences p) { try { return new JSONObject().put("padrao", new JSONObject(PADRAO)).put("mapas", mapas(p)).put("menu", "select_start"); } catch (Exception x) { return new JSONObject(); } }
     static void ensina(SharedPreferences p, InputDevice d, int tecla, String acao) {

@@ -1597,6 +1597,10 @@ def test_apk_do_app_android(env):
     r = app.test_client().get("/app.apk")
     assert r.status_code == 200 and r.mimetype == "application/vnd.android.package-archive"
     assert "PicoCluster.apk" in r.headers["Content-Disposition"] and r.data[:2] == b"PK"
+    r = app.test_client().get("/tv.apk")
+    assert r.status_code == 200 and "PicoClusterTV.apk" in r.headers["Content-Disposition"]
+    z = __import__("zipfile").ZipFile(__import__("io").BytesIO(r.data)); n = z.namelist()
+    assert "lib/armeabi-v7a/libfake08.so" in n and not [x for x in n if "pico8" in x.lower() or x.endswith((".p8", ".png.p8", ".dat"))]      # nada do PICO-8 dentro
 
 
 def test_css_navegador_antigo():

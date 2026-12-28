@@ -104,7 +104,7 @@ public final class MainActivity extends Activity {
     void todos() { escolheu(lista("Todos de A a Z", "", "", 0xff2f5fd0)); }
     void escolheu(Cartao c) {
         if (abrindo) return; if (c.tipo == Cartao.JOGO) { palco.abre(new Telas.Ficha(c.j)); return; } String f = (String) c.alvo; if (f.equals("?")) { surpresa(); return; }
-        Telas.Grade g = new Telas.Grade(c.titulo); g.sub = c.sub; g.cor = c.cor; g.fonte = fonte(g, "&f=" + Api.e(f)); palco.abre(g); g.fonte.pede(0, Telas.Grade.PAGINA);
+        Telas.Grade g = new Telas.Grade(c.titulo); g.sub = c.sub; g.cor = c.cor; if (f.equals("top")) g.vazio = "Nenhum dos 50 destaques está na sua biblioteca ainda."; if (f.startsWith("cmp:")) g.vazio = "Nenhum jogo avaliado como perfeito ainda."; g.fonte = fonte(g, "&f=" + Api.e(f)); palco.abre(g); g.fonte.pede(0, Telas.Grade.PAGINA);
     }
     /** Um jogo ao acaso, de toda a biblioteca. */
     private void surpresa() {
@@ -146,7 +146,7 @@ public final class MainActivity extends Activity {
     // ---------- ficha ----------
     private String nucleo(Jogo j) { String v = conta.emulador(j.id); return v.isEmpty() ? Progresso.NUCLEO : "p8-" + v; }
     boolean temEstados(Jogo j) { return conta.emulador(j.id).isEmpty(); }
-    String resumo(Jogo j) { String v = conta.emulador(j.id), r = j.resumo(nucleo(j)); return v.isEmpty() ? r : "PICO-8 " + v + " nativo" + (r.isEmpty() ? "" : "\n" + r); }
+    String resumo(Jogo j) { String v = conta.emulador(j.id), r = j.resumo(nucleo(j)); return v.isEmpty() ? r : "PICO-8 " + v + " oficial" + (r.isEmpty() ? "" : "\n" + r); }
     private final Map<String, Progresso> lidos = new HashMap<>();
     void lerFicha(final Telas.Ficha f) {
         listas.execute(() -> {
@@ -225,8 +225,9 @@ public final class MainActivity extends Activity {
         final long a = api.agora(); acabou();
         ui.post(() -> { Painel q = new Painel("Qual save usar?", "Este jogo foi salvo nesta TV e em outro\naparelho. O outro fica nos backups do save."); q.mais("O desta TV", Progresso.quando(g.lerMeta().optLong("quando"), a), () -> resolve(j, g, p, c, v, true)); q.mais("O da sua conta", Progresso.quando(Math.round(g.doServidor.optDouble("updated_at") * 1000), a), () -> resolve(j, g, p, c, v, false)); q.mais("Cancelar", null, painel::fechar); painel.abrir(q); });
     }
+    /** Com o save da conta o jogo abre do comeco: o savestate desta TV e mais velho e traria o save antigo de volta. */
     private void resolve(Jogo j, Progresso g, Progresso.Ponto p, File c, String v, boolean tv) {
-        painel.fechar(); if (abrindo) return; abrindo = true; cancelou = false; Correio.pare = true; palco.aviso(j.nome, "Guardando os dois saves…", -1); fila.execute(() -> { try { g.resolver(tv); vai(j, g, p, c, v); } catch (Throwable x) { falhou(j, x); acabou(); } });
+        painel.fechar(); if (abrindo) return; abrindo = true; cancelou = false; Correio.pare = true; palco.aviso(j.nome, "Guardando os dois saves…", -1); fila.execute(() -> { try { g.resolver(tv); vai(j, g, tv ? p : null, c, v); } catch (Throwable x) { falhou(j, x); acabou(); } });
     }
     private void vai(final Jogo j, final Progresso g, final Progresso.Ponto p, final File cart, final String v) throws Exception {
         String e = null; if (p != null) { byte[] d = g.traz(p); File f = new File(g.p, "entrar.state"); Api.grava(f, d); e = f.getPath(); } Api.grava(new File(g.p, "jogo.json"), j.cru); final String s = e;
@@ -246,7 +247,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int q, int r, Intent d) {
         palco.semAviso(); boolean limpo = d != null; if (limpo && d.getStringExtra("medida") != null) try { Api.grava(new File(getFilesDir(), "medida.json"), d.getStringExtra("medida").getBytes("UTF-8")); } catch (java.io.IOException x) { }
-        if (limpo && d.getStringExtra("erro") != null) erro("Não deu certo", d.getStringExtra("erro")); else if (!limpo && marcador().exists()) erro("O jogo fechou sozinho", "O que já estava salvo continua guardado."); marcador().delete();
+        if (limpo && d.getStringExtra("erro") != null) { String e = d.getStringExtra("erro"); erro("Não deu certo", e.startsWith("O PICO-8") ? e + "\nEm Mais dá para trocar para o FAKE-08." : e); } else if (!limpo && marcador().exists()) erro("O jogo fechou sozinho", "O que já estava salvo continua guardado."); marcador().delete();
         sincroniza(false); if (palco.tela() instanceof Telas.Ficha) lerFicha((Telas.Ficha) palco.tela());
     }
 

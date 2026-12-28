@@ -1328,3 +1328,16 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
 **Andamento 23:35:** o app novo compila (`android-tv/build.sh`) e roda na TV simulada: entrar, lobby, grade A-Z com letras, busca, ficha, jogar no FAKE-08,
 menu do jogo, savestates, filtro CRT, sair e subir tudo para a conta. Sem rede: abre a biblioteca guardada, joga e continua de onde parou.
 Falta: conflito de saves, painel Mais, colecoes, ajustes, controle, PICO-8 oficial, APK final (armeabi-v7a), bloco 1.15.0.
+
+### 28/12/2026 00:30 - PicoCluster TV 1.0 pronto (servico 1.15.0)
+- Provado na TV simulada (Android 12, x86, sem aceleracao): entrar, lobby, 418 jogos em paginas com letras, busca, colecoes, Me surpreenda, ficha,
+  jogar no FAKE-08, menu, savestates (4 espacos e o automatico), filtros, sair, tudo na conta; sem rede (abre, joga, fila); conflito de saves nos
+  dois sentidos; situacao, favorito, colecao; controle USB em tudo e ensinar botao; PICO-8 oficial com o programa de mentira (falso8): baixar, jogar,
+  save na conta, processo morre ao sair, programa que cai; Home da TV no meio do jogo e voltar; sair da conta.
+- Achados e corrigidos: Enter na senha pulava de campo; com conflito, escolher o save da conta e continuar do savestate velho desfazia o save (agora
+  abre do comeco); aviso da busca ficava atras do teclado; dois focos na busca; botao Entrar cortava a ultima letra.
+- NAO provado: Mi Box S de verdade (velocidade, som). O motor do jogo e' o mesmo do app 2.1; o que muda e' nao haver navegador aberto por tras.
+- Na TV simulada aparece um controle "virtual-search" (e' do emulador do Google, nao do app).
+- Servidor: `/api/tv/jogos`, `/api/tv/colecoes`, `/tv.apk`; em Ajustes (so na TV, app antigo) o endereco do app novo. pytest 140 OK; e2e 644 OK, 0 FALHA.
+- Proximo passo: Igor cola o bloco, instala http://100.80.17.50:8097/tv.apk e diz os numeros de Ajustes > Sobre. Se aprovar, tirar o app antigo da TV.
+

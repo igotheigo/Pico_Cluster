@@ -129,7 +129,8 @@
   function appVersaoHtml() {
     var v = window.PicoApp.versao ? String(window.PicoApp.versao()) : '1.0', velho = verMenor(v, APP_ULTIMA);
     return '<div class="li" id="appver"><div><span>Versão do app</span><div class="small">' + esc(v) + (velho ? ' · tem versão nova (' + APP_ULTIMA +
-      '): instale de novo pelo Downloader com o endereço ' + esc(location.origin) + '/app.apk' : ' (a mais nova)') + '</div></div></div>';
+      '): instale de novo pelo Downloader com o endereço ' + esc(location.origin) + '/app.apk' : ' (a mais nova)') + '</div></div></div>' +
+      (window.PicoApp.tv && window.PicoApp.tv() ? '<div class="li" id="apptv"><div><span>App novo para TV</span><div class="small">Mais leve, sem navegador. Instale pelo Downloader com o endereço ' + esc(location.origin) + '/tv.apk. Os dois podem ficar instalados.</div></div></div>' : '');
   }
   /* Som dos jogos na TV (somfila.js): Fila (padrao) ou Normal. Mostra o que aconteceu no ultimo jogo, para comparar. */
   function somTvHtml() {

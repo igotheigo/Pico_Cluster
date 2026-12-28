@@ -107,6 +107,25 @@ a cada tecla do controle de jogo (player.js junta com a Gamepad API; mapas aceit
 mostra ao vivo o que chega. Versao mais nova do APK: `APP_ULTIMA` em ajustes.js. Controle remoto: setas/OK em
 `modo-tv.js` (so dentro do app).
 
+## App da TV, sem navegador (`android-tv/`, PicoCluster TV 1.0)
+App separado (`br.picocluster.tv`), com as telas do app do RomM: tudo desenhado pelo proprio app, sem pagina. Instala por `/tv.apk`
+(`servidor/static/PicoClusterTV.apk`) e fica ao lado do app antigo. Usa o MESMO motor do app 2.x (`Motor.java`, `Teclas.java`, `Oficial.java`
+vem de `android/src`; `libmotor.so`, `libfake08.so`, `liboficial.so`/`libp8*.so` tambem) e a mesma chave de assinatura.
+
+| Onde (`android-tv/src/br/picocluster/app/`) | O que |
+|---|---|
+| `MainActivity.java` | biblioteca: monta lobby, grade, busca, ficha, painel Mais, ajustes; baixa o cartucho e abre o jogo; sincroniza |
+| `Palco.java`, `Telas.java`, `Mola.java` | desenho das telas (unidade u = altura/540), animacao com molas |
+| `Painel.java`, `PainelView.java` | painel do lado direito (menus) |
+| `TelaJogo.java` | o jogo, no processo `:jogo` (fechar o jogo libera a memoria toda); menu, savestates, filtro, velocidade |
+| `Progresso.java`, `Correio.java` | save e savestates por conta e jogo em `files/progresso/`; o que nao subiu fica na fila e sobe depois; conflito pergunta |
+| `Api.java`, `Rede.java`, `Conta.java`, `Imagens.java`, `Entrar.java` | servidor (guarda a ultima resposta para abrir sem rede), entrada, capas |
+| `Filtros.java` + `assets/filtros.json` | os filtros do site; refazer com `node ferramentas/filtros.js` se `filters.js` mudar |
+| `Botoes.java` | ensinar botoes por controle |
+| `servidor/pc/tv.py` | paginas prontas para a TV: `/api/tv/jogos` (60 por vez, letras), `/api/tv/colecoes`, `/tv.apk` |
+
+Compilar: `CHAVE=... SENHA=... LIBS=/pasta SERVIDOR=http://100.80.17.50:8097 android-tv/build.sh <code> <nome>`. Testar na TV simulada: `android-tv/testes/toca.py`.
+
 ### Emulador nativo na TV (app 2.0)
 Na TV box (Android 8+, programa de 32 bits) o jogo roda no FAKE-08 compilado para o aparelho, fora do navegador. A pagina continua
 sendo a tela toda; jogando ela some, no menu Home volta com a foto do jogo parado. Por isso menu, temas, filtros, saves e save states
