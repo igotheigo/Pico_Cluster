@@ -1316,3 +1316,4 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
 - Mais quebrado no mesmo navegador: ficha do jogo maior que a tela (titulo e botoes do alto cortados), fundo do tema, cor dos botoes ligados, trilho dos
   controles deslizantes (color-mix), nome de autor vazando do cartao.
 - Feito: vh antes de cada svh; antigo.css; sem :has() e linear(). Conferido no Chromium 99: tablet deitado e em pe, e TV nos 7 temas. So servidor, sem APK novo.
+- pytest 139 OK; e2e: ver o commit, 0 FALHA. Bloco 2adfc95 (1.14.2): instalador 24 OK; tarball conferido (68 arquivos, TODOS OK). Proximo passo: Igor cola o bloco e reabre o app no tablet.
