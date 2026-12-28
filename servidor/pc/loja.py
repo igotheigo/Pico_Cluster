@@ -90,13 +90,35 @@ def registrar(ctx):
                 ranks[gid] = it["rank"]
         return ranks
 
+    def lista_marca(rows, cm):
+        """Marca da biblioteca como este usuario a ve: mudou a marca, a lista guardada na pagina da TV esta velha."""
+        h = hashlib.sha1()
+        for r in sorted(rows, key=lambda r: r["id"]):
+            h.update(("%s|%s|%s|%s|%s|%s|%s\n" % (r["id"], r["sha"], r["title"], r["author"], r["tags"], r["kind"], r["title_manual"])).encode("utf-8", "replace"))
+        h.update(json.dumps(cm, sort_keys=True).encode())
+        with top_lock:
+            h.update(str(top["checked_at"]).encode())
+        return h.hexdigest()[:16]
+
+    def lista_meus(ug):
+        """O que e do usuario em cada jogo que ele usou: {id: [favorito, status, segundos, ultima vez, anotacoes, emulador]}."""
+        return {i: [int(bool(v["favorite"])), v["status"] or "", v["seconds"] or 0, v["last_played"] or 0, v["notes"] or "", v["core"] or ""] for i, v in ug.items()}
+    ctx.lista_marca, ctx.lista_meus = lista_marca, lista_meus
+
     @app.get("/api/games")
     def games_list():
+        """A biblioteca inteira. Com ?leve=1 (TV box) vai sem repetir os nomes dos campos nem os valores vazios: com 16 mil jogos, 4 vezes
+        menos texto para a TV ler. A pagina monta os mesmos jogos com isso (casca.js, montaLeve)."""
         u = need_user()
         ug = user_games_map(u["id"])
         rows = ctx.visiveis(db().execute("SELECT * FROM games WHERE present=1 ORDER BY title COLLATE NOCASE").fetchall(), u["id"])
         cm = compat_map()
         ranks = top_ranks(rows)
+        if request.args.get("leve") == "1":
+            with top_lock:
+                meta = {"checked_at": top["checked_at"], "running": top["running"]}
+            return jsonify({"marca": lista_marca(rows, cm), "top": meta, "compat": cm, "meus": lista_meus(ug), "ranks": ranks,
+                            "jogos": [[r["id"], r["title"], r["author"] or "", r["sha"] or "", r["tags"] or "", r["kind"], int(bool(r["title_manual"])), r["added_at"]] for r in rows]})
         games = []
         for r in rows:
             j = game_json(r, ug.get(r["id"]), cm)

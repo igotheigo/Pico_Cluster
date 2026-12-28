@@ -72,11 +72,11 @@
   };
   /* conta e listas para o app abrir sem internet. Guardadas direto aqui (nao depende do service worker ja estar no
      controle da pagina: na 1a abertura depois de uma atualizacao ele ainda nao esta, e o app nao abria sem internet). */
-  var LISTAS = ['/api/state', '/api/games', '/api/collections', '/api/lobby'];
+  var LISTAS = ['/api/state', '/api/games', '/api/collections', '/api/lobby'], LISTAS_TV = ['/api/state', '/api/games?leve=1', '/api/collections', '/api/lobby?tv=1'];
   O.saveLists = function () {
     if (!O.supported()) return Promise.resolve();
     return caches.open('pc-api-v1').then(function (c) {
-      return Promise.all(LISTAS.map(function (u) {
+      return Promise.all((document.documentElement.classList.contains('tv') ? LISTAS_TV : LISTAS).map(function (u) {
         return fetch(u, { credentials: 'same-origin', headers: { 'X-PC': '1' } }).then(function (r) { if (r.ok) return c.put(u, r); }).catch(function () {});
       }));
     }).catch(function () {});

@@ -137,8 +137,9 @@
   }
   function openSheet(id) {
     var g = gameById(id);
+    if (!g && S.parcial) return api('/api/games/' + id).then(function (j) { if (!gameById(id)) S.games.push(j); openSheet(id); }, function () { go('#/biblioteca'); });   // TV: jogo que nao esta no Lobby (ex.: o da musica)
     if (!g) { return loadGames().then(function () { if (gameById(id)) openSheet(id); else go('#/biblioteca'); }); }
-    closeSheet(true); S.sheetId = id; document.documentElement.classList.add('ficha');
+    closeSheet(true); S.sheetId = id; document.documentElement.classList.add('ficha'); if (PC.tvOn()) { stars.sync(); scene.sync(); }      // TV: a ficha cobre a tela, o fundo espera
     var layer = $('#layer');
     layer.insertAdjacentHTML('beforeend', '<div class="scrim" id="scrim"></div><div class="sheet glass glass-thick" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t">' + sheetHtml(g) + '</div>');
     var sh = $('#sheet'), sc = $('#scrim');
@@ -151,7 +152,8 @@
     if (PC.tvOn()) { sh.classList.add('tvs'); var jb = sh.querySelector('[data-play]'); if (jb) jb.focus({ preventScroll: true }); }   // TV: o foco ja comeca no Jogar
   }
   function closeSheet(now) {
-    var sh = $('#sheet'), sc = $('#scrim'); S.sheetId = null; document.documentElement.classList.remove('ficha');
+    var sh = $('#sheet'), sc = $('#scrim'); S.sheetId = null;
+    if (document.documentElement.classList.contains('ficha')) { document.documentElement.classList.remove('ficha'); if (PC.tvOn()) { stars.sync(); scene.sync(); } }
     if (sh) { if (now) { sh.remove(); } else { sh.classList.remove('on'); setTimeout(function () { sh.remove(); }, 450); } }
     if (sc) { if (now) sc.remove(); else { sc.classList.remove('on'); setTimeout(function () { sc.remove(); }, 400); } }
   }

@@ -2,7 +2,15 @@
 Parte do servidor (antes tudo no create_app do app.py). registrar(ctx) cria as rotas e funcoes desta parte;
 no comeco, os nomes que ela usa das partes registradas ANTES (ctx.nome); ctx.nome no meio do codigo = parte registrada DEPOIS.
 No fim, ctx.nome = nome para o que as outras partes usam."""
+import unicodedata
+
 from .comum import *  # noqa: F401,F403
+
+
+def ordem_az(t):
+    """Ordem alfabetica como a da pagina (pt-BR): sem ligar para acento nem maiuscula; sinais antes dos numeros, numeros antes das letras."""
+    t = "".join(c for c in unicodedata.normalize("NFKD", t or "") if not unicodedata.combining(c)).casefold()
+    return [(2 if c.isalpha() else 1 if c.isdigit() else 0, c) for c in t]
 
 
 def registrar(ctx):
@@ -262,9 +270,11 @@ def registrar(ctx):
         uid = u["id"]
         ug = user_games_map(uid)
         rows = {r["id"]: r for r in db().execute("SELECT * FROM games WHERE present=1")}
+        tv = request.args.get("tv") == "1"
+        cm = compat_map() if tv else None      # na TV a ficha abre com estes mesmos dados: precisa das avaliacoes
 
         def pack(ids):
-            return [game_json(rows[i], ug.get(i)) for i in ids if i in rows]
+            return [game_json(rows[i], ug.get(i), cm) for i in ids if i in rows]
         playing = sorted([i for i, v in ug.items() if v["status"] == "jogando"], key=lambda i: -ug[i]["last_played"])
         done = [i for i, v in ug.items() if v["status"] == "concluido"]
         backlog = [i for i, v in ug.items() if v["status"] == "quero_jogar"]
@@ -280,7 +290,14 @@ def registrar(ctx):
                             (uid,)).fetchone()["s"]
         total = sum(v["seconds"] for v in ug.values())
         top = sorted(ug, key=lambda i: -ug[i]["seconds"])[:5]
-        return jsonify({"playing": pack(playing), "done": pack(done), "backlog": pack(backlog), "recent": pack(recent),
+        extra = {}
+        if tv:      # Lobby da TV: tudo o que ele mostra, para a TV nao precisar da biblioteca inteira
+            vis = ctx.visiveis(rows.values(), uid)
+            az = sorted(vis, key=lambda r: ordem_az(r["title"]))[:30]
+            extra = {"favoritos": pack([r["id"] for r in sorted((rows[i] for i, v in ug.items() if v["favorite"] and i in rows), key=lambda r: r["title"].lower())]),
+                     "az": pack([r["id"] for r in az]), "jogos": len(vis), "meus": ctx.lista_meus(ug),
+                     "marca": ctx.lista_marca(vis, cm)}
+        return jsonify({**extra, "playing": pack(playing), "done": pack(done), "backlog": pack(backlog), "recent": pack(recent),
                         "daily_pick": pack([pick])[0] if pick else None,
                         "stats": {"today": today, "week": week, "total": total, "games_played": len([1 for v in ug.values() if v["seconds"] > 0]),
                                   "top": pack(top)}})

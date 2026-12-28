@@ -1284,3 +1284,23 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
   2,4 ms. O quadro tem 16,7 ms. Mesmo com a box 10 vezes mais lenta (estimativa, nao medida) so o catastrophe passaria do limite.
 - Como separar as causas em Ajustes > App Android, na TV: sem a linha "Emulador na TV" = nativo fora de uso (bloco nao colado). Com ela, "Ultimo
   jogo (emulador nativo)": velocidade baixa e emulador ocupado perto de 100% = processador; velocidade baixa e ocupado baixo = imagem (filtro/tela).
+
+### 2026-12-27 20:50 - Igor: "Foi na tv mesmo, sera que e porque o app contem muitas informacoes para a tv aguentar?" -> 1.14.1
+- Medido (tests/lab_grande.py, 16 mil jogos, TV de mentira, processador freado 8x): SIM para os menus. Abrir o app baixava e lia a lista inteira
+  (4,2 MB) DUAS vezes; cada volta ao Lobby (inclusive fechar a ficha) baixava de novo e ainda ordenava os 16 mil: 1 a 1,3 s de tela travada.
+- Medido: fundo animado (PicoCluster, Candy, Sun, Aurora) + vidro com desfoque: com a tela PARADA o Chromium daqui gasta 110% a 166% de um nucleo;
+  com fundo parado e sem desfoque, 15% a 18%. No tema Preto parado: 5%.
+- Plano: Lobby da TV pede so o que mostra; lista grande so ao abrir Jogos, em formato enxuto; fundo animado economico na TV, que para sozinho se a
+  TV nao acompanhar; vidro sem desfoque na TV.
+- Achado no caminho: a musica do menu era fabricada na linha da tela (0,1 a 0,4 s AQUI por musica; numa TV box, segundos de tela congelada a cada
+  troca), e as barrinhas da pilula mexiam na altura (refaz a tela a cada quadro): menu parado com musica gastava 87% de um nucleo aqui.
+- Feito (so pagina e servidor; o app Android continua o 2.1):
+  - Lobby da TV pede so o que mostra (/api/lobby?tv=1); biblioteca inteira so em Jogos, uma vez, em formato enxuto (?leve=1).
+  - Fundo animado na TV em 1x e 30 por segundo, parado com a ficha aberta; para sozinho se a TV nao acompanhar (Ajustes > Tela > Fundo animado).
+  - Vidro sem desfoque na TV (translucido, borda clara; nos temas com cena, um pouco mais fechado). A ficha em tela cheia ficou fechada.
+  - Musica fabricada num Web Worker; barrinhas so com transform (e paradas na TV); nome comprido so passa com a pilula escolhida.
+  - PC e celular: abrir o app pede a lista uma vez, nao duas. Fora isso, iguais.
+- Depois (mesmo computador): voltar ao Lobby 996 -> 73 ms de tela travada, fechar a ficha 1343 -> 332, abrir o app 2534 -> 964 (freio 8x, 16 mil jogos).
+  Processador com o menu parado: musica 87% -> 2%, PicoCluster 110% -> 22%, Sun 166% -> 31%, Aurora 151% -> 40%.
+- NAO provado: quanto disso aparece na Mi Box; e nada disso muda o jogo em si (no nativo a pagina ja ficava parada). Falta saber se o jogo dele
+  abre no nativo (Ajustes > App Android > Emulador na TV e a linha "Ultimo jogo").

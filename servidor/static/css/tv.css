@@ -8,6 +8,19 @@
 html.tv { font-size: clamp(16px, calc(100vw / 60), 34px); }
 html.tv body { font-size: 1rem; }
 
+/* ---------- vidro leve ----------
+   Medido (27/12): cada placa de vidro com desfoque e refeita a cada quadro que muda atras dela, e isso dobrava o gasto da tela; a TV box nao
+   acompanhava. Na TV o vidro continua translucido, com a borda clara, mas SEM o desfoque (a versao "mais solida" do APPLE.md, secao 14). O que
+   fica por cima de outras coisas (abas, musica, menus, avisos, ficha) usa o vidro mais fechado, para o texto continuar legivel. */
+html.tv :is(.glass, .glass-thick, .badge, .obadge, .cbadge, .sbadge, .hbtn, #toast) { backdrop-filter: none; -webkit-backdrop-filter: none; }
+html.tv:not([data-theme="1996"]) :is(.nav, .mplayer, .fm-panel, .homemenu, .glass-thick, #toast):not(.sheet) { background: color-mix(in srgb, var(--glass-strong) 55%, var(--bg1)); }
+/* temas com cena desenhada atras: vidro um pouco mais fechado, para nuvem, coracao, estrela ou onda nao atrapalhar a leitura */
+html.tv[data-theme="picocluster"] { --glass: rgba(16,20,44,.72); }
+html.tv[data-theme="candy"] { --glass: rgba(255,255,255,.84); }
+html.tv[data-theme="sun"] { --glass: rgba(48,18,52,.7); }
+html.tv[data-theme="aurora"] { --glass: rgba(14,10,28,.72); }
+html.tv:not([data-theme="1996"]) :is(.badge, .obadge, .cbadge, .sbadge) { background: rgba(0,0,0,.78); }
+
 /* ---------- abas: pilula de vidro no alto, centralizada; some quando o foco desce para a pagina ---------- */
 html.tv .nav { top: calc(var(--safe-t) + .9rem); bottom: auto; width: auto; max-width: calc(100% - 4rem); padding: .3rem; gap: 0; border-radius: 999px;
   transition: transform .5s var(--spring), opacity .3s ease; }
@@ -94,10 +107,9 @@ html.tv .more-row { margin-top: 2rem; }
 html.tv .sheet.tvs { inset: 0; left: 0; top: 0; bottom: 0; width: auto; height: 100%; max-height: none; border-radius: 0; border: 0; overflow: hidden auto;
   display: grid; grid-template-columns: 14rem minmax(0, 1fr); column-gap: 3rem; align-items: start;
   padding: calc(var(--safe-t) + 2.4rem) calc(var(--safe-r) + 3.6rem) calc(var(--safe-b) + 2.4rem) calc(var(--safe-l) + 3.6rem);
-  background: color-mix(in srgb, var(--bg1) 86%, transparent); backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%);
+  background: linear-gradient(165deg, color-mix(in srgb, var(--bg1) 70%, var(--bg2)), var(--bg1) 60%);      /* fechada: cobre a tela toda, e a TV nao precisa desenhar o que esta atras */
   transform: scale(1.03); opacity: 0; transition: transform .5s var(--spring), opacity .3s ease; }
 html.tv .sheet.tvs.on { transform: none; opacity: 1; }
-html.tv.rt .sheet.tvs { background: var(--bg1); backdrop-filter: none; -webkit-backdrop-filter: none; }
 html.tv .tvs-cover { position: sticky; top: 0; border-radius: .9rem; box-shadow: 0 1.4rem 3rem -1rem rgba(0,0,0,.7); }
 html.tv .tvs-info { display: flex; flex-direction: column; gap: 1.15rem; min-width: 0; padding-bottom: .5rem; }
 html.tv .tvs-info h2 { font-size: 2.1rem; line-height: 1.06; letter-spacing: -.024em; }
@@ -112,7 +124,7 @@ html.tv .compat-now .face { font-size: 1.7rem; }
 
 /* ---------- Loja ---------- */
 html.tv .store-row { grid-auto-columns: 9.6rem; }
-html.tv .scard.glass { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--glass-strong); }
+html.tv .scard.glass { background: var(--glass-strong); }
 html.tv .scard { transition: transform .45s var(--spring); }
 html.tv .scard:focus-within { transform: scale(1.05); z-index: 3; }
 html.tv .scard .ext { display: none; }                         /* abrir no site da Lexaloffle: na TV abriria outro app */
@@ -135,6 +147,11 @@ html.tv.ficha .mplayer { visibility: hidden; opacity: 0; }        /* ficha do jo
 html.tv.mp-vis:not([data-theme="1996"]) .nav { left: calc(50% - 7rem); }
 html.tv.tv-abas-fora .mplayer { transform: translateY(calc(-100% - 2rem)); opacity: 0; pointer-events: none; }
 html.tv .mp-t { font-size: .8rem; }
+/* nada fica se mexendo sozinho na TV (cada quadro repinta a tela): barrinhas paradas; o nome comprido so passa com a pilula escolhida, como no Apple TV */
+html.tv .mplayer:not(.muted) .mp-eq i { animation: none; transform: scaleY(.55); }
+html.tv .mplayer:not(.muted) .mp-eq i:nth-child(2) { transform: scaleY(1); }
+html.tv .mplayer:not(:focus-within) .mp-t.scroll { text-overflow: ellipsis; -webkit-mask-image: none; mask-image: none; }
+html.tv .mplayer:not(:focus-within) .mp-t.scroll .mp-in { display: inline; animation: none; padding: 0; }
 
 /* Sun: o fim do ceu e claro (laranja/dourado); nome dos jogos com sombra para continuar legivel em cima dele */
 html.tv[data-theme="sun"] :is(.card .t, .card .a, .tv-row h2) { text-shadow: 0 1px 12px rgba(50,8,40,.75), 0 0 3px rgba(50,8,40,.5); }

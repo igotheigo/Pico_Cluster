@@ -119,6 +119,7 @@
       if (seg.dataset.dev === 'hapticMs') P.buzzTap();   // ja sente a forca escolhida
       if (seg.dataset.dev === 'turbo' && t.dataset.v === 'only') toast('Só turbo não é recomendado para jogos que pedem precisão (plataforma, ritmo, quebra-cabeça).');
       P.applyDev();
+      if (seg.dataset.dev === 'fundo') { PC.fundo.esquece(); PC.stars.sync(); PC.scene.sync(); $('#fundo-info').textContent = PC.fundoTxt(); }      // escolheu de novo: mede de novo
       if (seg.dataset.dev === 'tvui' && PC.applyTV()) {   // layout da TV mudou: redesenha a tela e volta o foco para a mesma opcao
         var v = t.dataset.v; onRoute();
         setTimeout(function () { var b2 = document.querySelector('[data-dev=tvui] [data-v="' + v + '"]'); if (b2) PC.focusEl(b2); }, 60);

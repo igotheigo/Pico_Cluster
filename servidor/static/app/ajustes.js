@@ -6,6 +6,14 @@
   var $ = PC.$, $$ = PC.$$, S = PC.S, THEMES = PC.THEMES, esc = PC.esc, toast = PC.toast;
 
   /* ---------- ajustes ---------- */
+  function fundoTxt() {      // TV: o que o Automatico decidiu aqui (cenas.js mede)
+    var d = window.PicoPlayer.dev.fundo || 'auto', l = PC.fundo.lento(), tema = document.documentElement.dataset.theme, tem = ['picocluster', 'candy', 'sun', 'aurora'].indexOf(tema) >= 0;
+    if (!tem) return 'Vale para os temas PicoCluster, Candy, Sun e Aurora. O tema escolhido agora não tem fundo animado.';
+    if (d === 'on') return 'Sempre animado. Se os menus ficarem lentos, volte para o Automático.';
+    if (d === 'off') return 'Parado nesta TV. Deixa os menus mais leves.';
+    return l ? 'Parado: esta TV não acompanhou a animação (' + l.q + ' imagens por segundo). Assim os menus ficam mais leves.' : 'Animado enquanto esta TV acompanhar; se os menus ficarem lentos, o fundo para sozinho.';
+  }
+  PC.fundoTxt = fundoTxt;
   function viewSettings(page) {
     var P = window.PicoPlayer, d = P.dev, p = S.prefs || {};
     var seg = function (key, opts, cur) { return '<div class="seg" data-dev="' + key + '">' + opts.map(function (o) { return '<button data-v="' + o[0] + '" aria-pressed="' + (String(cur) === String(o[0])) + '">' + o[1] + '</button>'; }).join('') + '</div>'; };
@@ -15,7 +23,7 @@
       '<div class="li"><span>Reduzir movimento (pausa as estrelas e animações)</span><label class="switch"><input type="checkbox" id="rm"' + (p.reduce_motion ? ' checked' : '') + ' aria-label="Reduzir movimento"></label></div></div></section>' +
       '<section><h2 style="margin-bottom:.8rem">Tela <span class="small">(só neste aparelho)</span></h2><div class="list glass"><div class="li"><div><span>Layout da TV</span><div class="small">' +
         (PC.tvAuto() ? 'Telas grandes e simples para usar com controle. No Automático já liga aqui, porque este aparelho é uma TV.' : 'Telas grandes e simples para usar com controle. No Automático liga sozinho no app do PicoCluster na TV; ligue aqui se este aparelho estiver numa TV.') +
-        '</div></div>' + seg('tvui', [['auto', 'Automático'], ['on', 'Ligado'], ['off', 'Desligado']], d.tvui || 'auto') + '</div></div></section>' +
+        '</div></div>' + seg('tvui', [['auto', 'Automático'], ['on', 'Ligado'], ['off', 'Desligado']], d.tvui || 'auto') + '</div>' + (PC.tvOn() ? '<div class="li"><div><span>Fundo animado</span><div class="small" id="fundo-info">' + fundoTxt() + '</div></div>' + seg('fundo', [['auto', 'Automático'], ['on', 'Ligado'], ['off', 'Parado']], d.fundo || 'auto') + '</div>' : '') + '</div></section>' +
       (window.PicoApp ? '<section><h2 style="margin-bottom:.8rem">App Android</h2><div class="list glass"><div class="li"><div><span>Servidor</span><div class="small">' + esc(String(window.PicoApp.endereco() || '')) + '</div></div>' +
         '<button class="btn sm" data-appserver="1">Trocar</button></div>' + appVersaoHtml() + somTvHtml() + '</div></section>' : '') +
       '<section><h2 style="margin-bottom:.8rem">Música <span class="small">(da sua conta)</span></h2><div class="list glass">' +

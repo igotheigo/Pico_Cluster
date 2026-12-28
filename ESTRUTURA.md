@@ -73,6 +73,13 @@ Ordem no `index.html`: `base`, `biblioteca`, `jogo`, `ajustes`, `jogador`, `menu
 - `tv.css` vem depois de `temas.css`: o layout da TV (classe `html.tv`) sobrepoe o layout de todos os temas; o 1996 tem o
   seu bloco no fim do arquivo. Tudo em rem (a raiz cresce com a largura da tela). Quem liga: `PC.tvOn()` no nucleo.js
   (sozinho no app da TV ou em Ajustes > Tela > Layout da TV, salvo por aparelho em `P.dev.tvui`).
+- **App leve na TV** (1.14.1; medir com `tests/lab_grande.py`, provar com `tests/e2e_tv_leve.py`):
+  - `casca.js`: o Lobby da TV usa `lobbyDados()` (`/api/lobby?tv=1`: so o que mostra, mais `meus` e `marca`); `S.parcial` = a pagina so tem os
+    jogos do Lobby. A biblioteca inteira (`loadGames()`, na TV `/api/games?leve=1`, montada por `montaLeve`) so vem ao abrir Jogos, e de novo
+    so se a `marca` do servidor mudar (`S.velha`). Campo novo no jogo: mudar `game_json`, a lista `jogos` do `?leve=1` e `montaLeve` juntos.
+  - `cenas.js`, `fundo`: fundo animado em 1x e 30 por segundo, parado com a ficha aberta; no Automatico para sozinho se a TV nao acompanhar.
+  - `tv.css`, "vidro leve": nenhum `backdrop-filter` na TV. Nada pode ficar se mexendo sozinho na TV (cada quadro repinta a tela).
+  - `music.js` tambem roda como Web Worker: fabrica a musica do menu fora da linha da tela (vale para todos os aparelhos).
 - `movimento.css` e o ultimo: "Reduzir movimento" tem de valer sobre as animacoes de todas as partes.
 - Ponto conhecido: existem duas regras `.spin` (Loja e carregando o jogo). Como a da Loja vem depois, ela vale nas duas
   (era assim no app.css antigo). Se for mudar, mude de proposito e confira.

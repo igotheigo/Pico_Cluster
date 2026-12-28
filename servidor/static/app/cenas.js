@@ -5,6 +5,42 @@
   'use strict';
   var $ = PC.$;
 
+  /* ---------- fundo animado na TV ----------
+     Cada quadro do fundo faz a tela inteira ser pintada de novo; numa TV box isso tomava o processador mesmo com o menu parado.
+     Na TV: resolucao simples (1x), 30 quadros por segundo e parado enquanto a ficha cobre a tela. No Automatico, se mesmo assim a tela
+     nao acompanhar (menos de 40 atualizacoes por segundo durante uns 6 s), o fundo fica parado, com a cena desenhada, por 14 dias
+     neste aparelho. Ajustes > Tela > Fundo animado: Automatico, Ligado ou Parado. */
+  var fundo = (function () {
+    var KEY = 'pc.fundo', n = 0, t0 = 0, ruins = 0, feito = 0;
+    function tv() { return document.documentElement.classList.contains('tv'); }
+    function modo() { var d = window.PicoPlayer && window.PicoPlayer.dev; return (d && d.fundo) || 'auto'; }
+    function lento() {      // o que ja foi medido nesta TV, para este tema
+      try { var j = JSON.parse(localStorage.getItem(KEY) || 'null'); return j && j.tema === document.documentElement.dataset.theme && Date.now() - j.t < 14 * 864e5 ? j : null; } catch (e) { return null; }
+    }
+    return {
+      tv: tv, lento: lento,
+      dpr: function () { return tv() ? 1 : Math.min(window.devicePixelRatio || 1, 2); },
+      parado: function () { return document.documentElement.classList.contains('rm') || (tv() && (modo() === 'off' || (modo() === 'auto' && !!lento()))); },
+      espera: function () { return tv() && document.documentElement.classList.contains('ficha'); },      // a ficha da TV cobre a tela toda
+      zera: function () { n = t0 = ruins = feito = 0; },
+      esquece: function () { try { localStorage.removeItem(KEY); } catch (e) { /* ok */ } },
+      /* chamada a cada quadro da tela; true = este quadro nao desenha (30 por segundo) */
+      pula: function (t) {
+        if (!tv()) return false;
+        n++; if (!t0) { t0 = t; n = 0; }
+        if (t - t0 >= 2000) {
+          var q = n * 1000 / (t - t0); n = 0; t0 = t; ruins = q < 40 ? ruins + 1 : 0;
+          if (ruins >= 3 && modo() === 'auto') {
+            try { localStorage.setItem(KEY, JSON.stringify({ tema: document.documentElement.dataset.theme, q: Math.round(q), t: Date.now() })); } catch (e) { /* ok */ }
+            setTimeout(function () { stars.sync(); scene.sync(); }, 0);
+          }
+        }
+        if (t - feito < 30) return true;      // 60 -> 30 por segundo (com folga para a tela de 59,94)
+        feito = t; return false;
+      }
+    };
+  })();
+
   /* ---------- estrelas do tema PicoCluster (pausam no jogo, com movimento reduzido e com a aba oculta) ---------- */
   var stars = (function () {
     /* Tema PicoCluster: estrelas azuis e vermelhas que brilham e descem devagar, e de vez em quando uma luz cruza o ceu.
@@ -13,7 +49,7 @@
        Pausa durante o jogo e com a aba escondida, para nao gastar GPU. */
     var cv = $('#stars'), cx = cv.getContext('2d'), pts = [], lights = [], raf = 0, w = 0, h = 0, t0 = 0, next = 0;
     var COL = ['41,173,255', '255,0,77', '120,200,255', '255,90,130'];
-    function size() { var d = Math.min(window.devicePixelRatio || 1, 2); w = innerWidth; h = innerHeight; cv.width = Math.round(w * d); cv.height = Math.round(h * d); cx.setTransform(d, 0, 0, d, 0, 0); }
+    function size() { var d = fundo.dpr(); w = innerWidth; h = innerHeight; cv.width = Math.round(w * d); cv.height = Math.round(h * d); cx.setTransform(d, 0, 0, d, 0, 0); }
     function seed() {
       pts = []; var n = Math.round(Math.max(22, Math.min(55, w * h / 24000)));
       for (var i = 0; i < n; i++) pts.push({ x: Math.random() * w, y: Math.random() * h, r: Math.random() * 1.4 + 1, v: Math.random() * .5 + .45,
@@ -50,12 +86,12 @@
       });
     }
     var lastT = 0;
-    function loop(t) { var k = lastT ? Math.min(4, (t - lastT) / (1000 / 60)) : 1; lastT = t; draw(t - t0, true, k); raf = requestAnimationFrame(loop); }
+    function loop(t) { if (fundo.pula(t)) { raf = requestAnimationFrame(loop); return; } var k = lastT ? Math.min(4, (t - lastT) / (1000 / 60)) : 1; lastT = t; draw(t - t0, true, k); raf = requestAnimationFrame(loop); }
     function sync() {
       var el = document.documentElement;
       cancelAnimationFrame(raf); raf = 0;
-      if (el.dataset.theme !== 'picocluster' || el.classList.contains('playing') || document.visibilityState !== 'visible') return;
-      var still = el.classList.contains('rm');
+      if (el.dataset.theme !== 'picocluster' || el.classList.contains('playing') || document.visibilityState !== 'visible' || fundo.espera()) return;
+      var still = fundo.parado(); fundo.zera();
       size(); if (!pts.length) seed();
       if (still) { lights = []; draw(0, false); } else { t0 = performance.now(); lastT = 0; next = 800; raf = requestAnimationFrame(loop); }
     }
@@ -70,7 +106,7 @@
      ficam paradas e visiveis (APPLE.md). Cada coracao/nuvem e desenhado uma vez numa imagem e so copiado a cada quadro (leve). */
   var scene = (function () {
     var cv = $('#scene'), cx = cv.getContext('2d'), w = 0, h = 0, raf = 0, kind = '', items = [], sun = null, last = 0, dpr = 1;
-    function size() { dpr = Math.min(window.devicePixelRatio || 1, 2); w = innerWidth; h = innerHeight; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+    function size() { dpr = fundo.dpr(); w = innerWidth; h = innerHeight; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cx.setTransform(dpr, 0, 0, dpr, 0, 0); }
     function sprite(sw, sh, fn) { var c = document.createElement('canvas'); c.width = Math.ceil(sw * dpr); c.height = Math.ceil(sh * dpr); var g = c.getContext('2d'); g.scale(dpr, dpr); fn(g); return c; }
     /* ---- Candy ---- */
     var HEART = ['#ff4f93', '#ff7fb2', '#ffb3d1', '#f0367f', '#ffd0e3'];
@@ -233,6 +269,7 @@
     }
     function draw(dt, moving) { (kind === 'candy' ? drawCandy : kind === 'sun' ? drawSun : drawAurora)(dt, moving); }
     function frame(t) {
+      if (fundo.pula(t)) { raf = requestAnimationFrame(frame); return; }
       var dt = last ? Math.min(3, (t - last) / 16.67) : 1; last = t;
       draw(dt, true);
       raf = requestAnimationFrame(frame);
@@ -240,9 +277,10 @@
     function sync() {
       var el = document.documentElement, k = el.dataset.theme;
       cancelAnimationFrame(raf); raf = 0; last = 0;
-      if ((k !== 'candy' && k !== 'sun' && k !== 'aurora') || el.classList.contains('playing') || document.visibilityState !== 'visible') return;
-      if (k !== kind || !items.length || cv.width !== Math.round(innerWidth * Math.min(window.devicePixelRatio || 1, 2))) { kind = k; size(); if (k === 'candy') seedCandy(); else if (k === 'sun') seedSun(); else seedAurora(); }
-      if (el.classList.contains('rm')) draw(0, false);
+      if ((k !== 'candy' && k !== 'sun' && k !== 'aurora') || el.classList.contains('playing') || document.visibilityState !== 'visible' || fundo.espera()) return;
+      fundo.zera();
+      if (k !== kind || !items.length || cv.width !== Math.round(innerWidth * fundo.dpr())) { kind = k; size(); if (k === 'candy') seedCandy(); else if (k === 'sun') seedSun(); else seedAurora(); }
+      if (fundo.parado()) draw(0, false);
       else raf = requestAnimationFrame(frame);
     }
     addEventListener('resize', function () { items = []; sync(); });
@@ -259,5 +297,5 @@
   document.addEventListener('input', function (e) { if (e.target.matches && e.target.matches('input[type=range]')) rangeFill(e.target); }, true);
 
   /* usado pelos outros arquivos */
-  PC.rangeFill = rangeFill; PC.scene = scene; PC.stars = stars;
+  PC.rangeFill = rangeFill; PC.scene = scene; PC.stars = stars; PC.fundo = fundo;
 })(window.PC = window.PC || {});

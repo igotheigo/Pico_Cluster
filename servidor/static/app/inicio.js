@@ -51,7 +51,11 @@
   var rowsQueued = false;
   function rowsSoon() {
     if (rowsQueued) return; rowsQueued = true;
-    requestAnimationFrame(function () { rowsQueued = false; $$('.row-scroll').forEach(function (r) { if (r.__nav && r.__nav.isConnected) rowState(r); else rowNav(r); }); $$('input[type=range]').forEach(rangeFill); });
+    requestAnimationFrame(function () {
+      rowsQueued = false; $$('input[type=range]').forEach(rangeFill);
+      if (PC.tvOn()) return;      // na TV as fileiras nao tem setas (o direcional ja anda)
+      $$('.row-scroll').forEach(function (r) { if (r.__nav && r.__nav.isConnected) rowState(r); else rowNav(r); });
+    });
   }
   new MutationObserver(rowsSoon).observe(document.body, { childList: true, subtree: true });
   window.addEventListener('resize', rowsSoon);
@@ -66,9 +70,10 @@
       window.PicoMusic.setEnabled(!!S.user && S.prefs.music !== false);
       window.PicoMusic.setRepeat(S.prefs.music_repeat === undefined ? 2 : S.prefs.music_repeat);
       if (!S.user) return renderAuth();
-      return loadGames().then(function () {
+      var O = window.PicoOffline, semRede = !O.online() && Object.keys(O.list()).length;   // sem internet: abre direto nos jogos guardados
+      var noLobby = ['', '#/', '#/lobby'].indexOf(location.hash) >= 0;
+      return (PC.tvOn() && noLobby && !semRede ? Promise.resolve() : loadGames()).then(function () {      // TV: o Lobby busca so o que mostra
         peekUpd();
-        var O = window.PicoOffline, semRede = !O.online() && Object.keys(O.list()).length;   // sem internet: abre direto nos jogos guardados
         if (!location.hash || location.hash === '#/' || (semRede && location.hash === '#/lobby')) history.replaceState(null, '', semRede ? '#/biblioteca' : '#/lobby');
         onRoute();
       });

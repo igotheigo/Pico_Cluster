@@ -6,7 +6,7 @@
 var CACHE = 'pc-casca-v6', API = 'pc-api-v1';
 var CASCA = ['/', '/static/css/base.css', '/static/css/biblioteca.css', '/static/css/jogo.css', '/static/css/ajustes.css', '/static/css/jogador.css', '/static/css/menu-home.css', '/static/css/loja.css', '/static/css/temas.css', '/static/css/tv.css', '/static/css/movimento.css', '/static/app/nucleo.js', '/static/app/cenas.js', '/static/app/casca.js', '/static/app/biblioteca.js', '/static/app/filtros.js', '/static/app/loja.js', '/static/app/jogo.js', '/static/app/admin.js', '/static/app/ajustes.js', '/static/app/cliques.js', '/static/app/menu-home.js', '/static/app/modo-tv.js', '/static/app/tv.js', '/static/app/inicio.js', '/static/player.js', '/static/filters.js', '/static/music.js', '/static/offline.js', '/static/somfila.js',
   '/manifest.webmanifest', '/static/icons/icon-192.png', '/static/icons/icon-512.png', '/static/icons/apple-touch-icon.png'];
-var LISTAS = ['/api/state', '/api/games', '/api/collections', '/api/lobby'];   // para o app abrir sem internet ja com a biblioteca
+var LISTAS = ['/api/state', '/api/games', '/api/collections', '/api/lobby', '/api/games?leve=1', '/api/lobby?tv=1'];   // para o app abrir sem internet ja com a biblioteca
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(CASCA); }).then(function () { return self.skipWaiting(); }));
 });
@@ -34,9 +34,10 @@ self.addEventListener('fetch', function (e) {
     return e.respondWith(fetch(r).then(function (res) { if (res.ok) guarda(CACHE, shell, res); return res; })
       .catch(function () { return caches.match(shell, { ignoreVary: true }).then(function (m) { return m || Response.error(); }); }));
   }
-  if (LISTAS.indexOf(u.pathname) >= 0 && !u.search) {
-    return e.respondWith(fetch(r).then(function (res) { if (res.ok) guarda(API, u.pathname, res); return res; })
-      .catch(function () { return caches.match(u.pathname, { cacheName: API, ignoreVary: true }).then(function (m) { return m || Response.error(); }); }));
+  var lista = u.pathname + u.search;
+  if (LISTAS.indexOf(lista) >= 0) {
+    return e.respondWith(fetch(r).then(function (res) { if (res.ok) guarda(API, lista, res); return res; })
+      .catch(function () { return caches.match(lista, { cacheName: API, ignoreVary: true }).then(function (m) { return m || Response.error(); }); }));
   }
   // o que pode estar num jogo guardado: rede; se falhar, a copia (pagina do jogo, cartucho, emulador, capa, save...)
   var p = u.pathname;

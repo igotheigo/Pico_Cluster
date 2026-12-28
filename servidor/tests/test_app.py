@@ -198,6 +198,50 @@ def test_playtime_and_lobby(env):
     assert L["playing"][0]["id"] == g and L["daily_pick"] is not None
 
 
+def _abre_leve(r):
+    """O que a pagina da TV faz com a lista enxuta (casca.js, montaLeve)."""
+    out = []
+    for i, t, a, sha, tags, kind, man, add in r["jogos"]:
+        m = r["meus"].get(i, [0, "", 0, 0, "", ""])
+        out.append({"id": i, "title": t, "author": a, "manual": bool(man), "kind": kind, "tags": tags.split(",") if tags else [], "v": sha or i, "compat": r["compat"].get(i, {}),
+                    "favorite": bool(m[0]), "status": m[1], "seconds": m[2], "last_played": m[3], "notes": m[4], "core": m[5] or "nativo", "added_at": add, "top": r["ranks"].get(i)})
+    return out
+
+
+def test_lista_enxuta_e_lobby_da_tv(env):
+    app, c, _ = env
+    setup_admin(c)
+    jogos = c.get("/api/games").get_json()["games"]
+    g, g2 = jogos[0]["id"], jogos[1]["id"]
+    c.put("/api/games/%s/state" % g, json={"favorite": True, "status": "concluido", "notes": "fase 3", "core": "fake08"}, headers=H)
+    c.post("/api/games/%s/playtime" % g2, json={"seconds": 90}, headers=H)
+    c.put("/api/games/%s/compat" % g, json={"core": "fake08", "level": "falhas", "note": "som"}, headers=H)
+    leve, cheia = c.get("/api/games?leve=1").get_json(), c.get("/api/games").get_json()
+    assert _abre_leve(leve) == cheia["games"] and leve["top"] == cheia["top"]        # os MESMOS jogos, na mesma ordem
+    assert any(x["compat"] for x in cheia["games"]) and any(x["core"] == "fake08" for x in cheia["games"])
+    normal, tv = c.get("/api/lobby").get_json(), c.get("/api/lobby?tv=1").get_json()
+    assert "az" not in normal and "meus" not in normal                                # celular e PC: igual a antes
+    assert [x["id"] for x in tv["favoritos"]] == [g] and tv["favoritos"][0]["compat"]["fake08"]["level"] == "falhas"
+    assert tv["jogos"] == len(jogos) and len(tv["az"]) == min(30, len(jogos))
+    assert tv["marca"] == leve["marca"] and tv["meus"] == leve["meus"]
+    assert {k: v for k, v in tv["stats"].items() if k != "top"} == {k: v for k, v in normal["stats"].items() if k != "top"}
+    c.put("/api/games/%s/state" % g2, json={"favorite": True}, headers=H)             # favoritar nao faz a TV baixar a lista de novo
+    assert c.get("/api/lobby?tv=1").get_json()["marca"] == leve["marca"]
+    c.patch("/api/admin/games/%s" % g, json={"title": "Outro Nome"}, headers=H)       # renomear faz
+    assert c.get("/api/lobby?tv=1").get_json()["marca"] != leve["marca"]
+    c.post("/api/admin/users", json={"username": "ana", "password": "senha123"}, headers=H)
+    ana, _ = login(app, "ana", "senha123")
+    la = ana.get("/api/lobby?tv=1").get_json()
+    assert la["favoritos"] == [] and la["meus"] == {}                                 # nada do outro usuario
+    assert app.test_client().get("/api/games?leve=1").status_code == 401 and app.test_client().get("/api/lobby?tv=1").status_code == 401
+
+
+def test_ordem_az():
+    from pc.jogos import ordem_az
+    t = ["zebra", "Água", "agua 2", "1942", "Banana", "[demo]", "ábaco", "", None, "élan", "Eco"]
+    assert sorted(t, key=ordem_az) == ["", None, "[demo]", "1942", "ábaco", "Água", "agua 2", "Banana", "Eco", "élan", "zebra"]
+
+
 def test_export_and_frame_path(env):
     app, c, _ = env
     setup_admin(c)

@@ -13,23 +13,21 @@
   var AZ = 30;
   function lobbyTV(L, st) {
     var row = function (t, list, extra) { return list.length ? '<section class="tv-row"><h2>' + t + '</h2><div class="row-scroll">' + list.map(function (g) { return card(g); }).join('') + (extra || '') + '</div></section>' : ''; };
-    var fav = S.games.filter(function (g) { return g.favorite; });
-    var az = S.games.slice().sort(function (a, b) { return a.title.localeCompare(b.title, 'pt-BR', { sensitivity: 'base' }); });
     var html = '';
     if (L.daily_pick) html += '<section><div class="hero tv-hero glass"><img class="cover" alt="" src="/api/games/' + L.daily_pick.id + '/cover?v=' + (L.daily_pick.v || '') + '"><div class="meta"><div class="eyebrow">Escolha do dia</div><h2>' + esc(L.daily_pick.title) + '</h2>' +
       (L.daily_pick.author ? '<div class="byline">por ' + esc(L.daily_pick.author) + '</div>' : '') + '<div class="actions"><button class="btn primary" data-play="' + L.daily_pick.id + '">Jogar</button><button class="btn" data-game="' + L.daily_pick.id + '">Detalhes</button></div></div></div></section>';
-    html += row('Jogando agora', L.playing) + row('Favoritos', fav.slice(0, AZ)) + row('Quero jogar', L.backlog) + row('Concluídos', L.done) +
-      row('Todos de A a Z', az.slice(0, AZ), az.length > AZ ? '<button class="card vt" data-go="biblioteca"><span class="vt-i" aria-hidden="true">›</span><span class="t">Ver todos</span><span class="a">' + az.length.toLocaleString('pt-BR') + ' jogos</span></button>' : '');
-    if (!S.games.length) html += emptyMsg('A biblioteca está vazia. O administrador adiciona cartuchos pelo PC ou pelo celular.');
+    html += row('Jogando agora', L.playing) + row('Favoritos', L.favoritos.slice(0, AZ)) + row('Quero jogar', L.backlog) + row('Concluídos', L.done) +
+      row('Todos de A a Z', L.az, L.jogos > AZ ? '<button class="card vt" data-go="biblioteca"><span class="vt-i" aria-hidden="true">›</span><span class="t">Ver todos</span><span class="a">' + L.jogos.toLocaleString('pt-BR') + ' jogos</span></button>' : '');
+    if (!L.jogos) html += emptyMsg('A biblioteca está vazia. O administrador adiciona cartuchos pelo PC ou pelo celular.');
     html += '<section class="tv-row"><h2>Estatísticas</h2><div class="tiles"><div class="tile glass"><b>' + fmtTime(st.today) + '</b><span>Hoje</span></div><div class="tile glass"><b>' + fmtTime(st.week) + '</b><span>Últimos 7 dias</span></div><div class="tile glass"><b>' + fmtTime(st.total) + '</b><span>Total</span></div><div class="tile glass"><b>' + st.games_played + '</b><span>Jogos jogados</span></div></div></section>';
     return html;
   }
   function viewLobby(page) {
     page.innerHTML = '<div class="page-head"><h1>Olá, ' + esc(S.user.username) + '</h1></div><div class="muted">Carregando…</div>';
-    Promise.all([api('/api/lobby'), loadGames()]).then(function (r) {
+    if (PC.tvOn()) return PC.lobbyDados().then(function (L) { if (route().name === 'lobby') page.innerHTML = lobbyTV(L, L.stats); }).catch(function (e) { page.innerHTML = emptyMsg(esc(e.message)); });
+    Promise.all([api('/api/lobby'), loadGames(true)]).then(function (r) {
       if (route().name !== 'lobby') return;
       var L = r[0], st = L.stats;
-      if (PC.tvOn()) { page.innerHTML = lobbyTV(L, st); return; }
       var html = '<div class="page-head"><div><div class="eyebrow">Lobby</div><h1>Olá, ' + esc(S.user.username) + '</h1></div></div>';
       if (L.daily_pick) html += '<section><div class="hero glass"><img class="cover" alt="" src="/api/games/' + L.daily_pick.id + '/cover?v=' + (L.daily_pick.v || '') + '"><div class="meta"><div class="eyebrow">Escolha do dia</div><h2>' + esc(L.daily_pick.title) + '</h2><p class="muted" style="margin:0">Uma sugestão nova a cada dia.</p><div class="actions"><button class="btn primary" data-play="' + L.daily_pick.id + '">Jogar</button><button class="btn" data-game="' + L.daily_pick.id + '">Detalhes</button></div></div></div></section>';
       html += '<section><h2 style="margin-bottom:.8rem">Jogando agora</h2>' + (L.playing.length ? '<div class="row-scroll">' + L.playing.map(card).join('') + '</div>' : emptyMsg('Nada em andamento. Abra um jogo e ele aparece aqui.')) + '</section>';
@@ -156,7 +154,8 @@
     };
     q.oninput = function () { S.qs[mode] = q.value; if (q.value.trim()) S.surp = null; draw(); };
     window.onpcgames = function () { if (page.isConnected && S.games.length) draw(); };
-    if (S.games.length) draw(); else { $('#gal').innerHTML = '<div class="muted">Carregando…</div>'; loadGames().then(draw).catch(function (e) { $('#gal').innerHTML = emptyMsg(esc(e.message)); }); }
+    var falta = S.velha || (S.parcial && mode !== 'fav');      // TV: o Lobby ja trouxe todos os favoritos; Jogos precisa da lista inteira
+    if (S.games.length && !falta) draw(); else { $('#gal').innerHTML = '<div class="muted">Carregando…</div>'; loadGames().then(draw).catch(function (e) { $('#gal').innerHTML = emptyMsg(esc(e.message)); }); }
   }
 
   var tvMais = null;

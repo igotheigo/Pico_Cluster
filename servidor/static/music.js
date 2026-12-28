@@ -81,6 +81,25 @@
     return { data: out, loopStart: loopIdx >= 0 ? visited[loopIdx] : -1 };
   }
 
+  /* Fabricar uma musica leva de 0,1 a 0,4 s num PC e segundos numa TV box; feito na pagina, a tela congelava a cada troca de musica.
+     Por isso este mesmo arquivo tambem roda numa linha separada (Web Worker): ali ele so fabrica a musica e devolve o som. */
+  if (typeof window === 'undefined') {
+    self.onmessage = function (e) { var r = render(e.data.A, e.data.st, e.data.seg); self.postMessage(r, [r.data.buffer]); };
+    return;
+  }
+  function gera(A, st, seg) {
+    return new Promise(function (ok, ruim) {
+      var w = null, aqui = function () { if (w) w.terminate(); w = null; try { ok(render(A, st, seg)); } catch (e) { ruim(e); } };   // sem linha separada: na pagina, como antes
+      if (!window.Worker) return aqui();
+      try {
+        w = new Worker('/static/music.js');
+        w.onmessage = function (e) { M.linha = true; w.terminate(); ok(e.data); };
+        w.onerror = function (e) { if (e.preventDefault) e.preventDefault(); M.linha = false; aqui(); };
+        w.postMessage({ A: { sfx: A.sfx, music: A.music }, st: st, seg: seg });
+      } catch (e) { aqui(); }
+    });
+  }
+
   /* ---------- mini-player ---------- */
   var M = { ctx: null, gain: null, src: null, game: null, started: false, muted: false, api: null, el: null, enabled: true, busy: false,
             repeat: 2, hist: [], target: Infinity, t0: 0, timer: 0, onOpen: null };
@@ -147,19 +166,20 @@
       if (!lista.length) throw new Error('sem musica');
       var novas = lista.filter(function (s) { return M.hist.indexOf(pick.id + ':' + s.start) < 0; });
       var esc2 = (novas.length ? novas : lista)[Math.floor(Math.random() * (novas.length || lista.length))];
-      var st = esc2.start;
-      var r = render(A, st, 180);
-      var buf = M.ctx.createBuffer(1, r.data.length, SR); buf.copyToChannel(r.data, 0);
-      stopSrc();
-      var s = M.ctx.createBufferSource(); s.buffer = buf;
-      if (r.loopStart >= 0) { s.loop = true; s.loopStart = r.loopStart / SR; s.loopEnd = r.data.length / SR; }
-      else s.onended = function () { next(); };
-      s.connect(M.gain); s.start();
-      M.src = s; M.game = pick; M.song = st; M.busy = false; M.tries = 0; ui();
-      M.t0 = M.ctx.currentTime; M.r = { loopStart: r.loopStart, len: r.data.length }; M.target = alvo(r); vigia(); lembra(pick.id, st);
-      M.gain.gain.setValueAtTime(0, M.ctx.currentTime);
-      if (!M.muted && !M.paused) fadeTo(0.5, 2.5);   // entra suave
+      return gera(A, esc2.start, 180).then(function (r) { toca(pick, esc2.start, r); });
     }).catch(function () { M.busy = false; M.tries = (M.tries || 0) + 1; if (M.tries < 6) return next(pick.id); M.tries = 0; });
+  }
+  function toca(pick, st, r) {
+    var buf = M.ctx.createBuffer(1, r.data.length, SR); buf.copyToChannel(r.data, 0);
+    stopSrc();
+    var s = M.ctx.createBufferSource(); s.buffer = buf;
+    if (r.loopStart >= 0) { s.loop = true; s.loopStart = r.loopStart / SR; s.loopEnd = r.data.length / SR; }
+    else s.onended = function () { next(); };
+    s.connect(M.gain); s.start();
+    M.src = s; M.game = pick; M.song = st; M.busy = false; M.tries = 0; ui();
+    M.t0 = M.ctx.currentTime; M.r = { loopStart: r.loopStart, len: r.data.length }; M.target = alvo(r); vigia(); lembra(pick.id, st);
+    M.gain.gain.setValueAtTime(0, M.ctx.currentTime);
+    if (!M.muted && !M.paused) fadeTo(0.5, 2.5);   // entra suave
   }
   function next(avoid) {
     var ev = [avoid || (M.game && M.game.id)].concat(jogosRecentes()).filter(function (x, i, a) { return x && a.indexOf(x) === i; });   // o atual primeiro
@@ -211,6 +231,6 @@
     pause: function () { M.paused = true; if (M.started) { fadeTo(0, 0.25); setTimeout(function () { if (M.paused && M.ctx) M.ctx.suspend(); }, 300); } if (M.el) M.el.hidden = true; },
     resume: function () { M.paused = false; ui(); if (M.started && M.enabled && M.ctx) { M.ctx.resume(); if (!M.muted) fadeTo(0.5, 1.5); } },
     state: function () { return { started: M.started, muted: M.muted, game: M.game, ctx: M.ctx && M.ctx.state, gain: M.gain && M.gain.gain.value, loop: !!(M.src && M.src.loop), dur: M.src && M.src.buffer ? M.src.buffer.duration : 0,
-                                   song: M.song, repeat: M.repeat, target: M.target, played: M.ctx && M.src ? M.ctx.currentTime - M.t0 : 0, hist: M.hist.slice() }; }
+                                   song: M.song, linha: M.linha, repeat: M.repeat, target: M.target, played: M.ctx && M.src ? M.ctx.currentTime - M.t0 : 0, hist: M.hist.slice() }; }
   };
 })();

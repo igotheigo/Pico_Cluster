@@ -84,13 +84,44 @@
     api('/api/store/updates?peek=1').then(function (r) { setUpdBadge(r.items.length); }).catch(function () {});
   }
   var topRetry = 0;
-  function loadGames() {
-    return Promise.all([api('/api/games'), api('/api/collections')]).then(function (r) {
-      S.games = r[0].games; S.colls = r[1].collections; S.top = r[0].top || {};
+  /* A biblioteca inteira. Na TV box (16 mil jogos pesam nela) vem no formato enxuto e so quando uma tela precisa de todos os jogos:
+     o Lobby da TV (lobbyDados) pede so o que mostra. S.parcial = so os jogos do Lobby; S.velha = a biblioteca mudou no servidor.
+     recente = serve a que acabou de chegar (abrir o app pedia a lista duas vezes seguidas). */
+  function montaLeve(r) {
+    return r.jogos.map(function (j) {
+      var g = { id: j[0], title: j[1], author: j[2], v: j[3] || j[0], tags: j[4] ? j[4].split(',') : [], kind: j[5], manual: !!j[6], added_at: j[7], compat: r.compat[j[0]] || {}, top: r.ranks[j[0]] || null };
+      return meus(g, r.meus[j[0]]);
+    });
+  }
+  function meus(g, m) {   // o que e do usuario neste jogo (lista_meus, no servidor)
+    m = m || [0, '', 0, 0, '', ''];
+    g.favorite = !!m[0]; g.status = m[1]; g.seconds = m[2]; g.last_played = m[3]; g.notes = m[4]; g.core = m[5] || 'nativo'; return g;
+  }
+  function lobbyDados() {   // TV
+    return Promise.all([api('/api/lobby?tv=1'), api('/api/collections')]).then(function (r) {
+      var L = r[0], ja = {}; S.colls = r[1].collections;
+      if (S.games.length && !S.parcial) {      // ja tem a lista toda: so atualiza o que e do usuario
+        S.games.forEach(function (g) { if (L.meus[g.id]) meus(g, L.meus[g.id]); });
+        S.velha = L.marca !== S.marca;
+      } else {
+        S.games = [].concat(L.favoritos, L.playing, L.backlog, L.done, L.recent, L.az, L.daily_pick || []).filter(function (g) { return !ja[g.id] && (ja[g.id] = 1); });
+        S.parcial = true;
+      }
+      window.PicoOffline.applyPending(S.games);
+      return L;
+    });
+  }
+  function loadGames(recente) {
+    var tv = PC.tvOn();
+    if (recente && S.games.length && !S.parcial && Date.now() - S.chegou < 5000) return Promise.resolve();
+    return Promise.all([api(tv ? '/api/games?leve=1' : '/api/games'), api('/api/collections')]).then(function (r) {
+      S.games = tv ? montaLeve(r[0]) : r[0].games; S.colls = r[1].collections; S.top = r[0].top || {};
+      S.parcial = S.velha = false; S.marca = r[0].marca; S.chegou = Date.now();
       window.PicoOffline.applyPending(S.games);   // trocas feitas sem internet que ainda nao subiram
       PC.offUpgrade();
       // o ranking "Melhores" da Lexaloffle esta sendo buscado no servidor: pega de novo daqui a pouco e redesenha a biblioteca
-      if (S.top.running && !topRetry) topRetry = setTimeout(function () { topRetry = 0; loadGames().then(function () { window.dispatchEvent(new Event('pc-games')); }); }, 4000);
+      // (na TV nao: baixaria a lista toda de novo no meio da navegacao; a marca muda e a proxima visita a Jogos ja traz o ranking)
+      if (S.top.running && !topRetry && !tv) topRetry = setTimeout(function () { topRetry = 0; loadGames().then(function () { window.dispatchEvent(new Event('pc-games')); }); }, 4000);
     });
   }
   function loadColls() { return api('/api/collections').then(function (r) { S.colls = r.collections; }); }
@@ -157,7 +188,7 @@
 
   /* usado pelos outros arquivos */
   PC.COMPAT = COMPAT; PC.CORE_LIST = CORE_LIST; PC.CORE_NAME = CORE_NAME; PC.CORE_NOTE = CORE_NOTE; PC.TAGS = TAGS; PC.card = card;
-  PC.compatOf = compatOf; PC.bestCompat = bestCompat; PC.RANK_OF = RANK_OF; PC.compatKey = compatKey; PC.emptyMsg = emptyMsg; PC.gameById = gameById; PC.go = go; PC.loadColls = loadColls; PC.loadGames = loadGames;
+  PC.compatOf = compatOf; PC.bestCompat = bestCompat; PC.RANK_OF = RANK_OF; PC.compatKey = compatKey; PC.emptyMsg = emptyMsg; PC.gameById = gameById; PC.go = go; PC.loadColls = loadColls; PC.loadGames = loadGames; PC.lobbyDados = lobbyDados;
   PC.newCollection = newCollection; PC.onRoute = onRoute; PC.peekUpd = peekUpd; PC.renderAuth = renderAuth; PC.route = route;
   PC.setPico8Version = setPico8Version; PC.coreDe = coreDe; PC.natTV = natTV; PC.setUpdBadge = setUpdBadge;
 })(window.PC = window.PC || {});

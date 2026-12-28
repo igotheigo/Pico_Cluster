@@ -158,11 +158,11 @@ html.rm .mp-t.scroll { text-overflow: ellipsis; -webkit-mask-image: none; mask-i
 .mp-b { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--fill); cursor: pointer; font-size: .95rem; display: grid; place-items: center; transition: transform 110ms var(--spring); }
 .mp-b:active { transform: scale(.92); }
 .mp-eq { display: flex; align-items: flex-end; gap: 2px; height: 14px; flex: none; }
-.mp-eq i { width: 3px; background: var(--accent); border-radius: 2px; animation: eq 1s ease-in-out infinite; height: 40%; }
+.mp-eq i { width: 3px; background: var(--accent); border-radius: 2px; height: 100%; transform: scaleY(.4); transform-origin: 50% 100%; animation: eq 1s ease-in-out infinite; }   /* so transform: mexer na altura refazia a tela a cada quadro */
 .mp-eq i:nth-child(2) { animation-delay: -.35s; } .mp-eq i:nth-child(3) { animation-delay: -.7s; }
-.mplayer.muted .mp-eq i { animation: none; height: 25%; opacity: .5; }
-@keyframes eq { 0%, 100% { height: 30%; } 50% { height: 100%; } }
-html.rm .mp-eq i { animation: none; height: 60%; }
+.mplayer.muted .mp-eq i { animation: none; transform: scaleY(.25); opacity: .5; }
+@keyframes eq { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+html.rm .mp-eq i { animation: none; transform: scaleY(.6); }
 html.playing .mplayer { display: none; }
 @media (max-width: 760px) {
   .mplayer { top: calc(var(--safe-t) + 10px); bottom: auto; }
