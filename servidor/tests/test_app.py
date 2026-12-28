@@ -1558,3 +1558,23 @@ def test_apk_do_app_android(env):
     r = app.test_client().get("/app.apk")
     assert r.status_code == 200 and r.mimetype == "application/vnd.android.package-archive"
     assert "PicoCluster.apk" in r.headers["Content-Disposition"] and r.data[:2] == b"PK"
+
+
+def test_css_navegador_antigo():
+    """O WebView do tablet Huawei do Igor e antigo: nao conhece svh (Chrome 108), :has (105), linear() (113) nem color-mix (111)."""
+    import re
+    d = Path(__file__).resolve().parent.parent / "static" / "css"
+    antigo = (d / "antigo.css").read_text("utf-8")
+    fora = []
+    for f in sorted(d.glob("*.css")):
+        t = re.sub(r"/\*.*?\*/", "", f.read_text("utf-8"), flags=re.S)
+        for m in re.finditer(r"([\w-]+): ([^;{}]*\d)[sd]vh([^;{}]*);", t):
+            assert "%s: %svh%s;" % m.groups() in t[max(0, m.start() - 120):m.start()], "%s: %s sem a versao em vh antes" % (f.name, m.group(0))
+        assert ":has(" not in t and "linear(0" not in t, f.name
+        if f.name == "antigo.css":
+            continue
+        for sel, corpo in re.findall(r"([^{};]+)\{([^{}]*)\}", t):
+            if "color-mix(" in corpo and "moz-range" not in sel:
+                fora += ["%s: %s" % (f.name, s.strip()) for s in re.split(r",(?![^(]*\))", sel) if not any(k in antigo for k in (s.strip(), s.strip().replace(":focus-visible", ""), "@keyframes pwpulse" if s.strip() == "50%" else s.strip()))]
+    assert fora == [], "color-mix sem versao em antigo.css"
+    assert "/static/css/antigo.css" in (d.parent / "index.html").read_text("utf-8") and "/static/css/antigo.css" in (d.parent / "sw.js").read_text("utf-8")

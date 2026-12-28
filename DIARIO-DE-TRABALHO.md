@@ -1308,3 +1308,11 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
 - Testes: pytest 138 OK; e2e 644 OK, 0 FALHA (parte nova `tv_leve`, 41). Visual conferido nos 7 temas (Lobby, Jogos, Filtros, ficha, Ajustes, aviso).
 - Bloco 800eaf5 (1.14.1): instalador 24 OK; tarball conferido (67 arquivos, TODOS OK). Sem APK novo: o app continua o 2.1.
 - Proximo passo: o Igor cola o bloco, fecha e abre o app na TV, e conta como ficaram os menus E o jogo (foto de Ajustes > App Android).
+
+## 2026-12-27 22:30 - 1.14.2: tablet Huawei (navegador interno antigo)
+- Igor mandou foto do app no tablet (MatePad): jogo pequeno, preso no alto da tela, controles normais.
+- Causa: o jogo media 300 pontos, o tamanho padrao de um iframe. O WebView de la nao conhece `svh` (Chrome 108+) e ignorava a altura. Reproduzido
+  igual num Chromium 99 (1120x700): 300x300 no alto; no atual, 700x700. A versao exata do WebView do tablet nao foi vista.
+- Mais quebrado no mesmo navegador: ficha do jogo maior que a tela (titulo e botoes do alto cortados), fundo do tema, cor dos botoes ligados, trilho dos
+  controles deslizantes (color-mix), nome de autor vazando do cartao.
+- Feito: vh antes de cada svh; antigo.css; sem :has() e linear(). Conferido no Chromium 99: tablet deitado e em pe, e TV nos 7 temas. So servidor, sem APK novo.

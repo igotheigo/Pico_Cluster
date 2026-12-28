@@ -68,7 +68,9 @@ Regras de cada arquivo (todos sao `(function (PC) { ... })(window.PC)`):
   mesmo arquivo: MOTOR, que roda num Web Worker, e TELA, que fica na pagina: imagem, som, controle; conversam por mensagens), `sw.js` (service worker).
 
 ## Tela: estilo (`servidor/static/css/`)
-Ordem no `index.html`: `base`, `biblioteca`, `jogo`, `ajustes`, `jogador`, `menu-home`, `loja`, `temas`, `tv`, `movimento`.
+Ordem no `index.html`: `base`, `biblioteca`, `jogo`, `ajustes`, `jogador`, `menu-home`, `loja`, `temas`, `tv`, `antigo`, `movimento`.
+- **Navegador interno antigo** (tablet Huawei, talvez a Mi Box): `antigo.css` repete em rgba as cores feitas com `color-mix()`; medida em `svh` leva a mesma em
+  `vh` antes; nada de `:has()` nem `linear()`. O teste `test_css_navegador_antigo` cobra. Para ver: Chromium 99 (chromium-browser-snapshots, 961656).
 - `temas.css` vem quase no fim: cada tema (principalmente o 1996) sobrepoe as outras partes.
 - `tv.css` vem depois de `temas.css`: o layout da TV (classe `html.tv`) sobrepoe o layout de todos os temas; o 1996 tem o
   seu bloco no fim do arquivo. Tudo em rem (a raiz cresce com a largura da tela). Quem liga: `PC.tvOn()` no nucleo.js

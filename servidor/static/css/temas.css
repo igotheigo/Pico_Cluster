@@ -128,7 +128,7 @@ html[data-theme="1996"] .page { padding-top: calc(var(--safe-t) + 14px); padding
 }
 /* a pagina e uma janela: faixa azul de titulo em cima */
 html[data-theme="1996"] #page { background: #c0c0c0; box-shadow: var(--w-out), 2px 2px 0 rgba(0,0,0,.35); padding-left: 16px; padding-right: 16px; margin-top: calc(var(--safe-t) + 10px);
-  padding-top: 0; min-height: calc(100svh - var(--safe-t) - 90px); }
+  padding-top: 0; min-height: calc(100vh - var(--safe-t) - 90px); min-height: calc(100svh - var(--safe-t) - 90px); }
 @media (max-width: 760px) { html[data-theme="1996"] #page { margin: calc(var(--safe-t) + 8px) 6px 0; padding-left: 10px; padding-right: 10px; } }
 html[data-theme="1996"] #page > .page-head:first-child { margin: 0 -13px; padding: 4px 8px; background: var(--w-title); color: #fff; position: relative; top: 3px; align-items: center; }
 @media (max-width: 760px) { html[data-theme="1996"] #page > .page-head:first-child { margin: 0 -7px; } }

@@ -32,7 +32,7 @@
 
 @media (hover: none) { .card:hover { transform: none; } }
 /* autor do cartucho (lido de dentro dele): segunda linha, menor e mais leve que o titulo */
-.card .a { font-size: .76rem; line-height: 1.2; color: var(--text2); padding: 0 2px; margin-top: -4px; letter-spacing: .005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .a { width: 100%; box-sizing: border-box; font-size: .76rem; line-height: 1.2; color: var(--text2); padding: 0 2px; margin-top: -4px; letter-spacing: .005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .grid[data-size=P] .card .a { display: none; }
 .byline { margin-top: .2rem; font-size: .95rem; font-weight: 500; color: var(--text2); }
 

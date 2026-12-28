@@ -3,7 +3,6 @@
 :root {
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, Roboto, sans-serif;
   --spring: cubic-bezier(.22, 1, .36, 1);           /* sem quique: padrao do APPLE.md (amortecimento 1.0) */
-  --spring-bounce: linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1);
   --r-lg: 26px; --r-md: 18px; --r-sm: 12px;
   --accent-red: #ff3b5c; --accent-blue: #3b9bff;
   --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px);
@@ -12,7 +11,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html { background: var(--bg1); }
 body {
-  margin: 0; min-height: 100svh; font: 400 16px/1.5 var(--font); color: var(--text); letter-spacing: 0;
+  margin: 0; min-height: 100vh; min-height: 100svh; font: 400 16px/1.5 var(--font); color: var(--text); letter-spacing: 0;
   background: radial-gradient(1200px 700px at 12% -10%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 60%),
               radial-gradient(900px 600px at 100% 0%, color-mix(in srgb, var(--accent-red) 12%, transparent), transparent 55%),
               linear-gradient(180deg, var(--bg1), var(--bg2));
@@ -75,7 +74,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .switch input:checked::after { transform: translateX(20px); }
 
 /* ---------- login ---------- */
-.center-wrap { min-height: 100svh; display: grid; place-items: center; padding: calc(var(--safe-t) + 20px) 20px calc(var(--safe-b) + 20px); }
+.center-wrap { min-height: 100vh; min-height: 100svh; display: grid; place-items: center; padding: calc(var(--safe-t) + 20px) 20px calc(var(--safe-b) + 20px); }
 .login-card { width: min(420px, 100%); padding: 2rem 1.6rem 1.6rem; border-radius: 34px; text-align: left; animation: rise .7s var(--spring) both; }
 .logo { display: flex; align-items: center; gap: .7rem; margin-bottom: 1.2rem; }
 .logo-mark { width: 46px; height: 46px; border-radius: 12px; background: #0b0b12; display: grid; grid-template: 1fr 1fr / 1fr 1fr; padding: 9px; gap: 3px; image-rendering: pixelated; box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
@@ -122,7 +121,7 @@ html.playing #toast { top: calc(var(--safe-t) + 12px); bottom: auto; transform: 
 html.playing #toast.on { transform: translate(-50%, 0); }
 
 /* ---------- adicionar cartuchos (admin) ---------- */
-.upbox { width: min(520px, 100%); max-height: calc(100svh - 40px); overflow: auto; }
+.upbox { width: min(520px, 100%); max-height: calc(100vh - 40px); max-height: calc(100svh - 40px); overflow: auto; }
 .drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem; min-height: 150px; padding: 1.2rem; text-align: center;
   border: 2px dashed color-mix(in srgb, var(--text) 28%, transparent); border-radius: var(--r-md); background: var(--fill); cursor: pointer;
   transition: border-color .2s, background .2s, transform 110ms var(--spring); }
@@ -185,4 +184,4 @@ input[type=range]:focus-visible { outline: 3px solid color-mix(in srgb, var(--ac
 /* Filtro de imagem tem 7 opcoes: vira uma grade de botoes (mesmo visual do controle segmentado) em vez de uma fila que nao cabe */
 .seg[data-dev=filter] { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); width: 100%; border-radius: 20px; }
 .seg[data-dev=filter] button { padding: 0 .5rem; white-space: nowrap; }
-.li:has(> .seg[data-dev=filter]), .homemenu .row:has(> #m-filter) { flex-wrap: wrap; }
+.li.quebra { flex-wrap: wrap; }

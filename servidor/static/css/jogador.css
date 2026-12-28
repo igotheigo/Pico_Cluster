@@ -9,12 +9,13 @@ html.playing, html.playing body { overflow: hidden; }
 .stage .loading { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 1rem; color: #fff; z-index: 2; }
 .spin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(255,255,255,.25); border-top-color: #fff; animation: spin 0.9s linear infinite; margin: 0 auto 12px; }
 @keyframes spin { to { transform: rotate(360deg); } }
+/* a mesma medida aparece duas vezes (vh e svh) de proposito: WebView antigo (tablet Huawei) nao entende svh e o jogo ficava com 300 px */
 /* retrato: jogo no topo, controles embaixo (como um Game Boy classico) */
-#player .stage { top: var(--safe-t); left: 50%; transform: translateX(-50%); width: min(100vw, 100svh - 260px); aspect-ratio: 1; }
+#player .stage { top: var(--safe-t); left: 50%; transform: translateX(-50%); width: min(100vw, 100vh - 260px); width: min(100vw, 100svh - 260px); aspect-ratio: 1; }
 #player .pad { position: absolute; left: 0; right: 0; bottom: 0; height: calc(250px + var(--safe-b)); padding-bottom: var(--safe-b); }
 /* paisagem: jogo no meio, controles nas extremidades (como o Game Boy Advance) */
 @media (orientation: landscape) {
-  #player .stage { top: 0; width: auto; height: 100svh; aspect-ratio: 1; }
+  #player .stage { top: 0; width: auto; height: 100vh; height: 100svh; aspect-ratio: 1; }
   #player .pad { top: 0; height: auto; bottom: 0; padding-bottom: 0; pointer-events: none; }
 }
 html.nopad #player .stage { top: 50%; transform: translate(-50%, -50%); }
@@ -110,7 +111,7 @@ html.rt .st-base { backdrop-filter: none; }
 .st-translucido .btnab .pg { filter: drop-shadow(0 0 5px rgba(255,255,255,.9)); }
 .btnab.At .pg, .btnab.Bt .pg { width: calc(28px * var(--s)); height: calc(28px * var(--s)); }
 .btnab sup { font-size: calc(15px * var(--s)); font-weight: 800; margin-left: calc(-2px * var(--s)); align-self: start; margin-top: calc(14px * var(--s)); pointer-events: none; }
-.btnab:has(sup) { grid-auto-flow: column; align-items: center; justify-content: center; }
+.btnab.At, .btnab.Bt { grid-auto-flow: column; align-items: center; justify-content: center; }
 #player.turbo-add .abs { height: calc(236px * var(--s)); }
 #player.turbo-add .btnab.A { top: calc(86px * var(--s)); }
 #player.turbo-add .btnab.B { bottom: 0; }
