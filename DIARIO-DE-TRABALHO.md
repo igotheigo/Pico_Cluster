@@ -1304,3 +1304,7 @@ Pedido do Igor: "um apk simples so para linkar com o servidor".
   Processador com o menu parado: musica 87% -> 2%, PicoCluster 110% -> 22%, Sun 166% -> 31%, Aurora 151% -> 40%.
 - NAO provado: quanto disso aparece na Mi Box; e nada disso muda o jogo em si (no nativo a pagina ja ficava parada). Falta saber se o jogo dele
   abre no nativo (Ajustes > App Android > Emulador na TV e a linha "Ultimo jogo").
+- Na TV, a grade de Jogos cresce de 36 em 36 (antes 100 de uma vez).
+- Testes: pytest 138 OK; e2e 644 OK, 0 FALHA (parte nova `tv_leve`, 41). Visual conferido nos 7 temas (Lobby, Jogos, Filtros, ficha, Ajustes, aviso).
+- Bloco 800eaf5 (1.14.1): instalador 24 OK; tarball conferido (67 arquivos, TODOS OK). Sem APK novo: o app continua o 2.1.
+- Proximo passo: o Igor cola o bloco, fecha e abre o app na TV, e conta como ficaram os menus E o jogo (foto de Ajustes > App Android).
